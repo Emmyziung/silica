@@ -1,0 +1,173 @@
+# School SaaS
+
+Multi-tenant school results SaaS organized as a pnpm monorepo.
+
+## Workspace
+
+```text
+apps/
+└── api/    # Express backend
+```
+
+Additional applications and shared packages will be added only when the implementation requires them.
+
+## Prerequisites
+
+- Node.js 22.23.2 (the project version is pinned in `.nvmrc`)
+- Corepack
+- PostgreSQL 17
+
+## Install dependencies
+
+```sh
+nvm use
+corepack enable
+pnpm install
+```
+
+## Set up the local database
+
+With PostgreSQL 17 running locally, execute:
+
+```sh
+./scripts/setup-local-postgres.sh
+```
+
+Enter the PostgreSQL administrator password created during installation when
+prompted. The script creates separate development and test databases, restricted
+tenant and management runtime roles, migration roles, and ignored environment
+files. It is safe to run again when local credentials need to be rotated. Rerun
+it after a database-security change introduces a provisioned role; it updates
+the same two ignored environment files.
+
+Then restrict the local PostgreSQL server to loopback connections:
+
+```sh
+./scripts/harden-local-postgres.sh
+```
+
+This command asks for the PostgreSQL administrator password, then the macOS
+administrator password needed to restart the PostgreSQL service.
+
+Prisma development migrations use a separate shadow database. Set it up once:
+
+```sh
+./scripts/setup-prisma-shadow-database.sh
+```
+
+This asks only for the local PostgreSQL administrator password. The API never
+uses that administrator account.
+
+## Database credentials
+
+Local secrets are ignored by Git and separated by purpose:
+
+- `apps/api/.env` contains the restricted development/test tenant and management
+  runtime connections. Tenant connections are subject to PostgreSQL RLS;
+  management connections are reserved for public onboarding and explicitly
+  authorized platform operations.
+- `apps/api/.env.migration` contains development/test migration credentials and
+  the shadow-database connection.
+
+The single `apps/api/.env.example` documents every required variable without
+containing real passwords. Runtime code loads only `.env`; Prisma migration
+commands load the separate `.env.migration` file.
+
+The first platform administrator is created later through a masked interactive
+command, never public registration or command-line password arguments:
+
+```sh
+pnpm admin:create
+```
+
+Do not run it until the passkey-enrollment endpoints are available, because its
+one-time bootstrap token expires after 15 minutes.
+
+## Authentication implementation authority
+
+The production authentication design and module gates are recorded in
+`school-saas-authentication-plan.md`. Authentication work must also satisfy the
+cross-cutting requirements in `school-saas-security-standard.md`.
+
+## Prisma and migrations
+
+Prisma Client is generated during every build. Useful commands from the project
+root are:
+
+```sh
+pnpm --filter @school-saas/api prisma:validate
+pnpm --filter @school-saas/api prisma:generate
+pnpm db:migrate:dev --name descriptive_migration_name
+pnpm db:migrate:deploy
+```
+
+`db:migrate:dev` is for creating migrations locally. `db:migrate:deploy` applies
+already committed migrations without changing them. The first migration creates
+the `School/Tenant` model. Apply committed migrations to the local test database
+with:
+
+```sh
+pnpm db:migrate:test:deploy
+```
+
+## Tenant resolution
+
+The school is the tenant. Tenant-aware API routes resolve an active school before
+the controller runs and attach an immutable tenant context to the request.
+
+During local development only, send the school's canonical slug using the
+`x-school-slug` header:
+
+```sh
+curl -H 'x-school-slug: greenfield' http://127.0.0.1:3000/api/v1/tenant
+```
+
+The development header is disabled outside development. Request bodies, query
+parameters, and route parameters are not accepted as tenant authorization.
+
+## Run the API
+
+```sh
+pnpm dev:api
+```
+
+The database setup command creates the required local environment file. The API
+validates it at startup and listens on port `3000` by default. Verify it at
+`GET /health`.
+
+## API response convention
+
+Successful responses use a `data` envelope:
+
+```json
+{
+  "data": {}
+}
+```
+
+Error responses use one safe, traceable envelope:
+
+```json
+{
+  "error": {
+    "code": "ROUTE_NOT_FOUND",
+    "message": "The requested route was not found.",
+    "requestId": "request-id"
+  }
+}
+```
+
+## Validate the workspace
+
+```sh
+nvm use
+pnpm typecheck
+pnpm build
+pnpm test:api
+pnpm test:integration:api
+pnpm security:audit
+pnpm security:audit:prod
+```
+
+The integration test connects to the local `silica_test` database and confirms
+that the API uses its restricted runtime role.
