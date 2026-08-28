@@ -1,0 +1,356 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum SchoolStatus {
+  PENDING_EMAIL_VERIFICATION
+  PENDING_PLATFORM_APPROVAL
+  ACTIVE
+  SUSPENDED
+
+  @@map("school_status")
+}
+
+enum UserRole {
+  PLATFORM_ADMIN
+  SCHOOL_ADMIN
+  TEACHER
+  STUDENT
+
+  @@map("user_role")
+}
+
+enum UserStatus {
+  INVITED
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+
+  @@map("user_status")
+}
+
+enum AuthenticationFlowPurpose {
+  LOGIN
+  STEP_UP
+  MFA_ENROLLMENT
+  ACCOUNT_RECOVERY
+  PLATFORM_BOOTSTRAP
+
+  @@map("authentication_flow_purpose")
+}
+
+enum AuthenticationChallengePurpose {
+  SCHOOL_EMAIL_VERIFICATION
+  ACCOUNT_ACTIVATION
+  PASSWORD_RECOVERY
+  EMAIL_CHANGE_CURRENT
+  EMAIL_CHANGE_NEW
+  WEBAUTHN_REGISTRATION
+  WEBAUTHN_AUTHENTICATION
+  PLATFORM_BOOTSTRAP
+
+  @@map("authentication_challenge_purpose")
+}
+
+enum EmailOutboxKind {
+  SCHOOL_EMAIL_VERIFICATION
+  ACCOUNT_ACTIVATION
+  PASSWORD_RECOVERY
+  EMAIL_CHANGE_CURRENT
+  EMAIL_CHANGE_NEW
+  SECURITY_ALERT
+
+  @@map("email_outbox_kind")
+}
+
+enum EmailOutboxStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  DEAD_LETTER
+
+  @@map("email_outbox_status")
+}
+
+enum WebhookProcessingStatus {
+  RECEIVED
+  PROCESSED
+  REJECTED
+
+  @@map("webhook_processing_status")
+}
+
+model School {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name      String       @db.VarChar(160)
+  slug      String       @unique @db.VarChar(63)
+  status    SchoolStatus @default(PENDING_EMAIL_VERIFICATION)
+  timezone  String       @db.VarChar(64)
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  users                    User[]
+  sessions                 Session[]
+  authenticationFlows      AuthenticationFlow[]
+  authenticationChallenges AuthenticationChallenge[]
+  passkeyCredentials       PasskeyCredential[]
+  totpCredentials          TotpCredential[]
+  recoveryCodes            RecoveryCode[]
+  emailOutboxMessages      EmailOutboxMessage[]
+  rateLimitBuckets         RateLimitBucket[]
+  securityEvents           SecurityEvent[]
+
+  @@index([status])
+  @@map("schools")
+}
+
+model User {
+  id                 String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId           String?    @map("school_id") @db.Uuid
+  role               UserRole
+  status             UserStatus @default(INVITED)
+  email              String     @db.VarChar(320)
+  normalizedEmail    String     @map("normalized_email") @db.VarChar(320)
+  username           String?    @db.VarChar(64)
+  normalizedUsername String?    @map("normalized_username") @db.VarChar(64)
+  passwordHash       String?    @map("password_hash") @db.Text
+  emailVerifiedAt    DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  passwordChangedAt  DateTime?  @map("password_changed_at") @db.Timestamptz(3)
+  lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school                   School?                   @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  sessions                 Session[]
+  authenticationFlows      AuthenticationFlow[]
+  authenticationChallenges AuthenticationChallenge[]
+  passkeyCredentials       PasskeyCredential[]
+  totpCredential           TotpCredential?
+  recoveryCodes            RecoveryCode[]
+  emailOutboxMessages      EmailOutboxMessage[]
+  actorSecurityEvents      SecurityEvent[]           @relation("SecurityEventActor")
+  subjectSecurityEvents    SecurityEvent[]           @relation("SecurityEventSubject")
+
+  @@index([schoolId, status])
+  @@index([schoolId, normalizedEmail])
+  @@index([schoolId, normalizedUsername])
+  @@map("users")
+}
+
+model Session {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                  String    @map("user_id") @db.Uuid
+  schoolId                String?   @map("school_id") @db.Uuid
+  tokenHash               Bytes     @unique @map("token_hash") @db.ByteA
+  roleSnapshot            UserRole  @map("role_snapshot")
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastActivityAt          DateTime  @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  idleExpiresAt           DateTime  @map("idle_expires_at") @db.Timestamptz(3)
+  absoluteExpiresAt       DateTime  @map("absolute_expires_at") @db.Timestamptz(3)
+  passwordAuthenticatedAt DateTime  @map("password_authenticated_at") @db.Timestamptz(3)
+  mfaAuthenticatedAt      DateTime? @map("mfa_authenticated_at") @db.Timestamptz(3)
+  revokedAt               DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revocationReason        String?   @map("revocation_reason") @db.VarChar(64)
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school         School?         @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  securityEvents SecurityEvent[]
+
+  @@index([userId, revokedAt, absoluteExpiresAt])
+  @@index([schoolId, revokedAt])
+  @@map("sessions")
+}
+
+model AuthenticationFlow {
+  id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                  String                    @map("user_id") @db.Uuid
+  schoolId                String?                   @map("school_id") @db.Uuid
+  purpose                 AuthenticationFlowPurpose
+  tokenHash               Bytes                     @unique @map("token_hash") @db.ByteA
+  passwordAuthenticatedAt DateTime?                 @map("password_authenticated_at") @db.Timestamptz(3)
+  attemptCount            Int                       @default(0) @map("attempt_count")
+  maxAttempts             Int                       @default(5) @map("max_attempts")
+  expiresAt               DateTime                  @map("expires_at") @db.Timestamptz(3)
+  consumedAt              DateTime?                 @map("consumed_at") @db.Timestamptz(3)
+  createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User                      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school     School?                   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  challenges AuthenticationChallenge[]
+
+  @@index([userId, purpose, expiresAt])
+  @@index([schoolId, purpose, expiresAt])
+  @@map("authentication_flows")
+}
+
+model AuthenticationChallenge {
+  id           String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  flowId       String?                        @map("flow_id") @db.Uuid
+  userId       String                         @map("user_id") @db.Uuid
+  schoolId     String?                        @map("school_id") @db.Uuid
+  purpose      AuthenticationChallengePurpose
+  secretDigest Bytes                          @unique @map("secret_digest") @db.ByteA
+  targetDigest Bytes?                         @map("target_digest") @db.ByteA
+  attemptCount Int                            @default(0) @map("attempt_count")
+  maxAttempts  Int                            @default(5) @map("max_attempts")
+  expiresAt    DateTime                       @map("expires_at") @db.Timestamptz(3)
+  consumedAt   DateTime?                      @map("consumed_at") @db.Timestamptz(3)
+  createdAt    DateTime                       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  flow   AuthenticationFlow? @relation(fields: [flowId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user   User                @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school School?             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId, purpose, expiresAt])
+  @@index([schoolId, purpose, expiresAt])
+  @@index([flowId, purpose])
+  @@map("authentication_challenges")
+}
+
+model PasskeyCredential {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  schoolId     String?   @map("school_id") @db.Uuid
+  name         String    @db.VarChar(80)
+  credentialId Bytes     @unique @map("credential_id") @db.ByteA
+  publicKey    Bytes     @map("public_key") @db.ByteA
+  counter      BigInt    @default(0)
+  transports   String[]  @default([])
+  deviceType   String?   @map("device_type") @db.VarChar(32)
+  backedUp     Boolean   @default(false) @map("backed_up")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId])
+  @@index([schoolId, userId])
+  @@map("passkey_credentials")
+}
+
+model TotpCredential {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String    @unique @map("user_id") @db.Uuid
+  schoolId         String?   @map("school_id") @db.Uuid
+  encryptedSecret  Bytes     @map("encrypted_secret") @db.ByteA
+  encryptionNonce  Bytes     @map("encryption_nonce") @db.ByteA
+  encryptionTag    Bytes     @map("encryption_tag") @db.ByteA
+  keyVersion       Int       @map("key_version") @db.SmallInt
+  lastUsedTimeStep BigInt?   @map("last_used_time_step")
+  confirmedAt      DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([schoolId, userId])
+  @@map("totp_credentials")
+}
+
+model RecoveryCode {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  schoolId   String?   @map("school_id") @db.Uuid
+  codeDigest Bytes     @unique @map("code_digest") @db.ByteA
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([userId, usedAt])
+  @@index([schoolId, userId])
+  @@map("recovery_codes")
+}
+
+model EmailOutboxMessage {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId          String?           @map("school_id") @db.Uuid
+  userId            String?           @map("user_id") @db.Uuid
+  kind              EmailOutboxKind
+  recipientEmail    String            @map("recipient_email") @db.VarChar(320)
+  templateAlias     String            @map("template_alias") @db.VarChar(100)
+  templateModel     Json              @map("template_model")
+  status            EmailOutboxStatus @default(PENDING)
+  attemptCount      Int               @default(0) @map("attempt_count")
+  nextAttemptAt     DateTime          @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  providerMessageId String?           @unique @map("provider_message_id") @db.VarChar(160)
+  sentAt            DateTime?         @map("sent_at") @db.Timestamptz(3)
+  lastErrorCode     String?           @map("last_error_code") @db.VarChar(80)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school        School?             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user          User?               @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  webhookEvents EmailWebhookEvent[]
+
+  @@index([status, nextAttemptAt])
+  @@index([schoolId, createdAt])
+  @@map("email_outbox_messages")
+}
+
+model EmailWebhookEvent {
+  id                String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outboxMessageId   String?                 @map("outbox_message_id") @db.Uuid
+  eventFingerprint  Bytes                   @unique @map("event_fingerprint") @db.ByteA
+  eventType         String                  @map("event_type") @db.VarChar(64)
+  providerMessageId String?                 @map("provider_message_id") @db.VarChar(160)
+  status            WebhookProcessingStatus @default(RECEIVED)
+  receivedAt        DateTime                @default(now()) @map("received_at") @db.Timestamptz(3)
+  processedAt       DateTime?               @map("processed_at") @db.Timestamptz(3)
+
+  outboxMessage EmailOutboxMessage? @relation(fields: [outboxMessageId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([providerMessageId])
+  @@index([status, receivedAt])
+  @@map("email_webhook_events")
+}
+
+model RateLimitBucket {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId        String?   @map("school_id") @db.Uuid
+  policy          String    @db.VarChar(64)
+  keyDigest       Bytes     @map("key_digest") @db.ByteA
+  windowStartedAt DateTime  @map("window_started_at") @db.Timestamptz(3)
+  attemptCount    Int       @default(0) @map("attempt_count")
+  blockedUntil    DateTime? @map("blocked_until") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  school School? @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([policy, keyDigest, windowStartedAt])
+  @@index([schoolId, policy, windowStartedAt])
+  @@map("rate_limit_buckets")
+}
+
+model SecurityEvent {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId      String?  @map("school_id") @db.Uuid
+  actorUserId   String?  @map("actor_user_id") @db.Uuid
+  subjectUserId String?  @map("subject_user_id") @db.Uuid
+  sessionId     String?  @map("session_id") @db.Uuid
+  eventType     String   @map("event_type") @db.VarChar(64)
+  outcome       String   @db.VarChar(32)
+  requestId     String?  @map("request_id") @db.VarChar(128)
+  ipDigest      Bytes?   @map("ip_digest") @db.ByteA
+  metadata      Json?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school      School?  @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  actorUser   User?    @relation("SecurityEventActor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  subjectUser User?    @relation("SecurityEventSubject", fields: [subjectUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  session     Session? @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([schoolId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([subjectUserId, createdAt])
+  @@index([eventType, createdAt])
+  @@map("security_events")
+}

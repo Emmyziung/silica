@@ -1,0 +1,31 @@
+{
+  "name": "school-saas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multi-tenant school results SaaS monorepo",
+  "packageManager": "pnpm@10.34.5",
+  "engines": {
+    "node": "^22.12.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "deepmerge-ts": "8.0.0",
+      "lodash": "4.18.1"
+    }
+  },
+  "scripts": {
+    "admin:create": "pnpm --filter @school-saas/api admin:create",
+    "db:migrate:deploy": "pnpm --filter @school-saas/api db:migrate:deploy",
+    "db:migrate:dev": "pnpm --filter @school-saas/api db:migrate:dev",
+    "db:migrate:status": "pnpm --filter @school-saas/api db:migrate:status",
+    "db:migrate:test:deploy": "pnpm --filter @school-saas/api db:migrate:test:deploy",
+    "dev:api": "pnpm --filter @school-saas/api dev",
+    "build": "pnpm --recursive run build",
+    "security:audit": "pnpm audit",
+    "security:audit:prod": "pnpm audit --prod",
+    "test": "pnpm --recursive run test",
+    "test:api": "pnpm --filter @school-saas/api test",
+    "test:integration:api": "pnpm --filter @school-saas/api test:integration",
+    "typecheck": "pnpm --recursive run typecheck"
+  }
+}
