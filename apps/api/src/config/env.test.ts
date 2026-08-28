@@ -1,0 +1,68 @@
+import { describe, expect, it } from "vitest";
+
+import { parseEnvironment } from "./env.js";
+
+const validDatabaseEnvironment = {
+  DATABASE_URL:
+    "postgresql://app_user:app_password@127.0.0.1:5432/silica_test",
+  MANAGEMENT_DATABASE_URL:
+    "postgresql://management_user:management_password@127.0.0.1:5432/silica_test",
+};
+
+describe("environment configuration", () => {
+  it("accepts complete PostgreSQL connection URLs", () => {
+    const environment = parseEnvironment(validDatabaseEnvironment);
+
+    expect(environment.DATABASE_URL).toBe(
+      validDatabaseEnvironment.DATABASE_URL,
+    );
+    expect(environment.MANAGEMENT_DATABASE_URL).toBe(
+      validDatabaseEnvironment.MANAGEMENT_DATABASE_URL,
+    );
+    expect(environment.DATABASE_POOL_MAX).toBe(10);
+  });
+
+  it("rejects a non-PostgreSQL database URL", () => {
+    expect(() =>
+      parseEnvironment({
+        ...validDatabaseEnvironment,
+        DATABASE_URL: "https://example.com/silica_test",
+      }),
+    ).toThrow(/DATABASE_URL/);
+  });
+
+  it("rejects a database URL without credentials", () => {
+    expect(() =>
+      parseEnvironment({
+        ...validDatabaseEnvironment,
+        DATABASE_URL: "postgresql://127.0.0.1:5432/silica_test",
+      }),
+    ).toThrow(/DATABASE_URL/);
+  });
+
+  it("requires a separate management database URL", () => {
+    const { MANAGEMENT_DATABASE_URL: _omitted, ...environment } =
+      validDatabaseEnvironment;
+
+    expect(() => parseEnvironment(environment)).toThrow(
+      /MANAGEMENT_DATABASE_URL/,
+    );
+  });
+
+  it("requires a canonical tenant base domain in production", () => {
+    expect(() =>
+      parseEnvironment({
+        ...validDatabaseEnvironment,
+        NODE_ENV: "production",
+      }),
+    ).toThrow(/TENANT_BASE_DOMAIN/);
+
+    expect(
+      parseEnvironment({
+        ...validDatabaseEnvironment,
+        NODE_ENV: "production",
+        TENANT_BASE_DOMAIN: "Schools.Example.COM",
+      }).TENANT_BASE_DOMAIN,
+    ).toBe("schools.example.com");
+  });
+});

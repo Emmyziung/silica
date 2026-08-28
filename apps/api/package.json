@@ -1,0 +1,49 @@
+{
+  "name": "@school-saas/api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HTTP API for the multi-tenant school results SaaS",
+  "type": "module",
+  "engines": {
+    "node": "^22.12.0"
+  },
+  "scripts": {
+    "admin:create": "tsx src/cli/create-platform-admin.ts",
+    "dev": "tsx watch src/server.ts",
+    "build": "prisma generate && tsc --project tsconfig.build.json",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:migrate:status": "prisma migrate status",
+    "db:migrate:test:deploy": "PRISMA_DATABASE_TARGET=test prisma migrate deploy",
+    "db:studio": "prisma studio",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "start": "node dist/server.js",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:watch": "vitest",
+    "typecheck": "tsc --project tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "8.7.0",
+    "@node-rs/argon2": "2.1.0",
+    "@prisma/adapter-pg": "7.9.1",
+    "@prisma/client": "7.9.1",
+    "dotenv": "17.4.2",
+    "express": "5.2.1",
+    "pg": "8.23.0",
+    "pino": "10.3.1",
+    "pino-http": "11.0.0",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "22.20.1",
+    "@types/supertest": "7.2.1",
+    "prisma": "7.9.1",
+    "supertest": "7.2.2",
+    "tsx": "4.23.12",
+    "typescript": "7.0.2",
+    "vitest": "4.1.11"
+  }
+}
