@@ -1,6 +1,8 @@
 import { config as loadDotenv } from "dotenv";
 import { z } from "zod";
 
+import { hmacKeyConfigurationSchema } from "../shared/crypto/versioned-hmac.js";
+
 loadDotenv({
   path: new URL("../../.env", import.meta.url),
   quiet: true,
@@ -54,6 +56,7 @@ const environmentSchema = z
     LOG_LEVEL: z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
+    AUTH_CODE_HMAC_KEYS: hmacKeyConfigurationSchema,
     DATABASE_URL: postgresConnectionUrlSchema,
     MANAGEMENT_DATABASE_URL: postgresConnectionUrlSchema,
     TENANT_BASE_DOMAIN: tenantBaseDomainSchema.optional(),

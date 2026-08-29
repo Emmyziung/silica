@@ -4,6 +4,8 @@ export const MINIMUM_PASSWORD_LENGTH = 15;
 export const MAXIMUM_PASSWORD_LENGTH = 128;
 
 export const PASSWORD_HASH_OPTIONS = Object.freeze({
+  // @node-rs/argon2 Algorithm.Argon2id and Version.V0x13. Its declarations
+  // use ambient const enums, which strict isolated ESM cannot import safely.
   algorithm: 2,
   version: 1,
   memoryCost: 19_456,

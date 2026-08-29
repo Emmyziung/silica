@@ -61,4 +61,27 @@ describe("Pwned Passwords checker", () => {
       PasswordScreeningUnavailableError,
     );
   });
+
+  it("rejects oversized upstream responses before or during reading", async () => {
+    const declaredOversize = new PwnedPasswordsChecker(
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response("small body", {
+          headers: { "content-length": "100001" },
+          status: 200,
+        }),
+      ),
+    );
+    const actualOversize = new PwnedPasswordsChecker(
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response("A".repeat(100_001), { status: 200 }),
+      ),
+    );
+
+    await expect(
+      declaredOversize.isCompromised("a sufficiently long password"),
+    ).rejects.toBeInstanceOf(PasswordScreeningUnavailableError);
+    await expect(
+      actualOversize.isCompromised("a sufficiently long password"),
+    ).rejects.toBeInstanceOf(PasswordScreeningUnavailableError);
+  });
 });

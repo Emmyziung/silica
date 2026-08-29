@@ -10,6 +10,8 @@ export default defineConfig({
     ],
     include: ["src/**/*.test.ts"],
     env: {
+      AUTH_CODE_HMAC_KEYS:
+        "v1=ERERERERERERERERERERERERERERERERERERERERERE",
       DATABASE_URL:
         "postgresql://test_app:test_password@127.0.0.1:5432/silica_test",
       LOG_LEVEL: "silent",
