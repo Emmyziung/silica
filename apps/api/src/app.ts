@@ -5,6 +5,7 @@ import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { createTenantResolver } from "./middleware/resolve-tenant.js";
+import { createPostmarkWebhookRouter } from "./modules/email/postmark-webhook.routes.js";
 import {
   schoolRepository,
   type SchoolRepository,
@@ -41,6 +42,11 @@ export function createApp(options: AppOptions = {}): Express {
 
   // Public and platform namespaces are deliberately terminated before tenant
   // middleware. Their concrete auth routes are added in later auth modules.
+  app.use(
+    "/api/v1/webhooks",
+    createPostmarkWebhookRouter(),
+    notFoundHandler,
+  );
   app.use("/api/v1/public", express.Router(), notFoundHandler);
   app.use("/api/v1/platform", express.Router(), notFoundHandler);
   app.use("/api/v1", tenantResolver, schoolRouter);

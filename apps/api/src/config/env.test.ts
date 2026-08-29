@@ -5,6 +5,10 @@ import { parseEnvironment } from "./env.js";
 const validDatabaseEnvironment = {
   AUTH_CODE_HMAC_KEYS:
     "v1=ERERERERERERERERERERERERERERERERERERERERERE",
+  EMAIL_OUTBOX_ENCRYPTION_KEYS:
+    "v1=MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM",
+  PLATFORM_APP_ORIGIN: "http://localhost:3000",
+  TENANT_APP_ORIGIN_TEMPLATE: "http://{schoolSlug}.localhost:3000",
   DATABASE_URL:
     "postgresql://app_user:app_password@127.0.0.1:5432/silica_test",
   MANAGEMENT_DATABASE_URL:
@@ -68,12 +72,43 @@ describe("environment configuration", () => {
       }),
     ).toThrow(/TENANT_BASE_DOMAIN/);
 
-    expect(
-      parseEnvironment({
+    const environment = parseEnvironment({
         ...validDatabaseEnvironment,
         NODE_ENV: "production",
         TENANT_BASE_DOMAIN: "Schools.Example.COM",
-      }).TENANT_BASE_DOMAIN,
-    ).toBe("schools.example.com");
+        PLATFORM_APP_ORIGIN: "https://app.example.com",
+        TENANT_APP_ORIGIN_TEMPLATE:
+          "https://{schoolSlug}.schools.example.com",
+        POSTMARK_SERVER_TOKEN: "postmark-server-token-placeholder",
+        POSTMARK_FROM_EMAIL: "auth@example.com",
+        POSTMARK_WEBHOOK_USERNAME: "postmark-webhook-user",
+        POSTMARK_WEBHOOK_PASSWORD: "postmark-webhook-password-placeholder",
+        POSTMARK_WEBHOOK_ALLOWED_IPS: "3.134.147.250, 50.31.156.6",
+      });
+
+    expect(environment.TENANT_BASE_DOMAIN).toBe("schools.example.com");
+    expect(environment.POSTMARK_WEBHOOK_ALLOWED_IPS).toEqual([
+      "3.134.147.250",
+      "50.31.156.6",
+    ]);
+  });
+
+  it("requires trusted HTTPS origins and Postmark controls in production", () => {
+    expect(() =>
+      parseEnvironment({
+        ...validDatabaseEnvironment,
+        NODE_ENV: "production",
+        TENANT_BASE_DOMAIN: "schools.example.com",
+      }),
+    ).toThrow(/POSTMARK_SERVER_TOKEN|HTTPS/);
+  });
+
+  it("rejects malformed webhook allowlists", () => {
+    expect(() =>
+      parseEnvironment({
+        ...validDatabaseEnvironment,
+        POSTMARK_WEBHOOK_ALLOWED_IPS: "3.134.147.250,not-an-ip",
+      }),
+    ).toThrow(/POSTMARK_WEBHOOK_ALLOWED_IPS/);
   });
 });

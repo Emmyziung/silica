@@ -12,6 +12,10 @@ export default defineConfig({
     env: {
       AUTH_CODE_HMAC_KEYS:
         "v1=ERERERERERERERERERERERERERERERERERERERERERE",
+      EMAIL_OUTBOX_ENCRYPTION_KEYS:
+        "v1=MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM",
+      PLATFORM_APP_ORIGIN: "http://localhost:3000",
+      TENANT_APP_ORIGIN_TEMPLATE: "http://{schoolSlug}.localhost:3000",
       DATABASE_URL:
         "postgresql://test_app:test_password@127.0.0.1:5432/silica_test",
       LOG_LEVEL: "silent",

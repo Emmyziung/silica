@@ -90,15 +90,17 @@ enum WebhookProcessingStatus {
 }
 
 model School {
-  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name      String       @db.VarChar(160)
-  slug      String       @unique @db.VarChar(63)
-  status    SchoolStatus @default(PENDING_EMAIL_VERIFICATION)
-  timezone  String       @db.VarChar(64)
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  initialAdministratorId String?      @unique @map("initial_administrator_id") @db.Uuid
+  name                   String       @db.VarChar(160)
+  slug                   String       @unique @db.VarChar(63)
+  status                 SchoolStatus @default(PENDING_EMAIL_VERIFICATION)
+  timezone               String       @db.VarChar(64)
+  createdAt              DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  users                    User[]
+  initialAdministrator     User?                     @relation("SchoolInitialAdministrator", fields: [initialAdministratorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  users                    User[]                    @relation("SchoolUsers")
   sessions                 Session[]
   authenticationFlows      AuthenticationFlow[]
   authenticationChallenges AuthenticationChallenge[]
@@ -129,16 +131,17 @@ model User {
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  school                   School?                   @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  sessions                 Session[]
-  authenticationFlows      AuthenticationFlow[]
-  authenticationChallenges AuthenticationChallenge[]
-  passkeyCredentials       PasskeyCredential[]
-  totpCredential           TotpCredential?
-  recoveryCodes            RecoveryCode[]
-  emailOutboxMessages      EmailOutboxMessage[]
-  actorSecurityEvents      SecurityEvent[]           @relation("SecurityEventActor")
-  subjectSecurityEvents    SecurityEvent[]           @relation("SecurityEventSubject")
+  school                      School?                   @relation("SchoolUsers", fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  initiallyAdministeredSchool School?                   @relation("SchoolInitialAdministrator")
+  sessions                    Session[]
+  authenticationFlows         AuthenticationFlow[]
+  authenticationChallenges    AuthenticationChallenge[]
+  passkeyCredentials          PasskeyCredential[]
+  totpCredential              TotpCredential?
+  recoveryCodes               RecoveryCode[]
+  emailOutboxMessages         EmailOutboxMessage[]
+  actorSecurityEvents         SecurityEvent[]           @relation("SecurityEventActor")
+  subjectSecurityEvents       SecurityEvent[]           @relation("SecurityEventSubject")
 
   @@index([schoolId, status])
   @@index([schoolId, normalizedEmail])
@@ -275,21 +278,25 @@ model RecoveryCode {
 }
 
 model EmailOutboxMessage {
-  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  schoolId          String?           @map("school_id") @db.Uuid
-  userId            String?           @map("user_id") @db.Uuid
-  kind              EmailOutboxKind
-  recipientEmail    String            @map("recipient_email") @db.VarChar(320)
-  templateAlias     String            @map("template_alias") @db.VarChar(100)
-  templateModel     Json              @map("template_model")
-  status            EmailOutboxStatus @default(PENDING)
-  attemptCount      Int               @default(0) @map("attempt_count")
-  nextAttemptAt     DateTime          @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
-  providerMessageId String?           @unique @map("provider_message_id") @db.VarChar(160)
-  sentAt            DateTime?         @map("sent_at") @db.Timestamptz(3)
-  lastErrorCode     String?           @map("last_error_code") @db.VarChar(80)
-  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                     String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId               String?           @map("school_id") @db.Uuid
+  userId                 String?           @map("user_id") @db.Uuid
+  kind                   EmailOutboxKind
+  recipientEmail         String            @map("recipient_email") @db.VarChar(320)
+  templateAlias          String            @map("template_alias") @db.VarChar(100)
+  encryptedTemplateModel Bytes             @map("encrypted_template_model") @db.ByteA
+  encryptionNonce        Bytes             @map("encryption_nonce") @db.ByteA
+  encryptionTag          Bytes             @map("encryption_tag") @db.ByteA
+  encryptionKeyVersion   String            @map("encryption_key_version") @db.VarChar(16)
+  status                 EmailOutboxStatus @default(PENDING)
+  attemptCount           Int               @default(0) @map("attempt_count")
+  nextAttemptAt          DateTime          @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  processingStartedAt    DateTime?         @map("processing_started_at") @db.Timestamptz(3)
+  providerMessageId      String?           @unique @map("provider_message_id") @db.VarChar(160)
+  sentAt                 DateTime?         @map("sent_at") @db.Timestamptz(3)
+  lastErrorCode          String?           @map("last_error_code") @db.VarChar(80)
+  createdAt              DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   school        School?             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   user          User?               @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)

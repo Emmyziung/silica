@@ -1,8 +1,3 @@
-import { z } from "zod";
+import { userEmailSchema } from "../users/user-identity.schema.js";
 
-export const platformAdminEmailSchema = z
-  .string()
-  .trim()
-  .toLowerCase()
-  .max(320)
-  .email();
+export const platformAdminEmailSchema = userEmailSchema;

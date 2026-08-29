@@ -1,7 +1,10 @@
+import { isIP } from "node:net";
+
 import { config as loadDotenv } from "dotenv";
 import { z } from "zod";
 
 import { hmacKeyConfigurationSchema } from "../shared/crypto/versioned-hmac.js";
+import { versionedKeyConfigurationSchema } from "../shared/crypto/versioned-key.js";
 
 loadDotenv({
   path: new URL("../../.env", import.meta.url),
@@ -46,6 +49,84 @@ const tenantBaseDomainSchema = z
     { message: "must be a DNS hostname without a scheme, port, or path" },
   );
 
+const trustedOriginSchema = z
+  .string()
+  .trim()
+  .url()
+  .transform((value, context) => {
+    const url = new URL(value);
+
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      (url.pathname !== "/" && url.pathname !== "") ||
+      url.search ||
+      url.hash
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "must be an HTTP(S) origin without credentials, path, query, or fragment",
+      });
+
+      return z.NEVER;
+    }
+
+    return url.origin;
+  });
+
+const tenantOriginTemplateSchema = z
+  .string()
+  .trim()
+  .max(300)
+  .refine(
+    (value) => value.split("{schoolSlug}").length === 2,
+    { message: "must contain exactly one {schoolSlug} placeholder" },
+  )
+  .transform((value, context) => {
+    const candidate = value.replace("{schoolSlug}", "example-school");
+    const parsed = trustedOriginSchema.safeParse(candidate);
+
+    if (!parsed.success) {
+      context.addIssue({
+        code: "custom",
+        message: "must produce a valid trusted origin",
+      });
+
+      return z.NEVER;
+    }
+
+    return value.replace(/\/$/u, "");
+  });
+
+const ipAllowlistSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(500)
+  .transform((value, context) => {
+    const addresses = value
+      .split(",")
+      .map((address) => address.trim())
+      .filter(Boolean);
+    const uniqueAddresses = [...new Set(addresses)];
+
+    if (
+      uniqueAddresses.length === 0 ||
+      uniqueAddresses.length > 32 ||
+      uniqueAddresses.some((address) => isIP(address) === 0)
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "must be a comma-separated list of valid IP addresses",
+      });
+
+      return z.NEVER;
+    }
+
+    return Object.freeze(uniqueAddresses);
+  });
+
 const environmentSchema = z
   .object({
     NODE_ENV: z
@@ -57,10 +138,33 @@ const environmentSchema = z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
     AUTH_CODE_HMAC_KEYS: hmacKeyConfigurationSchema,
+    EMAIL_OUTBOX_ENCRYPTION_KEYS: versionedKeyConfigurationSchema,
+    PLATFORM_APP_ORIGIN: trustedOriginSchema,
+    TENANT_APP_ORIGIN_TEMPLATE: tenantOriginTemplateSchema,
     DATABASE_URL: postgresConnectionUrlSchema,
     MANAGEMENT_DATABASE_URL: postgresConnectionUrlSchema,
     TENANT_BASE_DOMAIN: tenantBaseDomainSchema.optional(),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+    POSTMARK_SERVER_TOKEN: z.string().trim().min(20).max(200).optional(),
+    POSTMARK_FROM_EMAIL: z.string().trim().toLowerCase().email().optional(),
+    POSTMARK_MESSAGE_STREAM: z.string().trim().min(1).max(100).default("outbound"),
+    POSTMARK_WEBHOOK_USERNAME: z
+      .string()
+      .trim()
+      .min(8)
+      .max(100)
+      .refine((value) => !value.includes(":"), {
+        message: "must not contain a colon",
+      })
+      .optional(),
+    POSTMARK_WEBHOOK_PASSWORD: z.string().min(20).max(200).optional(),
+    POSTMARK_WEBHOOK_ALLOWED_IPS: ipAllowlistSchema.optional(),
+    EMAIL_GLOBAL_SEND_LIMIT_PER_HOUR: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(10_000)
+      .default(100),
   })
   .superRefine((environment, context) => {
     if (
@@ -72,6 +176,48 @@ const environmentSchema = z
         path: ["TENANT_BASE_DOMAIN"],
         message: "is required in production",
       });
+    }
+
+    if (environment.NODE_ENV === "production") {
+      for (const [name, value] of [
+        ["POSTMARK_SERVER_TOKEN", environment.POSTMARK_SERVER_TOKEN],
+        ["POSTMARK_FROM_EMAIL", environment.POSTMARK_FROM_EMAIL],
+        ["POSTMARK_WEBHOOK_USERNAME", environment.POSTMARK_WEBHOOK_USERNAME],
+        ["POSTMARK_WEBHOOK_PASSWORD", environment.POSTMARK_WEBHOOK_PASSWORD],
+        [
+          "POSTMARK_WEBHOOK_ALLOWED_IPS",
+          environment.POSTMARK_WEBHOOK_ALLOWED_IPS,
+        ],
+      ] as const) {
+        if (!value) {
+          context.addIssue({
+            code: "custom",
+            path: [name],
+            message: "is required in production",
+          });
+        }
+      }
+
+      if (!environment.PLATFORM_APP_ORIGIN.startsWith("https://")) {
+        context.addIssue({
+          code: "custom",
+          path: ["PLATFORM_APP_ORIGIN"],
+          message: "must use HTTPS in production",
+        });
+      }
+
+      const tenantOrigin = environment.TENANT_APP_ORIGIN_TEMPLATE.replace(
+        "{schoolSlug}",
+        "example-school",
+      );
+
+      if (!tenantOrigin.startsWith("https://")) {
+        context.addIssue({
+          code: "custom",
+          path: ["TENANT_APP_ORIGIN_TEMPLATE"],
+          message: "must use HTTPS in production",
+        });
+      }
     }
   })
   .readonly();

@@ -22,7 +22,8 @@
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:watch": "vitest",
-    "typecheck": "tsc --project tsconfig.json --noEmit"
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "worker:email": "tsx src/workers/email-outbox.ts"
   },
   "dependencies": {
     "@inquirer/prompts": "8.7.0",
