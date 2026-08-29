@@ -2,6 +2,59 @@ import { createHash } from "node:crypto";
 
 const PWNED_PASSWORDS_RANGE_ORIGIN = "https://api.pwnedpasswords.com";
 const MAXIMUM_RANGE_RESPONSE_BYTES = 100_000;
+const PWNED_PASSWORD_RECORD_PATTERN = /^[0-9A-F]{35}:\d+$/u;
+
+async function readBoundedResponse(response: Response): Promise<string> {
+  const declaredLength = Number.parseInt(
+    response.headers.get("content-length") ?? "0",
+    10,
+  );
+
+  if (
+    Number.isFinite(declaredLength) &&
+    declaredLength > MAXIMUM_RANGE_RESPONSE_BYTES
+  ) {
+    throw new PasswordScreeningUnavailableError();
+  }
+
+  if (!response.body) {
+    return "";
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let responseBody = "";
+  let receivedBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) {
+        break;
+      }
+
+      receivedBytes += value.byteLength;
+
+      if (receivedBytes > MAXIMUM_RANGE_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new PasswordScreeningUnavailableError();
+      }
+
+      responseBody += decoder.decode(value, { stream: true });
+    }
+
+    return responseBody + decoder.decode();
+  } catch (error: unknown) {
+    if (error instanceof PasswordScreeningUnavailableError) {
+      throw error;
+    }
+
+    throw new PasswordScreeningUnavailableError();
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 export class PasswordScreeningUnavailableError extends Error {
   constructor() {
@@ -49,21 +102,22 @@ export class PwnedPasswordsChecker implements CompromisedPasswordChecker {
       throw new PasswordScreeningUnavailableError();
     }
 
-    const responseBody = await response.text();
-
-    if (Buffer.byteLength(responseBody, "utf8") > MAXIMUM_RANGE_RESPONSE_BYTES) {
-      throw new PasswordScreeningUnavailableError();
-    }
+    const responseBody = await readBoundedResponse(response);
 
     return responseBody.split(/\r?\n/u).some((line) => {
-      const separatorIndex = line.indexOf(":");
+      const normalizedLine = line.toUpperCase();
 
-      if (separatorIndex === -1) {
+      if (!PWNED_PASSWORD_RECORD_PATTERN.test(normalizedLine)) {
         return false;
       }
 
-      const suffix = line.slice(0, separatorIndex).toUpperCase();
-      const prevalence = Number.parseInt(line.slice(separatorIndex + 1), 10);
+      const separatorIndex = normalizedLine.indexOf(":");
+
+      const suffix = normalizedLine.slice(0, separatorIndex);
+      const prevalence = Number.parseInt(
+        normalizedLine.slice(separatorIndex + 1),
+        10,
+      );
 
       return suffix === expectedSuffix && prevalence > 0;
     });

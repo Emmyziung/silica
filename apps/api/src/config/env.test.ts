@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { parseEnvironment } from "./env.js";
 
 const validDatabaseEnvironment = {
+  AUTH_CODE_HMAC_KEYS:
+    "v1=ERERERERERERERERERERERERERERERERERERERERERE",
   DATABASE_URL:
     "postgresql://app_user:app_password@127.0.0.1:5432/silica_test",
   MANAGEMENT_DATABASE_URL:
@@ -47,6 +49,15 @@ describe("environment configuration", () => {
     expect(() => parseEnvironment(environment)).toThrow(
       /MANAGEMENT_DATABASE_URL/,
     );
+  });
+
+  it("rejects malformed or undersized authentication HMAC keys", () => {
+    expect(() =>
+      parseEnvironment({
+        ...validDatabaseEnvironment,
+        AUTH_CODE_HMAC_KEYS: "v1=dG9vLXNob3J0",
+      }),
+    ).toThrow(/AUTH_CODE_HMAC_KEYS/);
   });
 
   it("requires a canonical tenant base domain in production", () => {

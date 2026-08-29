@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
-
 import { describe, expect, it, vi } from "vitest";
+
+import { digestOpaqueToken } from "../../shared/crypto/opaque-token.js";
 
 import type {
   PersistPlatformAdminBootstrapInput,
@@ -14,7 +14,7 @@ describe("platform administrator bootstrap service", () => {
     const repository: PlatformAdminBootstrapRepository = {
       createFirst: vi.fn(async (input) => {
         persisted = input;
-        return { userId: "platform-user-id" };
+        return { userId: input.userId };
       }),
     };
     const now = new Date("2026-08-28T12:00:00.000Z");
@@ -22,7 +22,11 @@ describe("platform administrator bootstrap service", () => {
       repository,
       acceptPassword: vi.fn(async (password) => String(password)),
       hashAcceptedPassword: vi.fn(async () => "argon2id-password-hash"),
-      generateToken: () => "one-time-bootstrap-token",
+      generateUserId: () => "094872b4-cec0-417d-84a6-9b6bdf9c02f6",
+      generateFlowId: () => "a94e6f72-ac85-4dbf-988d-b0d0e40e5a0f",
+      generateChallengeId: () => "638ad275-45f7-4b02-a1c6-8a137cc27a17",
+      generateFlowToken: () => "A".repeat(43),
+      generateChallengeToken: () => `${"B".repeat(42)}A`,
       now: () => now,
     });
 
@@ -34,18 +38,27 @@ describe("platform administrator bootstrap service", () => {
     expect(persisted).toMatchObject({
       email: "admin@example.com",
       passwordHash: "argon2id-password-hash",
+      userId: "094872b4-cec0-417d-84a6-9b6bdf9c02f6",
+      flowId: "a94e6f72-ac85-4dbf-988d-b0d0e40e5a0f",
+      challengeId: "638ad275-45f7-4b02-a1c6-8a137cc27a17",
       createdAt: now,
       expiresAt: new Date("2026-08-28T12:15:00.000Z"),
     });
-    expect(persisted?.bootstrapTokenDigest).toEqual(
-      createHash("sha256").update(result.bootstrapToken).digest(),
+    expect(persisted?.flowTokenDigest).toEqual(
+      digestOpaqueToken("A".repeat(43)),
     );
-    expect(Buffer.from(persisted?.bootstrapTokenDigest ?? []).toString()).not.toContain(
-      result.bootstrapToken,
+    expect(persisted?.challengeSecretDigest).toHaveLength(32);
+    expect(Buffer.from(persisted?.challengeSecretDigest ?? []).toString()).not.toContain(
+      `${"B".repeat(42)}A`,
     );
     expect(result).toEqual({
-      userId: "platform-user-id",
-      bootstrapToken: "one-time-bootstrap-token",
+      userId: "094872b4-cec0-417d-84a6-9b6bdf9c02f6",
+      bootstrapToken: [
+        "a94e6f72-ac85-4dbf-988d-b0d0e40e5a0f",
+        "A".repeat(43),
+        "638ad275-45f7-4b02-a1c6-8a137cc27a17",
+        `${"B".repeat(42)}A`,
+      ].join("."),
       expiresAt: new Date("2026-08-28T12:15:00.000Z"),
     });
   });

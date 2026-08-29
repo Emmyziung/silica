@@ -1,8 +1,11 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { AuthenticationChallengePurpose } from "../../generated/prisma/enums.js";
+import {
+  AuthenticationChallengePurpose,
+  AuthenticationFlowPurpose,
+} from "../../generated/prisma/enums.js";
 import { UserRole } from "../../generated/prisma/enums.js";
 import { managementDatabase } from "../../infrastructure/database/client.js";
 import { disconnectDatabase } from "../../infrastructure/database/lifecycle.js";
@@ -22,14 +25,24 @@ describe("platform administrator bootstrap repository", () => {
     let assertionsCompleted = false;
     const createdAt = new Date("2026-08-28T12:00:00.000Z");
     const expiresAt = new Date("2026-08-28T12:15:00.000Z");
-    const bootstrapTokenDigest = randomBytes(32);
+    const flowTokenDigest = randomBytes(32);
+    const challengeSecretDigest = randomBytes(32);
+    const challengeTargetDigest = randomBytes(32);
+    const userId = randomUUID();
+    const flowId = randomUUID();
+    const challengeId = randomUUID();
 
     try {
       await managementDatabase.$transaction(async (transaction) => {
         const created = await persistFirstPlatformAdministrator(transaction, {
+          userId,
           email: "platform-bootstrap@example.test",
           passwordHash: "module-one-platform-bootstrap-hash",
-          bootstrapTokenDigest,
+          flowId,
+          flowTokenDigest,
+          challengeId,
+          challengeSecretDigest,
+          challengeTargetDigest,
           createdAt,
           expiresAt,
         });
@@ -39,6 +52,9 @@ describe("platform administrator bootstrap repository", () => {
         const challenge = await transaction.authenticationChallenge.findFirstOrThrow(
           { where: { userId: created.userId } },
         );
+        const flow = await transaction.authenticationFlow.findUniqueOrThrow({
+          where: { id: flowId },
+        });
         const event = await transaction.securityEvent.findFirstOrThrow({
           where: { subjectUserId: created.userId },
         });
@@ -49,13 +65,24 @@ describe("platform administrator bootstrap repository", () => {
           email: "platform-bootstrap@example.test",
         });
         expect(challenge).toMatchObject({
+          flowId,
           schoolId: null,
           purpose: AuthenticationChallengePurpose.PLATFORM_BOOTSTRAP,
           expiresAt,
         });
         expect(Buffer.from(challenge.secretDigest)).toEqual(
-          bootstrapTokenDigest,
+          challengeSecretDigest,
         );
+        expect(Buffer.from(challenge.targetDigest)).toEqual(
+          challengeTargetDigest,
+        );
+        expect(flow).toMatchObject({
+          id: flowId,
+          userId,
+          purpose: AuthenticationFlowPurpose.PLATFORM_BOOTSTRAP,
+          expiresAt,
+        });
+        expect(Buffer.from(flow.tokenHash)).toEqual(flowTokenDigest);
         expect(event).toMatchObject({
           schoolId: null,
           actorUserId: null,
@@ -66,9 +93,14 @@ describe("platform administrator bootstrap repository", () => {
 
         await expect(
           persistFirstPlatformAdministrator(transaction, {
+            userId: randomUUID(),
             email: "second-platform-admin@example.test",
             passwordHash: "module-one-second-platform-hash",
-            bootstrapTokenDigest: randomBytes(32),
+            flowId: randomUUID(),
+            flowTokenDigest: randomBytes(32),
+            challengeId: randomUUID(),
+            challengeSecretDigest: randomBytes(32),
+            challengeTargetDigest: randomBytes(32),
             createdAt,
             expiresAt,
           }),

@@ -27,6 +27,8 @@ export default defineConfig({
     clearMocks: true,
     environment: "node",
     env: {
+      AUTH_CODE_HMAC_KEYS:
+        "v1=IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
       DATABASE_URL: testDatabaseUrl,
       MANAGEMENT_DATABASE_URL: testManagementDatabaseUrl,
       LOG_LEVEL: "silent",

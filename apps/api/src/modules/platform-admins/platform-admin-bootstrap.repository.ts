@@ -1,7 +1,13 @@
 import { AuthenticationChallengePurpose } from "../../generated/prisma/enums.js";
-import { UserRole, UserStatus } from "../../generated/prisma/enums.js";
+import {
+  AuthenticationFlowPurpose,
+  UserRole,
+  UserStatus,
+} from "../../generated/prisma/enums.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { managementDatabase } from "../../infrastructure/database/client.js";
+import { AUTHENTICATION_CHALLENGE_MAX_ATTEMPTS } from "../auth/challenges/authentication-challenge.constants.js";
+import { AUTHENTICATION_FLOW_MAX_ATTEMPTS } from "../auth/flows/authentication-flow.constants.js";
 
 export class PlatformAdministratorAlreadyExistsError extends Error {
   constructor() {
@@ -11,9 +17,14 @@ export class PlatformAdministratorAlreadyExistsError extends Error {
 }
 
 export interface PersistPlatformAdminBootstrapInput {
+  userId: string;
   email: string;
   passwordHash: string;
-  bootstrapTokenDigest: Buffer;
+  flowId: string;
+  flowTokenDigest: Buffer;
+  challengeId: string;
+  challengeSecretDigest: Buffer;
+  challengeTargetDigest: Buffer;
   createdAt: Date;
   expiresAt: Date;
 }
@@ -55,6 +66,7 @@ export async function persistFirstPlatformAdministrator(
 
   const user = await transaction.user.create({
     data: {
+      id: input.userId,
       role: UserRole.PLATFORM_ADMIN,
       status: UserStatus.ACTIVE,
       email: input.email,
@@ -66,12 +78,27 @@ export async function persistFirstPlatformAdministrator(
     select: { id: true },
   });
 
+  await transaction.authenticationFlow.create({
+    data: {
+      id: input.flowId,
+      userId: user.id,
+      purpose: AuthenticationFlowPurpose.PLATFORM_BOOTSTRAP,
+      tokenHash: Uint8Array.from(input.flowTokenDigest),
+      maxAttempts: AUTHENTICATION_FLOW_MAX_ATTEMPTS,
+      expiresAt: input.expiresAt,
+      createdAt: input.createdAt,
+    },
+  });
+
   await transaction.authenticationChallenge.create({
     data: {
+      id: input.challengeId,
+      flowId: input.flowId,
       userId: user.id,
       purpose: AuthenticationChallengePurpose.PLATFORM_BOOTSTRAP,
-      secretDigest: Uint8Array.from(input.bootstrapTokenDigest),
-      maxAttempts: 5,
+      secretDigest: Uint8Array.from(input.challengeSecretDigest),
+      targetDigest: Uint8Array.from(input.challengeTargetDigest),
+      maxAttempts: AUTHENTICATION_CHALLENGE_MAX_ATTEMPTS,
       expiresAt: input.expiresAt,
       createdAt: input.createdAt,
     },

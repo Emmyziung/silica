@@ -35,10 +35,13 @@ enum UserStatus {
 }
 
 enum AuthenticationFlowPurpose {
+  SCHOOL_REGISTRATION
+  ACCOUNT_ACTIVATION
   LOGIN
   STEP_UP
   MFA_ENROLLMENT
   ACCOUNT_RECOVERY
+  EMAIL_CHANGE
   PLATFORM_BOOTSTRAP
 
   @@map("authentication_flow_purpose")
@@ -190,22 +193,23 @@ model AuthenticationFlow {
 }
 
 model AuthenticationChallenge {
-  id           String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  flowId       String?                        @map("flow_id") @db.Uuid
-  userId       String                         @map("user_id") @db.Uuid
-  schoolId     String?                        @map("school_id") @db.Uuid
-  purpose      AuthenticationChallengePurpose
-  secretDigest Bytes                          @unique @map("secret_digest") @db.ByteA
-  targetDigest Bytes?                         @map("target_digest") @db.ByteA
-  attemptCount Int                            @default(0) @map("attempt_count")
-  maxAttempts  Int                            @default(5) @map("max_attempts")
-  expiresAt    DateTime                       @map("expires_at") @db.Timestamptz(3)
-  consumedAt   DateTime?                      @map("consumed_at") @db.Timestamptz(3)
-  createdAt    DateTime                       @default(now()) @map("created_at") @db.Timestamptz(3)
+  id               String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  flowId           String                         @map("flow_id") @db.Uuid
+  userId           String                         @map("user_id") @db.Uuid
+  schoolId         String?                        @map("school_id") @db.Uuid
+  purpose          AuthenticationChallengePurpose
+  secretDigest     Bytes                          @unique @map("secret_digest") @db.ByteA
+  secretKeyVersion String?                        @map("secret_key_version") @db.VarChar(16)
+  targetDigest     Bytes                          @map("target_digest") @db.ByteA
+  attemptCount     Int                            @default(0) @map("attempt_count")
+  maxAttempts      Int                            @default(5) @map("max_attempts")
+  expiresAt        DateTime                       @map("expires_at") @db.Timestamptz(3)
+  consumedAt       DateTime?                      @map("consumed_at") @db.Timestamptz(3)
+  createdAt        DateTime                       @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  flow   AuthenticationFlow? @relation(fields: [flowId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  user   User                @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  school School?             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  flow   AuthenticationFlow @relation(fields: [flowId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user   User               @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school School?            @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([userId, purpose, expiresAt])
   @@index([schoolId, purpose, expiresAt])
