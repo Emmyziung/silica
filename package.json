@@ -26,6 +26,7 @@
     "test": "pnpm --recursive run test",
     "test:api": "pnpm --filter @school-saas/api test",
     "test:integration:api": "pnpm --filter @school-saas/api test:integration",
-    "typecheck": "pnpm --recursive run typecheck"
+    "typecheck": "pnpm --recursive run typecheck",
+    "worker:email": "pnpm --filter @school-saas/api worker:email"
   }
 }

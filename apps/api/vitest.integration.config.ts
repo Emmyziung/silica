@@ -29,6 +29,10 @@ export default defineConfig({
     env: {
       AUTH_CODE_HMAC_KEYS:
         "v1=IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
+      EMAIL_OUTBOX_ENCRYPTION_KEYS:
+        "v1=MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM",
+      PLATFORM_APP_ORIGIN: "http://localhost:3000",
+      TENANT_APP_ORIGIN_TEMPLATE: "http://{schoolSlug}.localhost:3000",
       DATABASE_URL: testDatabaseUrl,
       MANAGEMENT_DATABASE_URL: testManagementDatabaseUrl,
       LOG_LEVEL: "silent",
