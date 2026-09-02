@@ -5,6 +5,8 @@ import { parseEnvironment } from "./env.js";
 const validDatabaseEnvironment = {
   AUTH_CODE_HMAC_KEYS:
     "v1=ERERERERERERERERERERERERERERERERERERERERERE",
+  CSRF_HMAC_KEYS:
+    "v1=IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
   EMAIL_OUTBOX_ENCRYPTION_KEYS:
     "v1=MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM",
   PLATFORM_APP_ORIGIN: "http://localhost:3000",
@@ -62,6 +64,25 @@ describe("environment configuration", () => {
         AUTH_CODE_HMAC_KEYS: "v1=dG9vLXNob3J0",
       }),
     ).toThrow(/AUTH_CODE_HMAC_KEYS/);
+  });
+
+  it("requires a separate CSRF signing key in production", () => {
+    expect(() =>
+      parseEnvironment({
+        ...validDatabaseEnvironment,
+        NODE_ENV: "production",
+        TENANT_BASE_DOMAIN: "schools.example.com",
+        PLATFORM_APP_ORIGIN: "https://app.example.com",
+        TENANT_APP_ORIGIN_TEMPLATE:
+          "https://{schoolSlug}.schools.example.com",
+        CSRF_HMAC_KEYS: validDatabaseEnvironment.AUTH_CODE_HMAC_KEYS,
+        POSTMARK_SERVER_TOKEN: "postmark-server-token-placeholder",
+        POSTMARK_FROM_EMAIL: "auth@example.com",
+        POSTMARK_WEBHOOK_USERNAME: "postmark-webhook-user",
+        POSTMARK_WEBHOOK_PASSWORD: "postmark-webhook-password-placeholder",
+        POSTMARK_WEBHOOK_ALLOWED_IPS: "3.134.147.250",
+      }),
+    ).toThrow(/CSRF_HMAC_KEYS/);
   });
 
   it("requires a canonical tenant base domain in production", () => {

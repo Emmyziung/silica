@@ -16,6 +16,7 @@ export interface ReplaceAuthenticationFlowInput {
   userId: string;
   schoolId: string | null;
   purpose: AuthenticationFlowPurpose;
+  passwordAuthenticatedAt: Date | null;
   tokenDigest: Buffer;
   createdAt: Date;
   expiresAt: Date;
@@ -34,6 +35,7 @@ export interface ConsumedAuthenticationFlow {
   userId: string;
   schoolId: string | null;
   purpose: AuthenticationFlowPurpose;
+  passwordAuthenticatedAt: Date | null;
 }
 
 export type AuthenticationFlowConsumptionResult =
@@ -56,6 +58,7 @@ interface LockedAuthenticationFlowRow {
   userId: string;
   schoolId: string | null;
   purpose: AuthenticationFlowPurpose;
+  passwordAuthenticatedAt: Date | null;
   tokenHash: Uint8Array;
   attemptCount: number;
   maxAttempts: number;
@@ -108,6 +111,7 @@ export async function replaceAuthenticationFlow(
       userId: input.userId,
       schoolId: input.schoolId,
       purpose: input.purpose,
+      passwordAuthenticatedAt: input.passwordAuthenticatedAt,
       tokenHash: Uint8Array.from(input.tokenDigest),
       maxAttempts: AUTHENTICATION_FLOW_MAX_ATTEMPTS,
       createdAt: input.createdAt,
@@ -126,6 +130,7 @@ export async function consumeAuthenticationFlow(
       "user_id" AS "userId",
       "school_id" AS "schoolId",
       "purpose",
+      "password_authenticated_at" AS "passwordAuthenticatedAt",
       "token_hash" AS "tokenHash",
       "attempt_count" AS "attemptCount",
       "max_attempts" AS "maxAttempts",
@@ -173,6 +178,7 @@ export async function consumeAuthenticationFlow(
       userId: flow.userId,
       schoolId: flow.schoolId,
       purpose: flow.purpose,
+      passwordAuthenticatedAt: flow.passwordAuthenticatedAt,
     },
   };
 }

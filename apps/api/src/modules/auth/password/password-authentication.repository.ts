@@ -1,5 +1,6 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { managementDatabase } from "../../../infrastructure/database/client.js";
+import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 
 export interface UpgradePasswordHashInput {
   userId: string;
@@ -42,9 +43,13 @@ export class PrismaPasswordAuthenticationRepository
       return upgradePasswordHashIfCurrent(transaction, input);
     }
 
-    return managementDatabase.$transaction((activeTransaction) =>
-      upgradePasswordHashIfCurrent(activeTransaction, input),
-    );
+    return input.schoolId === null
+      ? managementDatabase.$transaction((activeTransaction) =>
+          upgradePasswordHashIfCurrent(activeTransaction, input),
+        )
+      : withTenantTransaction(input.schoolId, (activeTransaction) =>
+          upgradePasswordHashIfCurrent(activeTransaction, input),
+        );
   }
 }
 

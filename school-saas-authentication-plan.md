@@ -13,7 +13,7 @@ The implementation uses PostgreSQL-backed opaque sessions, same-origin secure co
 - [x] Module 1 — Identity, tenancy, and database enforcement
 - [x] Module 2 — Passwords and authentication primitives
 - [ ] Module 3 — Registration, activation, approval, and email
-- [ ] Module 4 — Sessions, cookies, CSRF, and request identity
+- [x] Module 4 — Sessions, cookies, CSRF, and request identity
 - [ ] Module 5 — Passkeys, TOTP, recovery codes, and step-up
 - [ ] Module 6 — Recovery and security-sensitive changes
 - [ ] Module 7 — Authorization, throttling, and security auditing

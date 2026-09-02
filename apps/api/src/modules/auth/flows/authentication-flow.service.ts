@@ -18,6 +18,11 @@ import {
 } from "./authentication-flow.repository.js";
 
 const flowIdSchema = z.uuid();
+const PASSWORD_PROTECTED_FLOW_PURPOSES = new Set<AuthenticationFlowPurpose>([
+  "LOGIN",
+  "STEP_UP",
+  "MFA_ENROLLMENT",
+]);
 
 export class InvalidAuthenticationFlowError extends Error {
   constructor() {
@@ -57,12 +62,26 @@ export class AuthenticationFlowService {
       userId: string;
       schoolId: string | null;
       purpose: AuthenticationFlowPurpose;
+      passwordAuthenticatedAt?: Date;
     },
     transaction?: Prisma.TransactionClient,
   ): Promise<IssuedAuthenticationFlow> {
     const id = this.dependencies.generateId();
     const token = this.dependencies.generateToken();
     const createdAt = this.dependencies.now();
+    const requiresPasswordProof = PASSWORD_PROTECTED_FLOW_PURPOSES.has(
+      input.purpose,
+    );
+
+    if (
+      (requiresPasswordProof && !input.passwordAuthenticatedAt) ||
+      (!requiresPasswordProof && input.passwordAuthenticatedAt)
+    ) {
+      throw new Error(
+        "The authentication flow received invalid password-proof state.",
+      );
+    }
+
     const expiresAt = new Date(
       createdAt.getTime() +
         AUTHENTICATION_FLOW_LIFETIME_MILLISECONDS[input.purpose],
@@ -74,6 +93,7 @@ export class AuthenticationFlowService {
         userId: input.userId,
         schoolId: input.schoolId,
         purpose: input.purpose,
+        passwordAuthenticatedAt: input.passwordAuthenticatedAt ?? null,
         tokenDigest: digestOpaqueToken(token),
         createdAt,
         expiresAt,

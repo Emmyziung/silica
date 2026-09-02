@@ -73,3 +73,26 @@ export class PayloadTooLargeError extends AppError {
     });
   }
 }
+
+export class UnsupportedMediaTypeError extends AppError {
+  constructor(options: HttpErrorOptions = {}) {
+    super({
+      code: options.code ?? ERROR_CODES.UNSUPPORTED_MEDIA_TYPE,
+      message:
+        options.message ?? "The request content type is not supported.",
+      statusCode: 415,
+      cause: options.cause,
+    });
+  }
+}
+
+export class ServiceUnavailableError extends AppError {
+  constructor(options: HttpErrorOptions = {}) {
+    super({
+      code: options.code ?? ERROR_CODES.SERVICE_UNAVAILABLE,
+      message: options.message ?? "The service is temporarily unavailable.",
+      statusCode: 503,
+      cause: options.cause,
+    });
+  }
+}

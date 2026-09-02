@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, Request } from "express";
+import { z } from "zod";
 
 import { AppError } from "../shared/errors/app-error.js";
 import { ERROR_CODES } from "../shared/errors/error-codes.js";
@@ -28,6 +29,14 @@ function isBodyParserError(
 function normalizeOperationalError(error: unknown): AppError | undefined {
   if (error instanceof AppError) {
     return error;
+  }
+
+  if (error instanceof z.ZodError) {
+    return new BadRequestError({
+      code: ERROR_CODES.VALIDATION_ERROR,
+      message: "The request contains invalid data.",
+      cause: error,
+    });
   }
 
   if (isBodyParserError(error, "entity.parse.failed", 400)) {

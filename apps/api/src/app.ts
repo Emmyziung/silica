@@ -1,4 +1,9 @@
-import express, { type Express, type Request, type Response } from "express";
+import express, {
+  type Express,
+  type Request,
+  type RequestHandler,
+  type Response,
+} from "express";
 
 import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/error-handler.js";
@@ -6,17 +11,37 @@ import { notFoundHandler } from "./middleware/not-found.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { createTenantResolver } from "./middleware/resolve-tenant.js";
 import { createPostmarkWebhookRouter } from "./modules/email/postmark-webhook.routes.js";
+import { createCsrfTokenController } from "./modules/auth/csrf/csrf.controller.js";
+import {
+  platformCsrfOrigin,
+  tenantCsrfOrigin,
+} from "./modules/auth/csrf/csrf-origin.js";
+import { csrfBindingForOrigin } from "./modules/auth/login/login.controller.js";
+import { createLoginRouter } from "./modules/auth/login/login.routes.js";
+import { createSessionRouter } from "./modules/auth/sessions/session.routes.js";
+import {
+  createSessionAuthentication,
+  platformSessionSchool,
+  tenantSessionSchool,
+} from "./modules/auth/sessions/session.middleware.js";
+import { createRegistrationRouter } from "./modules/registration/registration.routes.js";
 import {
   schoolRepository,
   type SchoolRepository,
 } from "./modules/schools/school.repository.js";
-import { schoolRouter } from "./modules/schools/school.routes.js";
+import { createSchoolRouter } from "./modules/schools/school.routes.js";
+import {
+  createAccountActivationRouter,
+  createTenantUserRouter,
+} from "./modules/tenant-users/tenant-user.routes.js";
 import { successResponse } from "./shared/http/api-response.js";
 
 interface AppOptions {
   allowDevelopmentTenantHeader?: boolean;
+  platformAuthentication?: RequestHandler;
   schoolRepository?: SchoolRepository;
   tenantBaseDomain?: string;
+  tenantAuthentication?: RequestHandler;
 }
 
 export function createApp(options: AppOptions = {}): Express {
@@ -27,6 +52,19 @@ export function createApp(options: AppOptions = {}): Express {
     schoolRepository: options.schoolRepository ?? schoolRepository,
     tenantBaseDomain: options.tenantBaseDomain ?? env.TENANT_BASE_DOMAIN,
   });
+  const platformAuthentication =
+    options.platformAuthentication ??
+    createSessionAuthentication(platformSessionSchool);
+  const tenantAuthentication =
+    options.tenantAuthentication ?? createSessionAuthentication(tenantSessionSchool);
+  const publicRouter = express.Router();
+  const publicCsrfBinding = csrfBindingForOrigin(platformCsrfOrigin);
+
+  publicRouter.get(
+    "/csrf-token",
+    createCsrfTokenController(publicCsrfBinding),
+  );
+  publicRouter.use(createRegistrationRouter(platformCsrfOrigin));
 
   app.disable("x-powered-by");
   app.use(requestLogger);
@@ -40,16 +78,33 @@ export function createApp(options: AppOptions = {}): Express {
     );
   });
 
-  // Public and platform namespaces are deliberately terminated before tenant
-  // middleware. Their concrete auth routes are added in later auth modules.
   app.use(
     "/api/v1/webhooks",
     createPostmarkWebhookRouter(),
     notFoundHandler,
   );
-  app.use("/api/v1/public", express.Router(), notFoundHandler);
-  app.use("/api/v1/platform", express.Router(), notFoundHandler);
-  app.use("/api/v1", tenantResolver, schoolRouter);
+  app.use("/api/v1/public", publicRouter, notFoundHandler);
+  app.use(
+    "/api/v1/platform",
+    createLoginRouter({
+      resolveOrigin: platformCsrfOrigin,
+      resolveSchoolId: platformSessionSchool,
+    }),
+    createSessionRouter(platformCsrfOrigin, platformAuthentication),
+    notFoundHandler,
+  );
+  app.use(
+    "/api/v1",
+    tenantResolver,
+    createLoginRouter({
+      resolveOrigin: tenantCsrfOrigin,
+      resolveSchoolId: tenantSessionSchool,
+    }),
+    createAccountActivationRouter(tenantCsrfOrigin),
+    createSessionRouter(tenantCsrfOrigin, tenantAuthentication),
+    createTenantUserRouter(tenantCsrfOrigin, tenantAuthentication),
+    createSchoolRouter(tenantAuthentication),
+  );
 
   app.use(notFoundHandler);
   app.use(errorHandler);

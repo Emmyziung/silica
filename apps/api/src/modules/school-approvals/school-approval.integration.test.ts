@@ -47,6 +47,14 @@ describe("school approval persistence", () => {
             publicKey: randomBytes(64),
           },
         });
+        const secondPasskey = await transaction.passkeyCredential.create({
+          data: {
+            userId: platformAdministrator.id,
+            name: "Second platform passkey",
+            credentialId: randomBytes(32),
+            publicKey: randomBytes(64),
+          },
+        });
         const session = await transaction.session.create({
           data: {
             userId: platformAdministrator.id,
@@ -96,6 +104,10 @@ describe("school approval persistence", () => {
           sessionId: session.id,
           schoolId: school.id,
         };
+
+        await transaction.passkeyCredential.delete({
+          where: { id: secondPasskey.id },
+        });
 
         await expect(service.approve(approval)).rejects.toBeInstanceOf(
           SchoolApprovalDeniedError,
