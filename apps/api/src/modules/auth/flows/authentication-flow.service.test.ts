@@ -31,6 +31,7 @@ describe("authentication flow service", () => {
       userId: "d3a9d266-1db8-4dc0-8e7e-b6933cc9c77f",
       schoolId: "08aa471e-1323-4eff-b729-251ee0ef9870",
       purpose: AuthenticationFlowPurpose.LOGIN,
+      passwordAuthenticatedAt: now,
     });
 
     expect(issued).toEqual({
@@ -41,6 +42,7 @@ describe("authentication flow service", () => {
     expect(persisted).toMatchObject({
       id: issued.id,
       purpose: AuthenticationFlowPurpose.LOGIN,
+      passwordAuthenticatedAt: now,
       createdAt: now,
       expiresAt: issued.expiresAt,
     });

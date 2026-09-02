@@ -118,6 +118,15 @@ describe("tenant user invitation and activation persistence", () => {
           where: { id: school.id },
           data: { initialAdministratorId: administrator.id },
         });
+        const initialPasskey = await transaction.passkeyCredential.create({
+          data: {
+            userId: administrator.id,
+            schoolId: school.id,
+            name: "Tenant administrator test passkey",
+            credentialId: randomBytes(32),
+            publicKey: randomBytes(64),
+          },
+        });
         const session = await transaction.session.create({
           data: {
             userId: administrator.id,
@@ -127,6 +136,7 @@ describe("tenant user invitation and activation persistence", () => {
             createdAt: now,
             lastActivityAt: now,
             passwordAuthenticatedAt: now,
+            mfaAuthenticatedAt: now,
             idleExpiresAt: new Date(now.getTime() + 30 * 60_000),
             absoluteExpiresAt: new Date(now.getTime() + 8 * 60 * 60_000),
           },
@@ -159,6 +169,10 @@ describe("tenant user invitation and activation persistence", () => {
         await expect(
           service.activate(teacherCredentials, { csrfVerified: true }),
         ).rejects.toBeInstanceOf(InvalidAccountActivationError);
+
+        await transaction.passkeyCredential.delete({
+          where: { id: initialPasskey.id },
+        });
 
         await expect(
           service.invite(

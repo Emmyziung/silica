@@ -1,5 +1,7 @@
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
+import type { RequestHandler } from "express";
+import { UserRole } from "../../generated/prisma/enums.js";
 
 import { createApp } from "../../app.js";
 import type { SchoolRepository } from "./school.repository.js";
@@ -10,6 +12,20 @@ const activeSchool: ResolvableSchool = {
   name: "Greenfield School",
   slug: "greenfield",
   timezone: "Africa/Lagos",
+};
+
+const authenticateTeacher: RequestHandler = (request, _response, next) => {
+  Object.defineProperty(request, "auth", {
+    value: Object.freeze({
+      sessionId: "2e62c838-0be3-4455-b98e-e34d12d93f64",
+      userId: "d3a9d266-1db8-4dc0-8e7e-b6933cc9c77f",
+      schoolId: activeSchool.id,
+      role: UserRole.TEACHER,
+      passwordAuthenticatedAt: "2026-09-01T10:00:00.000Z",
+      mfaAuthenticatedAt: null,
+    }),
+  });
+  next();
 };
 
 function createRepository() {
@@ -27,6 +43,7 @@ describe("school tenant route", () => {
       createApp({
         allowDevelopmentTenantHeader: true,
         schoolRepository,
+        tenantAuthentication: authenticateTeacher,
       }),
     )
       .get("/api/v1/tenant?tenantId=forged-school")
@@ -119,6 +136,7 @@ describe("school tenant route", () => {
       allowDevelopmentTenantHeader: false,
       schoolRepository,
       tenantBaseDomain: "schools.example.test",
+      tenantAuthentication: authenticateTeacher,
     });
 
     await request(app)

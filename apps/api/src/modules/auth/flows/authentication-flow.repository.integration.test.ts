@@ -65,11 +65,13 @@ describe("authentication flow persistence", () => {
       userId: user.id,
       schoolId: school.id,
       purpose: AuthenticationFlowPurpose.LOGIN,
+      passwordAuthenticatedAt: new Date(),
     });
     const second = await service.issue({
       userId: user.id,
       schoolId: school.id,
       purpose: AuthenticationFlowPurpose.LOGIN,
+      passwordAuthenticatedAt: new Date(),
     });
     const [firstRecord, secondRecord] = await Promise.all([
       managementDatabase.authenticationFlow.findUniqueOrThrow({
@@ -94,6 +96,7 @@ describe("authentication flow persistence", () => {
       userId: user.id,
       schoolId: school.id,
       purpose: AuthenticationFlowPurpose.LOGIN,
+      passwordAuthenticatedAt: new Date(),
     };
 
     const issued = await Promise.all([
@@ -116,6 +119,7 @@ describe("authentication flow persistence", () => {
       userId: user.id,
       schoolId: school.id,
       purpose: AuthenticationFlowPurpose.LOGIN,
+      passwordAuthenticatedAt: new Date(),
     });
 
     await expect(
@@ -162,6 +166,7 @@ describe("authentication flow persistence", () => {
       userId: first.user.id,
       schoolId: first.school.id,
       purpose: AuthenticationFlowPurpose.LOGIN,
+      passwordAuthenticatedAt: new Date(),
     });
 
     await expect(
@@ -201,6 +206,7 @@ describe("authentication flow persistence", () => {
       userId: user.id,
       schoolId: school.id,
       purpose: AuthenticationFlowPurpose.STEP_UP,
+      passwordAuthenticatedAt: new Date(),
     });
     const proof = {
       id: issued.id,
@@ -235,6 +241,7 @@ describe("authentication flow persistence", () => {
       userId: user.id,
       schoolId: school.id,
       purpose: AuthenticationFlowPurpose.LOGIN,
+      passwordAuthenticatedAt: currentTime,
     });
     currentTime = new Date(issued.expiresAt);
 

@@ -1,7 +1,11 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 
 import { getCurrentSchoolController } from "./school.controller.js";
 
-export const schoolRouter = Router();
+export function createSchoolRouter(authenticate: RequestHandler): Router {
+  const router = Router();
 
-schoolRouter.get("/tenant", getCurrentSchoolController);
+  router.get("/tenant", authenticate, getCurrentSchoolController);
+
+  return router;
+}

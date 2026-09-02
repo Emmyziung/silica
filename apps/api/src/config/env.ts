@@ -138,6 +138,7 @@ const environmentSchema = z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
     AUTH_CODE_HMAC_KEYS: hmacKeyConfigurationSchema,
+    CSRF_HMAC_KEYS: hmacKeyConfigurationSchema.optional(),
     EMAIL_OUTBOX_ENCRYPTION_KEYS: versionedKeyConfigurationSchema,
     PLATFORM_APP_ORIGIN: trustedOriginSchema,
     TENANT_APP_ORIGIN_TEMPLATE: tenantOriginTemplateSchema,
@@ -179,6 +180,20 @@ const environmentSchema = z
     }
 
     if (environment.NODE_ENV === "production") {
+      if (!environment.CSRF_HMAC_KEYS) {
+        context.addIssue({
+          code: "custom",
+          path: ["CSRF_HMAC_KEYS"],
+          message: "is required in production",
+        });
+      } else if (environment.CSRF_HMAC_KEYS === environment.AUTH_CODE_HMAC_KEYS) {
+        context.addIssue({
+          code: "custom",
+          path: ["CSRF_HMAC_KEYS"],
+          message: "must use keys dedicated to CSRF signing",
+        });
+      }
+
       for (const [name, value] of [
         ["POSTMARK_SERVER_TOKEN", environment.POSTMARK_SERVER_TOKEN],
         ["POSTMARK_FROM_EMAIL", environment.POSTMARK_FROM_EMAIL],

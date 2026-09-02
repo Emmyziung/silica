@@ -103,17 +103,30 @@ describe("PostgreSQL tenant isolation", () => {
     const schoolA = await createSchoolAndAdministrator("Epsilon");
     const schoolB = await createSchoolAndAdministrator("Zeta");
     const now = new Date();
+    const teacherEmail = `scope-teacher-${randomUUID()}@example.test`;
+    const teacher = await managementDatabase.user.create({
+      data: {
+        schoolId: schoolA.school.id,
+        role: UserRole.TEACHER,
+        status: UserStatus.ACTIVE,
+        email: teacherEmail,
+        normalizedEmail: teacherEmail,
+        passwordHash: "tenant-isolation-test-hash",
+        emailVerifiedAt: now,
+      },
+    });
+    userIds.push(teacher.id);
 
     await expect(
       managementDatabase.session.create({
         data: {
-          userId: schoolA.user.id,
+          userId: teacher.id,
           schoolId: schoolB.school.id,
           tokenHash: randomBytes(32),
-          roleSnapshot: UserRole.SCHOOL_ADMIN,
+          roleSnapshot: UserRole.TEACHER,
           passwordAuthenticatedAt: now,
-          idleExpiresAt: new Date(now.getTime() + 30 * 60_000),
-          absoluteExpiresAt: new Date(now.getTime() + 8 * 60 * 60_000),
+          idleExpiresAt: new Date(now.getTime() + 60 * 60_000),
+          absoluteExpiresAt: new Date(now.getTime() + 12 * 60 * 60_000),
         },
       }),
     ).rejects.toThrow(/school scope/i);
