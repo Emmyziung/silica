@@ -9,6 +9,7 @@
   },
   "scripts": {
     "admin:create": "tsx src/cli/create-platform-admin.ts",
+    "admin:recover": "tsx src/cli/recover-platform-admin.ts",
     "dev": "tsx watch src/server.ts",
     "build": "prisma generate && tsc --project tsconfig.build.json",
     "db:migrate:deploy": "prisma migrate deploy",

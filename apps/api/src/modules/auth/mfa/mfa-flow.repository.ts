@@ -29,6 +29,7 @@ export interface LockedMfaFlow {
   sessionId: string | null;
   purpose: AuthenticationFlowPurpose;
   passwordAuthenticatedAt: Date;
+  requiresFreshLogin: boolean;
   expiresAt: Date;
   userRole: UserRole;
   userStatus: UserStatus;
@@ -213,6 +214,7 @@ async function lockAndValidateFlow(
       flow."id", flow."user_id" AS "userId",
       flow."school_id" AS "schoolId", flow."session_id" AS "sessionId",
       flow."purpose", flow."password_authenticated_at" AS "passwordAuthenticatedAt",
+      flow."requires_fresh_login" AS "requiresFreshLogin",
       flow."token_hash" AS "tokenHash", flow."attempt_count" AS "attemptCount",
       flow."max_attempts" AS "maxAttempts", flow."expires_at" AS "expiresAt",
       flow."consumed_at" AS "consumedAt", actor."role" AS "userRole",
@@ -329,6 +331,7 @@ async function lockAndValidateFlow(
     sessionId: flow.sessionId,
     purpose: flow.purpose,
     passwordAuthenticatedAt,
+    requiresFreshLogin: flow.requiresFreshLogin,
     expiresAt: flow.expiresAt,
     userRole: flow.userRole,
     userStatus: flow.userStatus,

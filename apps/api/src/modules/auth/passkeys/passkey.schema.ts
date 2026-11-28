@@ -45,7 +45,7 @@ const registrationResponseSchema = z
   })
   .strict();
 
-const authenticationResponseSchema = z
+export const authenticationResponseSchema = z
   .object({
     id: base64urlSchema.max(2_048),
     rawId: base64urlSchema.max(2_048),
@@ -62,6 +62,8 @@ const authenticationResponseSchema = z
       .strict(),
   })
   .strict();
+
+export type ParsedAuthenticationResponse = z.infer<typeof authenticationResponseSchema>;
 
 export const passkeyRegistrationOptionsSchema = z
   .object({

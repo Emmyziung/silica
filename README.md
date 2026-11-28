@@ -83,6 +83,29 @@ pnpm admin:create
 Do not run it until the passkey-enrollment endpoints are available, because its
 one-time bootstrap token expires after 15 minutes.
 
+### Recover a platform administrator who has lost every factor
+
+An authorized operator must verify the administrator’s identity through the
+organization’s incident process and record the approval before using recovery.
+Verify the target environment and run the command from a private interactive
+terminal with access to that environment’s management database.
+
+```sh
+pnpm admin:recover
+```
+
+In a deployed build, run `node apps/api/dist/cli/recover-platform-admin.js`
+with the approved runtime configuration. Enter the account email, incident
+reference, and new password when prompted. The command revokes previous
+sessions, outstanding authentication proofs, passkeys, and recovery codes in
+one transaction and records the operator and incident reference in the audit
+log.
+
+Keep the enrollment token and password out of tickets, chat, and terminal
+recordings. Use the token in the platform passkey enrollment flow within 15
+minutes. After enrolling two new passkeys, store the new recovery codes and
+sign in with the new password and one of the passkeys.
+
 ## Authentication implementation authority
 
 The production authentication design and module gates are recorded in

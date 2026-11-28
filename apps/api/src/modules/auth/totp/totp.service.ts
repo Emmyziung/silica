@@ -9,13 +9,9 @@ import {
 } from "../mfa/mfa-flow.repository.js";
 import { FactorOperationDeniedError } from "../mfa/mfa.errors.js";
 import { TOTP_ENROLLMENT_LIFETIME_MILLISECONDS } from "../mfa/mfa.constants.js";
+import { createTotpEnrollment } from "./totp.crypto.js";
+import { verifyLockedTotp } from "./totp.proof.js";
 import {
-  createTotpEnrollment,
-  decryptTotpSecret,
-  matchTotpTimeStep,
-} from "./totp.crypto.js";
-import {
-  acceptTotpTimeStep,
   lockTotpCredential,
   storePendingTotpCredential,
 } from "./totp.repository.js";
@@ -166,37 +162,8 @@ export class TotpService {
           return rejectLockedMfaFlow(transaction, flow, verifiedAt, "TOTP");
         }
 
-        const plaintext = decryptTotpSecret({
-          userId: flow.userId,
-          schoolId: flow.schoolId,
-          encrypted: {
-            ciphertext: Buffer.from(credential.encryptedSecret),
-            nonce: Buffer.from(credential.encryptionNonce),
-            tag: Buffer.from(credential.encryptionTag),
-            keyVersion: credential.keyVersion,
-          },
-        });
-
-        try {
-          const timeStep = matchTotpTimeStep(
-            plaintext,
-            request.code,
-            verifiedAt,
-          );
-          const accepted = timeStep !== null &&
-            await acceptTotpTimeStep(
-              transaction,
-              credential,
-              timeStep,
-              verifiedAt,
-              enrollment,
-            );
-
-          if (!accepted) {
-            return rejectLockedMfaFlow(transaction, flow, verifiedAt, "TOTP");
-          }
-        } finally {
-          plaintext.fill(0);
+        if (!await verifyLockedTotp(transaction, credential, request.code, verifiedAt, enrollment)) {
+          return rejectLockedMfaFlow(transaction, flow, verifiedAt, "TOTP");
         }
 
         return completeMfaFlow(transaction, {

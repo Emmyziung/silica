@@ -51,6 +51,7 @@ export interface ConsumeAuthenticationChallengeInput {
   purpose: AuthenticationChallengePurpose;
   targetDigest: Buffer;
   consumedAt: Date;
+  verifyOnly?: true;
   verifySecret: (challenge: ChallengeSecretRecord) => boolean;
 }
 
@@ -63,7 +64,7 @@ export interface ConsumedAuthenticationChallenge {
 }
 
 export type AuthenticationChallengeConsumptionResult =
-  | { status: "CONSUMED"; challenge: ConsumedAuthenticationChallenge }
+  | { status: "CONSUMED" | "VERIFIED"; challenge: ConsumedAuthenticationChallenge }
   | { status: "REJECTED" };
 
 export interface AuthenticationChallengeRepository {
@@ -239,13 +240,15 @@ export async function consumeAuthenticationChallenge(
     return { status: "REJECTED" };
   }
 
-  await transaction.authenticationChallenge.update({
-    where: { id: challenge.id },
-    data: { consumedAt: input.consumedAt },
-  });
+  if (!input.verifyOnly) {
+    await transaction.authenticationChallenge.update({
+      where: { id: challenge.id },
+      data: { consumedAt: input.consumedAt },
+    });
+  }
 
   return {
-    status: "CONSUMED",
+    status: input.verifyOnly ? "VERIFIED" : "CONSUMED",
     challenge: {
       id: challenge.id,
       flowId: challenge.flowId,

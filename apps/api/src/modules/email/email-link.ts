@@ -1,6 +1,6 @@
 import { env } from "../../config/env.js";
 
-export type AuthenticationEmailPage = "activate-account" | "verify-email";
+export type AuthenticationEmailPage = "activate-account" | "verify-email" | "reset-password";
 
 interface AuthenticationLinkSecrets {
   challengeId: string;
