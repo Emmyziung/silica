@@ -154,7 +154,9 @@ The authoritative checklist currently records:
 - Module 8 — in progress. The production API requires HTTPS via explicitly
   trusted proxy addresses, emits browser security headers, and keeps API
   responses out of caches. The README records the forwarding requirements for
-  the deployed edge.
+  the deployed edge. Operational logs record route templates and diagnostic
+  error codes, and Postmark metadata is limited to the outbox ID and message
+  kind.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
 workspace to confirm which work is local and which checkpoints are committed.
@@ -237,8 +239,7 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Review secret exposure and restricted-role queries, then run the automated
-   gate.
+1. Verify restricted PostgreSQL role behavior, then run the automated gate.
 2. Verify the deployed production controls and independent penetration test
    before declaring authentication production-ready.
 

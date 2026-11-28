@@ -74,7 +74,8 @@ export const errorHandler: ErrorRequestHandler = (
   next,
 ) => {
   if (response.headersSent) {
-    next(error);
+    response.err = errorForLogging(error);
+    next(new Error("An error occurred after the response started."));
     return;
   }
 

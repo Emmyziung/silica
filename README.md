@@ -191,6 +191,11 @@ on its JSON service. The edge must also serve the browser security policy for
 any frontend documents it serves directly.
 [OWASP HTTP Headers Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
 
+Production generates a fresh `x-request-id` for each request. Operational
+logs use the matched route template and include diagnostic error types and
+codes. Use the returned request ID to correlate a client-visible error with
+its server log entry. [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)
+
 ## Authentication implementation authority
 
 The production authentication design and module gates are recorded in

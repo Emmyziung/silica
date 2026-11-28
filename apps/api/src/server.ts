@@ -25,7 +25,9 @@ async function startServer(): Promise<void> {
 
   server.on("error", (error) => {
     logger.fatal({ err: error }, "API server error");
-    void disconnectDatabase();
+    void disconnectDatabase().catch((disconnectError: unknown) => {
+      logger.fatal({ err: disconnectError }, "API database disconnect failed");
+    });
     process.exitCode = 1;
   });
 

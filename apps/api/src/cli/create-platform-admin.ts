@@ -1,7 +1,8 @@
 import { confirm, input, password } from "@inquirer/prompts";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { disconnectDatabase } from "../infrastructure/database/lifecycle.js";
+import { logger } from "../infrastructure/logging/logger.js";
 import {
   CompromisedPasswordError,
 } from "../modules/auth/password/password.service.js";
@@ -11,6 +12,8 @@ import { PlatformAdministratorAlreadyExistsError } from "../modules/platform-adm
 import { platformAdminEmailSchema } from "../modules/platform-admins/platform-admin-bootstrap.schema.js";
 import { platformAdminBootstrapService } from "../modules/platform-admins/platform-admin-bootstrap.service.js";
 
+class BootstrapInputError extends Error {}
+
 function validationMessage(result: z.ZodSafeParseResult<unknown>): true | string {
   return result.success
     ? true
@@ -19,11 +22,11 @@ function validationMessage(result: z.ZodSafeParseResult<unknown>): true | string
 
 async function run(): Promise<void> {
   if (!process.stdin.isTTY || !process.stdout.isTTY) {
-    throw new Error("This command must run in an interactive terminal.");
+    throw new BootstrapInputError("This command must run in an interactive terminal.");
   }
 
   if (process.argv.length > 2) {
-    throw new Error(
+    throw new BootstrapInputError(
       "This command accepts no arguments; credentials must be entered interactively.",
     );
   }
@@ -45,7 +48,7 @@ async function run(): Promise<void> {
   });
 
   if (candidatePassword !== confirmation) {
-    throw new Error("The password confirmation does not match.");
+    throw new BootstrapInputError("The password confirmation does not match.");
   }
 
   const approved = await confirm({
@@ -79,21 +82,19 @@ async function run(): Promise<void> {
 }
 
 run()
+  .finally(disconnectDatabase)
   .catch((error: unknown) => {
     if (
       error instanceof PlatformAdministratorAlreadyExistsError ||
       error instanceof CompromisedPasswordError ||
       error instanceof PasswordScreeningUnavailableError ||
-      error instanceof z.ZodError ||
-      error instanceof Error
+      error instanceof BootstrapInputError
     ) {
       process.stderr.write(`${error.message}\n`);
     } else {
+      logger.error({ err: error }, "Platform administrator bootstrap failed");
       process.stderr.write("The platform administrator could not be created.\n");
     }
 
     process.exitCode = 1;
-  })
-  .finally(async () => {
-    await disconnectDatabase();
   });
