@@ -1,7 +1,7 @@
 import type { Request } from "express";
 
 import type { VersionedHmacKeyRing } from "../../../shared/crypto/versioned-hmac.js";
-import { canonicalRateLimitAddress } from "../rate-limits/rate-limit-ip.js";
+import { canonicalIpAddress } from "../../../shared/http/ip-address.js";
 import { digestRequestIdentity, rateLimitKeyRing } from "../rate-limits/rate-limit-key.js";
 import type { SessionTransactionRunner } from "../sessions/session.repository.js";
 import { runSessionTransaction } from "../sessions/session.repository.scope.js";
@@ -35,7 +35,7 @@ export class BoundaryAuditService {
 
   async record(input: BoundaryDenial): Promise<void> {
     const { reason, schoolId, actorUserId } = input;
-    const address = canonicalRateLimitAddress(input.address);
+    const address = canonicalIpAddress(input.address) ?? "unknown";
     const policy = `audit.${reason}`;
     const keyDigest = digestRequestIdentity(this.dependencies.keyRing, policy, schoolId, JSON.stringify([address, actorUserId ?? null]));
     const ipDigest = digestRequestIdentity(this.dependencies.keyRing, "audit.ip", null, address);

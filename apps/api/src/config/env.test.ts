@@ -15,6 +15,7 @@ const validDatabaseEnvironment = {
   MFA_RECOVERY_CODE_HMAC_KEYS:
     "v1=VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU",
   WEBAUTHN_RP_ID: "example.com",
+  TRUSTED_PROXY_IPS: "192.0.2.10",
   PLATFORM_APP_ORIGIN: "http://localhost:3000",
   TENANT_APP_ORIGIN_TEMPLATE: "http://{schoolSlug}.localhost:3000",
   DATABASE_URL:
@@ -136,6 +137,21 @@ describe("environment configuration", () => {
         TENANT_BASE_DOMAIN: "schools.example.com",
       }),
     ).toThrow(/POSTMARK_SERVER_TOKEN|HTTPS/);
+  });
+
+  it("requires explicit proxy IPs in production", () => {
+    const { TRUSTED_PROXY_IPS: _omitted, ...environment } = validDatabaseEnvironment;
+    expect(() => parseEnvironment({ ...environment, NODE_ENV: "production" })).toThrow(/TRUSTED_PROXY_IPS/);
+    for (const value of ["true", "192.0.2.0/24", "edge.example.com"]) {
+      expect(() => parseEnvironment({ ...environment, TRUSTED_PROXY_IPS: value })).toThrow(/TRUSTED_PROXY_IPS/);
+    }
+  });
+
+  it("rejects a production tenant origin that disagrees with tenant routing", () => {
+    expect(() => parseEnvironment({
+      ...validDatabaseEnvironment, NODE_ENV: "production", TENANT_BASE_DOMAIN: "schools.example.com",
+      TENANT_APP_ORIGIN_TEMPLATE: "https://school-{schoolSlug}.schools.example.com",
+    })).toThrow(/TENANT_APP_ORIGIN_TEMPLATE.*tenant routing domain/);
   });
 
   it("rejects malformed webhook allowlists", () => {

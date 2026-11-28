@@ -173,6 +173,24 @@ Tenant-boundary and Postmark denials record a fixed reason and a keyed IP
 digest. Repeated denials for the same reason, scope, source, and authenticated
 actor are sampled once per minute. Audit-store outages preserve the HTTP denial.
 
+### Production HTTP boundary
+
+Run the API on a private listener reachable only by the authorized reverse
+proxies. Set `TRUSTED_PROXY_IPS` to the exact IPv4 and IPv6 addresses for the
+proxies permitted to supply forwarding headers. The public edge must replace
+client-supplied `X-Forwarded-For`, `X-Forwarded-Host`, and `X-Forwarded-Proto`
+with values derived from the connection. Each additional trusted hop can append
+its prior peer to the sanitized client address chain and preserve the public
+host and protocol. Express uses the nearest untrusted address as the client.
+[Express proxy configuration](https://expressjs.com/en/guide/behind-proxies/)
+
+The API requires HTTPS in production, sends host-scoped HSTS on HTTPS responses,
+and allows the internal `/health` probe over HTTP. Keep the frontend on the same
+origin as its API. The API sends `Cache-Control: no-store` and a restrictive CSP
+on its JSON service. The edge must also serve the browser security policy for
+any frontend documents it serves directly.
+[OWASP HTTP Headers Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
+
 ## Authentication implementation authority
 
 The production authentication design and module gates are recorded in

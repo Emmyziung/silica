@@ -7,10 +7,12 @@ import express, {
 
 import { env } from "./config/env.js";
 import { auditAuthorizationDenials } from "./middleware/audit-authorization.js";
+import { browserSecurityHeaders, disableApiCaching, requireHttps, strictTransportSecurity } from "./middleware/browser-security.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { createTenantResolver } from "./middleware/resolve-tenant.js";
+import { createProxyTrust, validateForwardedHeaders } from "./middleware/trusted-proxy.js";
 import { createPostmarkWebhookRouter } from "./modules/email/postmark-webhook.routes.js";
 import { createCsrfTokenController } from "./modules/auth/csrf/csrf.controller.js";
 import { createCredentialRouter } from "./modules/auth/credentials/credential.routes.js";
@@ -59,15 +61,17 @@ interface AppOptions {
   schoolRepository?: SchoolRepository;
   tenantBaseDomain?: string;
   tenantAuthentication?: RequestHandler;
+  trustedProxyIps?: readonly string[];
 }
 
 export function createApp(options: AppOptions = {}): Express {
   const app = express();
+  const isTrustedProxy = createProxyTrust(options.trustedProxyIps ?? env.TRUSTED_PROXY_IPS);
   const boundaryAudit = options.boundaryAudit ?? boundaryAuditService;
   const tenantResolver = createTenantResolver({
     audit: boundaryAudit,
-    allowDevelopmentHeader:
-      options.allowDevelopmentTenantHeader ?? env.NODE_ENV === "development",
+    allowDevelopmentHeader: env.NODE_ENV !== "production" &&
+      (options.allowDevelopmentTenantHeader ?? env.NODE_ENV === "development"),
     schoolRepository: options.schoolRepository ?? schoolRepository,
     tenantBaseDomain: options.tenantBaseDomain ?? env.TENANT_BASE_DOMAIN,
   });
@@ -87,7 +91,15 @@ export function createApp(options: AppOptions = {}): Express {
   publicRouter.use(createRegistrationRouter(platformCsrfOrigin, undefined, rateLimits.registration));
 
   app.disable("x-powered-by");
+  app.set("trust proxy", isTrustedProxy);
   app.use(requestLogger);
+  app.use(browserSecurityHeaders);
+  app.use("/api/v1", disableApiCaching);
+  app.use(validateForwardedHeaders(isTrustedProxy));
+  if (env.NODE_ENV === "production") {
+    app.use(strictTransportSecurity);
+    app.use("/api/v1", requireHttps);
+  }
 
   app.use(
     "/api/v1/webhooks",

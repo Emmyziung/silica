@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
+import { canonicalIpAddress } from "../../shared/http/ip-address.js";
+
 export class InvalidPostmarkWebhookRequestError extends Error {
   constructor() {
     super("The webhook request could not be authenticated.");
@@ -58,10 +60,6 @@ function parseBasicAuthorization(header: string | undefined): {
   };
 }
 
-function normalizeAddress(address: string): string {
-  return address.startsWith("::ffff:") ? address.slice(7) : address;
-}
-
 export class PostmarkWebhookAuthenticator {
   readonly #allowedIps: ReadonlySet<string>;
   readonly #passwordDigest: Buffer;
@@ -69,7 +67,7 @@ export class PostmarkWebhookAuthenticator {
   readonly #usernameDigest: Buffer;
 
   constructor(options: PostmarkWebhookAuthenticatorOptions) {
-    this.#allowedIps = new Set(options.allowedIps.map(normalizeAddress));
+    this.#allowedIps = new Set(options.allowedIps.map(canonicalIpAddress).filter((address) => address !== undefined));
     this.#passwordDigest = credentialDigest(options.password);
     this.#requireHttps = options.requireHttps;
     this.#usernameDigest = credentialDigest(options.username);
@@ -81,7 +79,8 @@ export class PostmarkWebhookAuthenticator {
     secure: boolean;
   }): void {
     const credentials = parseBasicAuthorization(input.authorization);
-    const allowedIp = this.#allowedIps.has(normalizeAddress(input.clientIp));
+    const clientIp = canonicalIpAddress(input.clientIp);
+    const allowedIp = clientIp !== undefined && this.#allowedIps.has(clientIp);
     const usernameMatches = timingSafeEqual(
       credentialDigest(credentials?.username ?? ""),
       this.#usernameDigest,

@@ -151,7 +151,10 @@ The authoritative checklist currently records:
   events with keyed IP digests. The gate passed 151 unit and API tests, 75
   PostgreSQL integration tests, Prisma validation, build, typecheck, both local
   migration checks, and both dependency audits.
-- Module 8 — pending.
+- Module 8 — in progress. The production API requires HTTPS via explicitly
+  trusted proxy addresses, emits browser security headers, and keeps API
+  responses out of caches. The README records the forwarding requirements for
+  the deployed edge.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
 workspace to confirm which work is local and which checkpoints are committed.
@@ -234,10 +237,9 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Start Module 8 with exact proxy trust and browser response headers.
-2. Review secret exposure and restricted-role queries, then run the automated
+1. Review secret exposure and restricted-role queries, then run the automated
    gate.
-3. Verify the deployed production controls and independent penetration test
+2. Verify the deployed production controls and independent penetration test
    before declaring authentication production-ready.
 
 ## Roadmap after Module 5
