@@ -40,6 +40,9 @@ files. It is safe to run again when local credentials need to be rotated. Rerun
 it after a database-security change introduces a provisioned role; it updates
 the same two ignored environment files.
 
+Migrations grant table access to the tenant and management roles. Apply all
+migrations before starting the API on a freshly provisioned database.
+
 Then restrict the local PostgreSQL server to loopback connections:
 
 ```sh
@@ -201,6 +204,9 @@ its server log entry. [OWASP Logging Cheat Sheet](https://cheatsheetseries.owasp
 The production authentication design and module gates are recorded in
 `school-saas-authentication-plan.md`. Authentication work must also satisfy the
 cross-cutting requirements in `school-saas-security-standard.md`.
+
+Use the [production authentication runbook](AUTH_PRODUCTION_READINESS.md) to
+verify the deployment and record the evidence required for launch.
 
 For continuation on a new laptop or in a fresh Codex conversation, start with
 `CODEX_CONTINUATION_GUIDE.md`. It records the current verified state, locked

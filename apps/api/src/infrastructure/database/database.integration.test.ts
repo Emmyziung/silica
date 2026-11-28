@@ -12,6 +12,24 @@ type ConnectionDetails = {
   roleName: string;
 };
 
+const tenantScopedTables = [
+  "authentication_challenges",
+  "authentication_flows",
+  "email_outbox_messages",
+  "passkey_credentials",
+  "rate_limit_buckets",
+  "recovery_codes",
+  "security_events",
+  "sessions",
+  "totp_credentials",
+  "users",
+];
+
+const runtimeConnections = [
+  { role: "tenant", client: database, canManageDelivery: false },
+  { role: "management", client: managementDatabase, canManageDelivery: true },
+];
+
 afterAll(async () => {
   await disconnectDatabase();
 });
@@ -82,6 +100,60 @@ describe("database connection", () => {
       canUsePublicSchema: true,
       databaseName: "silica_test",
       roleName: "silica_test_management",
+    });
+  });
+
+  it.each(runtimeConnections)("enforces forced row security for the $role account", async ({ client }) => {
+    const tables = await client.$queryRaw<{
+      tableName: string;
+      isEnabled: boolean;
+      isForced: boolean;
+      isActive: boolean;
+    }[]>`
+      SELECT relation.relname::text AS "tableName",
+        relation.relrowsecurity AS "isEnabled",
+        relation.relforcerowsecurity AS "isForced",
+        pg_catalog.row_security_active(relation.oid) AS "isActive"
+      FROM pg_catalog.pg_class AS relation
+      JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+      JOIN pg_catalog.pg_attribute AS column_info ON column_info.attrelid = relation.oid
+      WHERE namespace.nspname = 'public' AND relation.relkind = 'r'
+        AND column_info.attname = 'school_id' AND NOT column_info.attisdropped
+      ORDER BY relation.relname
+    `;
+
+    expect(tables).toEqual(tenantScopedTables.map((tableName) => ({
+      tableName,
+      isEnabled: true,
+      isForced: true,
+      isActive: true,
+    })));
+  });
+
+  it.each(runtimeConnections)("keeps the $role account out of migration bookkeeping and audit mutations", async ({
+    client, canManageDelivery,
+  }) => {
+    const [privileges] = await client.$queryRaw<{
+      canAccessMigrations: boolean;
+      canRewriteAudit: boolean;
+      canInsertAudit: boolean;
+      canChangeOutbox: boolean;
+      canAccessWebhooks: boolean;
+    }[]>`
+      SELECT
+        has_table_privilege(current_user, 'public._prisma_migrations', 'SELECT, INSERT, UPDATE, DELETE') AS "canAccessMigrations",
+        has_table_privilege(current_user, 'public.security_events', 'UPDATE, DELETE, TRUNCATE') AS "canRewriteAudit",
+        has_table_privilege(current_user, 'public.security_events', 'INSERT') AS "canInsertAudit",
+        has_table_privilege(current_user, 'public.email_outbox_messages', 'UPDATE, DELETE') AS "canChangeOutbox",
+        has_table_privilege(current_user, 'public.email_webhook_events', 'SELECT, INSERT, UPDATE, DELETE') AS "canAccessWebhooks"
+    `;
+
+    expect(privileges).toEqual({
+      canAccessMigrations: false,
+      canRewriteAudit: false,
+      canInsertAudit: true,
+      canChangeOutbox: canManageDelivery,
+      canAccessWebhooks: canManageDelivery,
     });
   });
 });

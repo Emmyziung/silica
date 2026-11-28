@@ -156,7 +156,12 @@ The authoritative checklist currently records:
   responses out of caches. The README records the forwarding requirements for
   the deployed edge. Operational logs record route templates and diagnostic
   error codes, and Postmark metadata is limited to the outbox ID and message
-  kind.
+  kind. Migrations manage runtime table grants. Tests verified forced row
+  security and restricted privileges with both runtime accounts. The local
+  gate passed 163 unit and API tests, 79 PostgreSQL integration tests, both
+  dependency audits, build, typecheck, Prisma validation, and all 16 migrations
+  on both local databases. Shadow replay matched the development schema. The
+  deployed controls and independent test remain open.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
 workspace to confirm which work is local and which checkpoints are committed.
@@ -239,9 +244,10 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Verify restricted PostgreSQL role behavior, then run the automated gate.
-2. Verify the deployed production controls and independent penetration test
-   before declaring authentication production-ready.
+1. Verify the deployment controls in the
+   [production authentication runbook](AUTH_PRODUCTION_READINESS.md).
+2. Verify the independent penetration test and remediation evidence before
+   declaring authentication production-ready.
 
 ## Roadmap after Module 5
 

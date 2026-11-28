@@ -106,32 +106,20 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO silica_tenant_runtime, silica_management_runtime;
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM silica_dev_app, silica_dev_management;
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM silica_dev_app, silica_dev_management;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO silica_tenant_runtime, silica_management_runtime;
-GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO silica_tenant_runtime, silica_management_runtime;
 ALTER DEFAULT PRIVILEGES FOR ROLE silica_dev_migrator IN SCHEMA public
   REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM silica_dev_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE silica_dev_migrator IN SCHEMA public
   REVOKE USAGE, SELECT, UPDATE ON SEQUENCES FROM silica_dev_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE silica_dev_migrator IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO silica_tenant_runtime, silica_management_runtime;
-ALTER DEFAULT PRIVILEGES FOR ROLE silica_dev_migrator IN SCHEMA public
-  GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO silica_tenant_runtime, silica_management_runtime;
 
 \connect silica_test
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO silica_tenant_runtime, silica_management_runtime;
 REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public FROM silica_test_app, silica_test_management;
 REVOKE ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public FROM silica_test_app, silica_test_management;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO silica_tenant_runtime, silica_management_runtime;
-GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO silica_tenant_runtime, silica_management_runtime;
 ALTER DEFAULT PRIVILEGES FOR ROLE silica_test_migrator IN SCHEMA public
   REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM silica_test_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE silica_test_migrator IN SCHEMA public
   REVOKE USAGE, SELECT, UPDATE ON SEQUENCES FROM silica_test_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE silica_test_migrator IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO silica_tenant_runtime, silica_management_runtime;
-ALTER DEFAULT PRIVILEGES FOR ROLE silica_test_migrator IN SCHEMA public
-  GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO silica_tenant_runtime, silica_management_runtime;
 
 \connect silica_shadow
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
