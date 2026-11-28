@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import type { RequestHandler } from "express";
 import request from "supertest";
@@ -11,6 +11,9 @@ import { disconnectDatabase } from "../../infrastructure/database/lifecycle.js";
 import type { TenantTransaction } from "../../infrastructure/database/tenant-transaction.js";
 import { csrfCookieName } from "../auth/csrf/csrf.constants.js";
 import { csrfTokenService } from "../auth/csrf/csrf-token.js";
+import { sessionCookieName } from "../auth/sessions/session.constants.js";
+import { sessionService } from "../auth/sessions/session.service.js";
+import type { IssuedSession } from "../auth/sessions/session.types.js";
 
 const { testTransactions } = vi.hoisted(() => ({ testTransactions: new Map<string, TenantTransaction>() }));
 
@@ -37,19 +40,24 @@ async function temporarySchool() {
   } });
 }
 
-function calendarClient(school: { id: string; slug: string }, role: "SCHOOL_ADMIN" | "TEACHER" = "SCHOOL_ADMIN", userId: string = randomUUID()) {
-  const sessionId = randomUUID();
+function calendarClient(
+  school: { id: string; slug: string }, role: "SCHOOL_ADMIN" | "TEACHER" = "SCHOOL_ADMIN",
+  userId: string = randomUUID(), issued?: IssuedSession,
+) {
+  const sessionId = issued?.context.sessionId ?? randomUUID();
   const authenticate: RequestHandler = (req, _res, next) => {
     req.auth = { schoolId: school.id, sessionId, userId, role,
       passwordAuthenticatedAt: new Date().toISOString(), mfaAuthenticatedAt: null, mfaMethod: null };
     next();
   };
-  const client = request(createApp({ allowDevelopmentTenantHeader: true, tenantAuthentication: authenticate }));
+  const client = request(createApp({ allowDevelopmentTenantHeader: true, ...(issued ? {} : { tenantAuthentication: authenticate }) }));
   const origin = env.TENANT_APP_ORIGIN_TEMPLATE.replace("{schoolSlug}", school.slug);
   const token = csrfTokenService.issue({ audience: origin, sessionId });
+  const cookies = [`${csrfCookieName(env.NODE_ENV)}=${token}`];
+  if (issued) cookies.push(`${sessionCookieName(env.NODE_ENV)}=${issued.token}`);
   return (method: "get" | "post" | "patch", path: string) => client[method](`/api/v1/academic${path}`)
     .set("x-school-slug", school.slug).set("origin", origin).set("sec-fetch-site", "same-origin")
-    .set("cookie", `${csrfCookieName(env.NODE_ENV)}=${token}`).set("x-csrf-token", token);
+    .set("cookie", cookies.join("; ")).set("x-csrf-token", token);
 }
 
 async function inTestSchool(operation: (school: { id: string; slug: string }, transaction: TenantTransaction) => Promise<void>) {
@@ -151,16 +159,23 @@ describe("class and subject catalogs", () => {
 describe("term staffing", () => {
   it("assigns an administrator to oversee a class and teach subjects, then preserves replacements", async () => {
     await inTestSchool(async (school, transaction) => {
-      const users = [];
-      for (const role of ["SCHOOL_ADMIN", "TEACHER"] as const) {
-        const email = `${randomUUID()}@example.test`;
-        users.push(await transaction.user.create({
-          data: { schoolId: school.id, role, email, normalizedEmail: email },
-        }));
-      }
-      const [administrator, teacher] = users;
-      if (!administrator || !teacher) throw new Error("Expected two staff accounts.");
-      const api = calendarClient(school, "SCHOOL_ADMIN", administrator.id);
+      const now = new Date();
+      const administrator = await transaction.user.create({ data: {
+        schoolId: school.id, role: "SCHOOL_ADMIN", status: "ACTIVE", email: "admin@example.test",
+        normalizedEmail: "admin@example.test", emailVerifiedAt: now, passwordHash: "academic-test-fixture",
+      } });
+      const teacher = await transaction.user.create({ data: {
+        schoolId: school.id, role: "TEACHER", email: "teacher@example.test", normalizedEmail: "teacher@example.test",
+      } });
+      await transaction.passkeyCredential.create({ data: {
+        schoolId: school.id, userId: administrator.id, name: "Test passkey",
+        publicKey: randomBytes(32), credentialId: randomBytes(32),
+      } });
+      const issued = await sessionService.issue({
+        schoolId: school.id, userId: administrator.id, role: "SCHOOL_ADMIN",
+        passwordAuthenticatedAt: now, mfaAuthenticatedAt: now, mfaMethod: "PASSKEY",
+      }, transaction);
+      const api = calendarClient(school, "SCHOOL_ADMIN", administrator.id, issued);
       const session = await api("post", "/sessions").send(period).expect(201);
       const term = await api("post", "/terms").send({ ...firstTerm, academicSessionId: session.body.data.id }).expect(201);
       const termPath = `/terms/${term.body.data.id}`;
@@ -176,6 +191,11 @@ describe("term staffing", () => {
         classId, staffId: firstStaff.body.data.id, subjectId: subject.body.data.id,
       }).expect(201);
       const subjectAssignmentId = offering.body.data.assignment.id;
+      const student = await api("post", "/students").send({
+        admissionNumber: "ST-001", firstName: "Jane", lastName: "Doe",
+      }).expect(201);
+      expect(student.body.data.userId).toBeNull();
+      await api("post", `${termPath}/enrollments`).send({ classId, studentId: student.body.data.id }).expect(201);
       await api("post", `${termPath}/activate`).send({}).expect(200);
       const replacement = await api("post", `${termPath}/assignments/${subjectAssignmentId}/replace`).send({
         staffId: secondStaff.body.data.id,
@@ -194,5 +214,72 @@ describe("term staffing", () => {
         staffId: firstStaff.body.data.id,
       }).expect(409);
     });
+  });
+});
+
+describe("student enrollment history", () => {
+  it("keeps the old placement after a mid-term transfer and allows a login to be linked later", async () => {
+    await inTestSchool(async (school, transaction) => {
+      const administrator = await transaction.user.create({ data: {
+        schoolId: school.id, role: "SCHOOL_ADMIN", email: "admin@example.test", normalizedEmail: "admin@example.test",
+      } });
+      const account = await transaction.user.create({ data: {
+        schoolId: school.id, role: "STUDENT", email: "student@example.test", normalizedEmail: "student@example.test",
+        username: "student-1", normalizedUsername: "student-1",
+      } });
+      const api = calendarClient(school, "SCHOOL_ADMIN", administrator.id);
+      const session = await api("post", "/sessions").send(period).expect(201);
+      const term = await api("post", "/terms").send({ ...firstTerm, academicSessionId: session.body.data.id }).expect(201);
+      const termPath = `/terms/${term.body.data.id}`;
+      const classA = (await api("post", "/classes").send({ name: "JSS 1A" }).expect(201)).body.data.id;
+      const classB = (await api("post", "/classes").send({ name: "JSS 1B" }).expect(201)).body.data.id;
+      const profile = await api("post", "/students").send({ admissionNumber: "ST-001", firstName: "Jane", lastName: "Doe" }).expect(201);
+      const studentId = profile.body.data.id;
+      await api("post", `${termPath}/activate`).send({}).expect(200);
+      const initial = (await api("post", `${termPath}/enrollments`).send({ studentId, classId: classA }).expect(201)).body.data;
+      const current = (await api("post", `${termPath}/enrollments/${initial.id}/transfer`).send({ classId: classB }).expect(200)).body.data;
+      expect(current).toMatchObject({ classId: classB, studentId, startedById: administrator.id, endedAt: null });
+      const prior = await api("get", `${termPath}/enrollments/${initial.id}`).expect(200);
+      expect(prior.body.data).toMatchObject({ classId: classA, endedAt: current.startedAt, endedById: administrator.id });
+      await api("post", `${termPath}/enrollments/${initial.id}/transfer`).send({ classId: classB }).expect(409);
+      const history = await api("get", `${termPath}/enrollments?studentId=${studentId}`).expect(200);
+      expect(history.body.meta.total).toBe(2);
+      await api("patch", `/students/${studentId}`).send({ userId: administrator.id }).expect(409);
+      const linked = await api("patch", `/students/${studentId}`).send({ userId: account.id }).expect(200);
+      expect(linked.body.data).toMatchObject({ id: studentId, userId: account.id });
+      await transaction.$executeRaw`SAVEPOINT duplicate_student_placement`;
+      await api("post", `${termPath}/enrollments`).send({ studentId, classId: classA }).expect(409);
+      await transaction.$executeRaw`ROLLBACK TO SAVEPOINT duplicate_student_placement`;
+      await api("post", `${termPath}/close`).send({}).expect(200);
+      await api("post", `${termPath}/enrollments/${current.id}/transfer`).send({ classId: classA }).expect(409);
+    });
+  });
+
+  it("allows overlapping catalog names and admission numbers while isolating API and unfiltered reads", async () => {
+    const otherSchool = await temporarySchool();
+    try {
+      await inTestSchool(async (school, transaction) => {
+        const api = calendarClient(school);
+        const classroom = await api("post", "/classes").send({ name: "JSS 1A" }).expect(201);
+        const studentData = { admissionNumber: "ST-001", firstName: "Jane", lastName: "Doe" };
+        const student = await api("post", "/students").send(studentData).expect(201);
+
+        // Both schools' fixtures are visible to the transaction, apart from RLS filtering.
+        await transaction.$queryRaw`SELECT set_config('app.current_tenant_id', ${otherSchool.id}, true)`;
+        testTransactions.set(otherSchool.id, transaction);
+        const otherApi = calendarClient(otherSchool);
+        const ownClass = await otherApi("post", "/classes").send({ name: "JSS 1A" }).expect(201);
+        const ownStudent = await otherApi("post", "/students").send(studentData).expect(201);
+        await otherApi("get", `/students/${student.body.data.id}`).expect(404);
+        await otherApi("get", `/classes/${classroom.body.data.id}`).expect(404);
+        expect(await transaction.academicClass.findMany({ select: { id: true } })).toEqual([{ id: ownClass.body.data.id }]);
+        expect(await transaction.academicStudent.findMany({ select: { id: true } })).toEqual([{ id: ownStudent.body.data.id }]);
+        await transaction.$queryRaw`SELECT set_config('app.current_tenant_id', '', true)`;
+        expect(await transaction.academicStudent.count()).toBe(0);
+      });
+    } finally {
+      testTransactions.delete(otherSchool.id);
+      await managementDatabase.school.delete({ where: { id: otherSchool.id } });
+    }
   });
 });

@@ -5,14 +5,17 @@ import { authenticatedCsrfBinding, tenantCsrfOrigin } from "../auth/csrf/csrf-or
 import { requireRoles } from "../auth/sessions/session.middleware.js";
 import { createAcademicAssignmentRouter } from "./assignments/academic-assignment.routes.js";
 import { createAcademicCatalogRouter } from "./catalog/academic-catalog.routes.js";
+import { createAcademicEnrollmentRouter } from "./enrollments/academic-enrollment.routes.js";
 import { createAcademicPeriodRouter } from "./periods/academic-period.routes.js";
 import { createAcademicStaffRouter } from "./staff/academic-staff.routes.js";
+import { createAcademicStudentRouter } from "./students/academic-student.routes.js";
 
 export function createAcademicRouter(authenticate: RequestHandler): Router {
   const router = Router();
   router.use("/academic", authenticate, requireRoles("SCHOOL_ADMIN"),
     createCsrfProtection(authenticatedCsrfBinding(tenantCsrfOrigin)),
     createAcademicPeriodRouter(), createAcademicCatalogRouter(),
-    createAcademicStaffRouter(), createAcademicAssignmentRouter());
+    createAcademicStaffRouter(), createAcademicAssignmentRouter(),
+    createAcademicStudentRouter(), createAcademicEnrollmentRouter());
   return router;
 }
