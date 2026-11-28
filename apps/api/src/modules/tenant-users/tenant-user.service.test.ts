@@ -183,19 +183,19 @@ describe("tenant user service", () => {
     };
 
     await expect(
-      service.activate(activation, { csrfVerified: false }),
+      service.activate(activation, { csrfVerified: false }, SCHOOL_ID),
     ).rejects.toThrow();
     expect(dependencies.acceptPassword).not.toHaveBeenCalled();
 
     await expect(
-      service.activate(activation, { csrfVerified: true }),
+      service.activate(activation, { csrfVerified: true }, SCHOOL_ID),
     ).resolves.toEqual({
       schoolId: SCHOOL_ID,
       userId: USER_ID,
       status: UserStatus.ACTIVE,
     });
     expect(repository.activate).toHaveBeenCalledWith(
-      expect.objectContaining({ passwordHash: "argon2id-hash" }),
+      expect.objectContaining({ schoolId: SCHOOL_ID, passwordHash: "argon2id-hash" }),
       expect.any(Function),
     );
     expect(consumeChallenge).toHaveBeenCalledWith(

@@ -22,6 +22,11 @@ const PASSWORD_PROTECTED_FLOW_PURPOSES = new Set<AuthenticationFlowPurpose>([
   "LOGIN",
   "STEP_UP",
   "MFA_ENROLLMENT",
+  "PLATFORM_BOOTSTRAP",
+]);
+const SESSION_OPTIONAL_FLOW_PURPOSES = new Set<AuthenticationFlowPurpose>([
+  "STEP_UP",
+  "MFA_ENROLLMENT",
 ]);
 
 export class InvalidAuthenticationFlowError extends Error {
@@ -61,6 +66,7 @@ export class AuthenticationFlowService {
     input: {
       userId: string;
       schoolId: string | null;
+      sessionId?: string | null;
       purpose: AuthenticationFlowPurpose;
       passwordAuthenticatedAt?: Date;
     },
@@ -72,10 +78,16 @@ export class AuthenticationFlowService {
     const requiresPasswordProof = PASSWORD_PROTECTED_FLOW_PURPOSES.has(
       input.purpose,
     );
+    const sessionId = input.sessionId ?? null;
+    const sessionBindingIsValid =
+      (input.purpose === "STEP_UP" && sessionId !== null) ||
+      input.purpose === "MFA_ENROLLMENT" ||
+      (!SESSION_OPTIONAL_FLOW_PURPOSES.has(input.purpose) && sessionId === null);
 
     if (
       (requiresPasswordProof && !input.passwordAuthenticatedAt) ||
-      (!requiresPasswordProof && input.passwordAuthenticatedAt)
+      (!requiresPasswordProof && input.passwordAuthenticatedAt) ||
+      !sessionBindingIsValid
     ) {
       throw new Error(
         "The authentication flow received invalid password-proof state.",
@@ -92,6 +104,7 @@ export class AuthenticationFlowService {
         id,
         userId: input.userId,
         schoolId: input.schoolId,
+        sessionId,
         purpose: input.purpose,
         passwordAuthenticatedAt: input.passwordAuthenticatedAt ?? null,
         tokenDigest: digestOpaqueToken(token),
@@ -109,6 +122,7 @@ export class AuthenticationFlowService {
       id: unknown;
       token: unknown;
       schoolId: string | null;
+      sessionId?: string | null;
       purpose: AuthenticationFlowPurpose;
     },
     transaction?: Prisma.TransactionClient,
@@ -120,6 +134,7 @@ export class AuthenticationFlowService {
         {
           id,
           schoolId: input.schoolId,
+          sessionId: input.sessionId ?? null,
           purpose: input.purpose,
           tokenDigest: digestOpaqueToken(token),
           consumedAt: this.dependencies.now(),

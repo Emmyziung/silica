@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
+  AuthenticationMfaMethod,
   SchoolStatus,
   UserRole,
   UserStatus,
@@ -20,7 +21,7 @@ afterAll(async () => {
 });
 
 describe("school approval persistence", () => {
-  it("requires an active recent platform session and two stored passkeys", async () => {
+  it("requires a recent passkey-authenticated platform session and two stored passkeys", async () => {
     let assertionsCompleted = false;
 
     try {
@@ -55,19 +56,30 @@ describe("school approval persistence", () => {
             publicKey: randomBytes(64),
           },
         });
-        const session = await transaction.session.create({
-          data: {
-            userId: platformAdministrator.id,
-            tokenHash: randomBytes(32),
-            roleSnapshot: UserRole.PLATFORM_ADMIN,
-            createdAt: now,
-            lastActivityAt: now,
-            passwordAuthenticatedAt: now,
-            mfaAuthenticatedAt: now,
-            idleExpiresAt: new Date(now.getTime() + 30 * 60_000),
-            absoluteExpiresAt: new Date(now.getTime() + 8 * 60 * 60_000),
-          },
-        });
+        const createSession = (mfaMethod: AuthenticationMfaMethod, createdAt: Date) =>
+          transaction.session.create({
+            data: {
+              userId: platformAdministrator.id,
+              tokenHash: randomBytes(32),
+              roleSnapshot: UserRole.PLATFORM_ADMIN,
+              createdAt,
+              lastActivityAt: createdAt,
+              passwordAuthenticatedAt: createdAt,
+              mfaAuthenticatedAt: createdAt,
+              mfaMethod,
+              idleExpiresAt: new Date(createdAt.getTime() + 30 * 60_000),
+              absoluteExpiresAt: new Date(createdAt.getTime() + 8 * 60 * 60_000),
+            },
+          });
+        const session = await createSession(AuthenticationMfaMethod.PASSKEY, now);
+        const recoverySession = await createSession(
+          AuthenticationMfaMethod.RECOVERY_CODE,
+          now,
+        );
+        const staleSession = await createSession(
+          AuthenticationMfaMethod.PASSKEY,
+          new Date(now.getTime() - 11 * 60_000),
+        );
         const school = await transaction.school.create({
           data: {
             name: "Module Three Approval School",
@@ -104,6 +116,13 @@ describe("school approval persistence", () => {
           sessionId: session.id,
           schoolId: school.id,
         };
+
+        await expect(
+          service.approve({ ...approval, sessionId: recoverySession.id }),
+        ).rejects.toBeInstanceOf(SchoolApprovalDeniedError);
+        await expect(
+          service.approve({ ...approval, sessionId: staleSession.id }),
+        ).rejects.toBeInstanceOf(SchoolApprovalDeniedError);
 
         await transaction.passkeyCredential.delete({
           where: { id: secondPasskey.id },

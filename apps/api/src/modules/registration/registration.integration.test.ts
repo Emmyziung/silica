@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { SchoolStatus, UserStatus } from "../../generated/prisma/enums.js";
 import { managementDatabase } from "../../infrastructure/database/client.js";
 import { disconnectDatabase } from "../../infrastructure/database/lifecycle.js";
+import { generateOpaqueToken } from "../../shared/crypto/opaque-token.js";
 import {
   authenticationChallengeService,
 } from "../auth/challenges/authentication-challenge.service.js";
@@ -44,9 +45,12 @@ describe("school registration persistence", () => {
 
     try {
       await managementDatabase.$transaction(async (transaction) => {
-        const repository = new PrismaSchoolRegistrationRepository((operation) =>
-          operation(transaction),
-        );
+        let transactionResult: unknown;
+        const repository = new PrismaSchoolRegistrationRepository(async (operation) => {
+          const result = await operation(transaction);
+          transactionResult = result;
+          return result;
+        });
         const suffix = randomUUID().slice(0, 8);
         const email = `registration-${suffix}@example.test`;
         const service = integrationService(repository);
@@ -119,6 +123,16 @@ describe("school registration persistence", () => {
         expect(
           Buffer.from(outbox.encryptedTemplateModel).toString("utf8"),
         ).not.toContain(String(credentials.challengeSecret));
+
+        await expect(service.verifyEmail({
+          ...credentials,
+          challengeSecret: generateOpaqueToken(),
+        })).rejects.toBeInstanceOf(InvalidSchoolEmailVerificationError);
+        expect(transactionResult).toBeNull();
+        const rejectedChallenge = await transaction.authenticationChallenge.findUniqueOrThrow({
+          where: { id: String(credentials.challengeId) },
+        });
+        expect(rejectedChallenge).toMatchObject({ attemptCount: 1, consumedAt: null });
 
         await expect(service.verifyEmail(credentials)).resolves.toEqual({
           schoolId: school.id,

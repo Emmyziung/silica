@@ -8,7 +8,10 @@ import {
   ServiceUnavailableError,
 } from "../../shared/errors/http-errors.js";
 import { successResponse } from "../../shared/http/api-response.js";
-import { authenticatedContext } from "../auth/sessions/session.middleware.js";
+import {
+  authenticatedContext,
+  tenantSessionSchool,
+} from "../auth/sessions/session.middleware.js";
 import { protectAuthenticationResponse } from "../auth/auth-response.js";
 import { verifiedCsrfProof } from "../auth/csrf/csrf.middleware.js";
 import { PasswordScreeningUnavailableError } from "../auth/password/compromised-password.service.js";
@@ -63,6 +66,7 @@ export function createAccountActivationController(
       const result = await service.activate(
         request.body,
         verifiedCsrfProof(request),
+        tenantSessionSchool(request),
       );
 
       protectAuthenticationResponse(response);

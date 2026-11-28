@@ -7,6 +7,7 @@ import {
   UserStatus,
 } from "../../generated/prisma/enums.js";
 import { managementDatabase } from "../../infrastructure/database/client.js";
+import { InvalidAuthenticationChallengeError } from "../auth/challenges/authentication-challenge.service.js";
 import {
   InvalidAccountActivationError,
   TenantUserInvitationDeniedError,
@@ -44,6 +45,7 @@ export interface TenantUserRepository {
   ): Promise<void>;
   activate(
     input: {
+      schoolId: string;
       flowId: string;
       challengeId: string;
       passwordHash: string;
@@ -234,6 +236,7 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
 
   async activate(
     input: {
+      schoolId: string;
       flowId: string;
       challengeId: string;
       passwordHash: string;
@@ -244,7 +247,7 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
       transaction: Prisma.TransactionClient,
     ) => Promise<void>,
   ): Promise<TenantUserActivationContext & { status: UserStatus }> {
-    return this.runTransaction(async (transaction) => {
+    const result = await this.runTransaction(async (transaction) => {
       const rows = await transaction.$queryRaw<PendingActivationRow[]>`
         SELECT
           school."id" AS "schoolId",
@@ -267,6 +270,7 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
           ON school."id" = flow."school_id"
         WHERE flow."id" = ${input.flowId}::uuid
           AND challenge."id" = ${input.challengeId}::uuid
+          AND school."id" = ${input.schoolId}::uuid
         FOR UPDATE OF school, invited_user, flow, challenge
       `;
       const row = rows[0];
@@ -293,7 +297,15 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
         role: row.role,
       };
 
-      await consumeActivation(context, transaction);
+      try {
+        await consumeActivation(context, transaction);
+      } catch (error: unknown) {
+        if (error instanceof InvalidAuthenticationChallengeError) {
+          // Commit any failed-attempt counter before returning the denial.
+          return null;
+        }
+        throw error;
+      }
 
       const status =
         row.role === UserRole.SCHOOL_ADMIN
@@ -333,6 +345,11 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
 
       return Object.freeze({ ...context, status });
     });
+
+    if (!result) {
+      throw new InvalidAccountActivationError();
+    }
+    return result;
   }
 }
 

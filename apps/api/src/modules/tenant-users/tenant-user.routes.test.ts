@@ -59,7 +59,10 @@ describe("tenant-user HTTP boundaries", () => {
     const app = express();
     const body = { activationCredential: "opaque-client-body" };
 
-    app.use(requestLogger, express.json());
+    app.use(requestLogger, express.json(), (req, _res, next) => {
+      Object.defineProperty(req, "tenant", { value: { id: SCHOOL_ID } });
+      next();
+    });
     app.use(
       createAccountActivationRouter(() => ORIGIN, {
         activate: activate as unknown as TenantUserService["activate"],
@@ -73,9 +76,11 @@ describe("tenant-user HTTP boundaries", () => {
     )
       .send(body)
       .expect(200);
-    expect(activate).toHaveBeenCalledExactlyOnceWith(body, {
-      csrfVerified: true,
-    });
+    expect(activate).toHaveBeenCalledExactlyOnceWith(
+      body,
+      { csrfVerified: true },
+      SCHOOL_ID,
+    );
   });
 
   it("derives tenant, actor, and session identity exclusively from auth context", async () => {

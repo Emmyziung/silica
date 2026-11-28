@@ -1,4 +1,7 @@
-import { UserRole } from "../../../generated/prisma/enums.js";
+import {
+  AuthenticationMfaMethod,
+  UserRole,
+} from "../../../generated/prisma/enums.js";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SessionRepository } from "./session.repository.js";
@@ -39,6 +42,7 @@ describe("session service", () => {
       role: UserRole.TEACHER,
       passwordAuthenticatedAt: NOW,
       mfaAuthenticatedAt: null,
+      mfaMethod: null,
     });
 
     expect(issued.token).toBe("A".repeat(43));
@@ -51,6 +55,7 @@ describe("session service", () => {
       role: UserRole.TEACHER,
       passwordAuthenticatedAt: NOW.toISOString(),
       mfaAuthenticatedAt: null,
+      mfaMethod: null,
     });
     expect(Object.isFrozen(issued.context)).toBe(true);
 
@@ -68,6 +73,7 @@ describe("session service", () => {
       role: UserRole.SCHOOL_ADMIN,
       passwordAuthenticatedAt: new Date(NOW.getTime() - 60_000),
       mfaAuthenticatedAt: NOW,
+      mfaMethod: AuthenticationMfaMethod.PASSKEY,
     });
 
     expect(issued.idleExpiresAt).toBe("2026-09-01T10:30:00.000Z");
@@ -85,6 +91,7 @@ describe("session service", () => {
         role: UserRole.TEACHER,
         passwordAuthenticatedAt: new Date(NOW.getTime() - 10 * 60_000 - 1),
         mfaAuthenticatedAt: null,
+        mfaMethod: null,
       }),
     ).rejects.toThrow(/recent password/i);
     await expect(
@@ -94,6 +101,7 @@ describe("session service", () => {
         role: UserRole.SCHOOL_ADMIN,
         passwordAuthenticatedAt: NOW,
         mfaAuthenticatedAt: new Date(NOW.getTime() - 1),
+        mfaMethod: AuthenticationMfaMethod.PASSKEY,
       }),
     ).rejects.toThrow(/MFA authentication time/i);
   });
@@ -117,6 +125,7 @@ describe("session service", () => {
       role: UserRole.TEACHER,
       passwordAuthenticatedAt: NOW.toISOString(),
       mfaAuthenticatedAt: null,
+      mfaMethod: null,
     };
 
     await expect(

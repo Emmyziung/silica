@@ -4,7 +4,10 @@ import { config as loadDotenv } from "dotenv";
 import { z } from "zod";
 
 import { hmacKeyConfigurationSchema } from "../shared/crypto/versioned-hmac.js";
-import { versionedKeyConfigurationSchema } from "../shared/crypto/versioned-key.js";
+import {
+  parseVersionedKeyConfiguration,
+  versionedKeyConfigurationSchema,
+} from "../shared/crypto/versioned-key.js";
 
 loadDotenv({
   path: new URL("../../.env", import.meta.url),
@@ -99,6 +102,37 @@ const tenantOriginTemplateSchema = z
     return value.replace(/\/$/u, "");
   });
 
+const relyingPartyIdSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .refine(
+    (value) =>
+      value === "localhost" ||
+      /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u.test(
+        value,
+      ),
+    { message: "must be localhost or a valid domain name" },
+  );
+
+function hostMatchesRelyingPartyId(host: string, rpId: string): boolean {
+  return host === rpId || host.endsWith(`.${rpId}`);
+}
+
+function keyConfigurationsOverlap(
+  first: string,
+  second: string,
+): boolean {
+  const secondKeys = new Set(
+    parseVersionedKeyConfiguration(second).map(({ key }) => key.toString("hex")),
+  );
+
+  return parseVersionedKeyConfiguration(first).some(({ key }) =>
+    secondKeys.has(key.toString("hex")),
+  );
+}
+
 const ipAllowlistSchema = z
   .string()
   .trim()
@@ -140,6 +174,10 @@ const environmentSchema = z
     AUTH_CODE_HMAC_KEYS: hmacKeyConfigurationSchema,
     CSRF_HMAC_KEYS: hmacKeyConfigurationSchema.optional(),
     EMAIL_OUTBOX_ENCRYPTION_KEYS: versionedKeyConfigurationSchema,
+    MFA_TOTP_ENCRYPTION_KEYS: versionedKeyConfigurationSchema.optional(),
+    MFA_RECOVERY_CODE_HMAC_KEYS: hmacKeyConfigurationSchema.optional(),
+    WEBAUTHN_RP_ID: relyingPartyIdSchema.optional(),
+    WEBAUTHN_RP_NAME: z.string().trim().min(1).max(64).default("Silica School"),
     PLATFORM_APP_ORIGIN: trustedOriginSchema,
     TENANT_APP_ORIGIN_TEMPLATE: tenantOriginTemplateSchema,
     DATABASE_URL: postgresConnectionUrlSchema,
@@ -186,12 +224,82 @@ const environmentSchema = z
           path: ["CSRF_HMAC_KEYS"],
           message: "is required in production",
         });
-      } else if (environment.CSRF_HMAC_KEYS === environment.AUTH_CODE_HMAC_KEYS) {
+      } else if (
+        keyConfigurationsOverlap(
+          environment.CSRF_HMAC_KEYS,
+          environment.AUTH_CODE_HMAC_KEYS,
+        )
+      ) {
         context.addIssue({
           code: "custom",
           path: ["CSRF_HMAC_KEYS"],
           message: "must use keys dedicated to CSRF signing",
         });
+      }
+
+      if (!environment.MFA_TOTP_ENCRYPTION_KEYS) {
+        context.addIssue({
+          code: "custom",
+          path: ["MFA_TOTP_ENCRYPTION_KEYS"],
+          message: "is required in production",
+        });
+      }
+
+      if (!environment.MFA_RECOVERY_CODE_HMAC_KEYS) {
+        context.addIssue({
+          code: "custom",
+          path: ["MFA_RECOVERY_CODE_HMAC_KEYS"],
+          message: "is required in production",
+        });
+      }
+
+      const configuredSecurityKeys = [
+        environment.AUTH_CODE_HMAC_KEYS,
+        environment.CSRF_HMAC_KEYS,
+        environment.EMAIL_OUTBOX_ENCRYPTION_KEYS,
+        environment.MFA_TOTP_ENCRYPTION_KEYS,
+        environment.MFA_RECOVERY_CODE_HMAC_KEYS,
+      ].filter((value): value is string => value !== undefined);
+
+      if (
+        configuredSecurityKeys.some((configuration, index) =>
+          configuredSecurityKeys
+            .slice(index + 1)
+            .some((other) => keyConfigurationsOverlap(configuration, other)),
+        )
+      ) {
+        context.addIssue({
+          code: "custom",
+          path: ["MFA_TOTP_ENCRYPTION_KEYS"],
+          message: "all authentication encryption and HMAC keys must be distinct",
+        });
+      }
+
+      if (!environment.WEBAUTHN_RP_ID) {
+        context.addIssue({
+          code: "custom",
+          path: ["WEBAUTHN_RP_ID"],
+          message: "is required in production",
+        });
+      } else {
+        const platformHost = new URL(environment.PLATFORM_APP_ORIGIN).hostname;
+        const tenantHost = new URL(
+          environment.TENANT_APP_ORIGIN_TEMPLATE.replace(
+            "{schoolSlug}",
+            "example-school",
+          ),
+        ).hostname;
+
+        if (
+          !hostMatchesRelyingPartyId(platformHost, environment.WEBAUTHN_RP_ID) ||
+          !hostMatchesRelyingPartyId(tenantHost, environment.WEBAUTHN_RP_ID)
+        ) {
+          context.addIssue({
+            code: "custom",
+            path: ["WEBAUTHN_RP_ID"],
+            message: "must be a registrable suffix of every trusted application origin",
+          });
+        }
       }
 
       for (const [name, value] of [

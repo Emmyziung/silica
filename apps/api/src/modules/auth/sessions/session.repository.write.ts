@@ -154,6 +154,7 @@ export async function createSessionRecord(
       absoluteExpiresAt: input.absoluteExpiresAt,
       passwordAuthenticatedAt: input.passwordAuthenticatedAt,
       mfaAuthenticatedAt: input.mfaAuthenticatedAt,
+      mfaMethod: input.mfaMethod,
     },
   });
 
@@ -199,4 +200,46 @@ export async function revokeSessionRecord(
   }
 
   return updated.count === 1;
+}
+
+export async function revokeOtherSessionRecords(
+  transaction: Prisma.TransactionClient,
+  current: { sessionId: string; userId: string; schoolId: string | null },
+  revokedAt: Date,
+  reason: SessionRevocationReason,
+): Promise<number> {
+  const sessions = await transaction.session.findMany({
+    where: {
+      userId: current.userId,
+      schoolId: current.schoolId,
+      id: { not: current.sessionId },
+      revokedAt: null,
+    },
+    select: { id: true },
+  });
+
+  if (sessions.length === 0) {
+    return 0;
+  }
+
+  const sessionIds = sessions.map(({ id }) => id);
+  const updated = await transaction.session.updateMany({
+    where: { id: { in: sessionIds }, revokedAt: null },
+    data: { revokedAt, revocationReason: reason },
+  });
+
+  await transaction.securityEvent.createMany({
+    data: sessionIds.map((sessionId) => ({
+      schoolId: current.schoolId,
+      actorUserId: current.userId,
+      subjectUserId: current.userId,
+      sessionId,
+      eventType: "session.revoked",
+      outcome: "SUCCESS",
+      metadata: { reason },
+      createdAt: revokedAt,
+    })),
+  });
+
+  return updated.count;
 }

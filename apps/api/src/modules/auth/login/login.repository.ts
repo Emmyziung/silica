@@ -5,6 +5,7 @@ import {
   UserStatus,
 } from "../../../generated/prisma/enums.js";
 import { managementDatabase } from "../../../infrastructure/database/client.js";
+import { lockSchoolStatus } from "../../../infrastructure/database/school-auth-lock.js";
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import type {
   LockedLoginAccount,
@@ -130,7 +131,12 @@ async function lockLoginAccount(
         WHERE totp."user_id" = actor."id"
           AND totp."school_id" IS NOT DISTINCT FROM actor."school_id"
           AND totp."confirmed_at" IS NOT NULL
-      ) AS "hasConfirmedTotp"
+      ) AS "hasConfirmedTotp",
+      (SELECT COUNT(*)::integer FROM "recovery_codes" AS recovery
+        WHERE recovery."user_id" = actor."id"
+          AND recovery."school_id" IS NOT DISTINCT FROM actor."school_id"
+          AND recovery."used_at" IS NULL
+      ) AS "unusedRecoveryCodeCount"
     FROM "users" AS actor
     WHERE actor."id" = ${credential.userId}::uuid
       AND actor."school_id" IS NOT DISTINCT FROM ${credential.schoolId}::uuid
@@ -148,14 +154,7 @@ async function schoolPermitsLogin(
     return true;
   }
 
-  const rows = await transaction.$queryRaw<{ status: SchoolStatus }[]>`
-    SELECT "status"
-      FROM "schools"
-     WHERE "id" = ${schoolId}::uuid
-     FOR UPDATE
-  `;
-
-  return rows[0]?.status === SchoolStatus.ACTIVE;
+  return (await lockSchoolStatus(transaction, schoolId)) === SchoolStatus.ACTIVE;
 }
 
 async function createAuthenticationEvent(
@@ -218,9 +217,13 @@ export class PrismaLoginRepository implements LoginRepository {
     completion: PasswordLoginCompletion,
   ): Promise<LoginResult | null> {
     return this.runTransaction(input.credential.schoolId, async (transaction) => {
+      const schoolIsActive = await schoolPermitsLogin(
+        transaction,
+        input.credential.schoolId,
+      );
       const account = await lockLoginAccount(transaction, input.credential);
       const permitted =
-        account !== null &&
+        schoolIsActive && account !== null &&
         account.schoolId === input.credential.schoolId &&
         account.role === input.credential.role &&
         sameTimestamp(
@@ -228,8 +231,7 @@ export class PrismaLoginRepository implements LoginRepository {
           input.credential.passwordChangedAt,
         ) &&
         account.passwordHash !== null &&
-        accountStatusPermitsLogin(account) &&
-        (await schoolPermitsLogin(transaction, account.schoolId));
+        accountStatusPermitsLogin(account);
 
       if (!permitted || !account) {
         await createAuthenticationEvent(transaction, {

@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import {
+  AuthenticationMfaMethod,
   SchoolStatus,
   UserRole,
   UserStatus,
@@ -39,6 +40,7 @@ interface LockedApprovalRow {
   absoluteExpiresAt: Date;
   passwordAuthenticatedAt: Date;
   mfaAuthenticatedAt: Date | null;
+  mfaMethod: AuthenticationMfaMethod | null;
   revokedAt: Date | null;
   passkeyCount: number;
   schoolStatus: SchoolStatus;
@@ -80,6 +82,7 @@ async function approveSchool(
       session."absolute_expires_at" AS "absoluteExpiresAt",
       session."password_authenticated_at" AS "passwordAuthenticatedAt",
       session."mfa_authenticated_at" AS "mfaAuthenticatedAt",
+      session."mfa_method" AS "mfaMethod",
       session."revoked_at" AS "revokedAt",
       (
         SELECT COUNT(*)::integer
@@ -118,6 +121,7 @@ async function approveSchool(
     row.absoluteExpiresAt <= input.approvedAt ||
     !isRecentAuthentication(row.passwordAuthenticatedAt, input.approvedAt) ||
     !isRecentAuthentication(row.mfaAuthenticatedAt, input.approvedAt) ||
+    row.mfaMethod !== AuthenticationMfaMethod.PASSKEY ||
     (row.mfaAuthenticatedAt?.getTime() ?? 0) <
       row.passwordAuthenticatedAt.getTime() ||
     row.passkeyCount < 2 ||

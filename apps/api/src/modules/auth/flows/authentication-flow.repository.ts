@@ -15,6 +15,7 @@ export interface ReplaceAuthenticationFlowInput {
   id: string;
   userId: string;
   schoolId: string | null;
+  sessionId: string | null;
   purpose: AuthenticationFlowPurpose;
   passwordAuthenticatedAt: Date | null;
   tokenDigest: Buffer;
@@ -25,6 +26,7 @@ export interface ReplaceAuthenticationFlowInput {
 export interface ConsumeAuthenticationFlowInput {
   id: string;
   schoolId: string | null;
+  sessionId: string | null;
   purpose: AuthenticationFlowPurpose;
   tokenDigest: Buffer;
   consumedAt: Date;
@@ -34,6 +36,7 @@ export interface ConsumedAuthenticationFlow {
   id: string;
   userId: string;
   schoolId: string | null;
+  sessionId: string | null;
   purpose: AuthenticationFlowPurpose;
   passwordAuthenticatedAt: Date | null;
 }
@@ -57,6 +60,7 @@ interface LockedAuthenticationFlowRow {
   id: string;
   userId: string;
   schoolId: string | null;
+  sessionId: string | null;
   purpose: AuthenticationFlowPurpose;
   passwordAuthenticatedAt: Date | null;
   tokenHash: Uint8Array;
@@ -110,6 +114,7 @@ export async function replaceAuthenticationFlow(
       id: input.id,
       userId: input.userId,
       schoolId: input.schoolId,
+      sessionId: input.sessionId,
       purpose: input.purpose,
       passwordAuthenticatedAt: input.passwordAuthenticatedAt,
       tokenHash: Uint8Array.from(input.tokenDigest),
@@ -129,6 +134,7 @@ export async function consumeAuthenticationFlow(
       "id",
       "user_id" AS "userId",
       "school_id" AS "schoolId",
+      "session_id" AS "sessionId",
       "purpose",
       "password_authenticated_at" AS "passwordAuthenticatedAt",
       "token_hash" AS "tokenHash",
@@ -145,6 +151,7 @@ export async function consumeAuthenticationFlow(
   if (
     !flow ||
     flow.schoolId !== input.schoolId ||
+    flow.sessionId !== input.sessionId ||
     flow.purpose !== input.purpose ||
     flow.consumedAt ||
     flow.expiresAt <= input.consumedAt ||
@@ -177,6 +184,7 @@ export async function consumeAuthenticationFlow(
       id: flow.id,
       userId: flow.userId,
       schoolId: flow.schoolId,
+      sessionId: flow.sessionId,
       purpose: flow.purpose,
       passwordAuthenticatedAt: flow.passwordAuthenticatedAt,
     },

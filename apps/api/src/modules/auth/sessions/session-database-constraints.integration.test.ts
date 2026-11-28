@@ -3,6 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
+  AuthenticationMfaMethod,
   SchoolStatus,
   UserRole,
   UserStatus,
@@ -58,6 +59,7 @@ describe("session database constraints", () => {
           lastActivityAt: now,
           passwordAuthenticatedAt: now,
           mfaAuthenticatedAt: now,
+          mfaMethod: AuthenticationMfaMethod.PASSKEY,
           idleExpiresAt: new Date(now.getTime() + 30 * 60_000),
           absoluteExpiresAt: new Date(now.getTime() + 8 * 60 * 60_000),
         },

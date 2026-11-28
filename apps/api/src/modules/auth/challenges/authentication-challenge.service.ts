@@ -55,8 +55,10 @@ interface IssueChallengeInput {
   flowExpiresAt: Date;
   userId: string;
   schoolId: string | null;
+  sessionId?: string | null;
   purpose: AuthenticationChallengePurpose;
   target: string;
+  secret?: unknown;
 }
 
 interface ConsumeChallengeInput {
@@ -64,6 +66,7 @@ interface ConsumeChallengeInput {
   flowId: unknown;
   flowToken: unknown;
   schoolId: string | null;
+  sessionId?: string | null;
   secret: unknown;
   purpose: AuthenticationChallengePurpose;
   target: string;
@@ -99,7 +102,9 @@ export class AuthenticationChallengeService {
     }
 
     const id = this.dependencies.generateId();
-    const secret = this.dependencies.generateToken();
+    const secret = input.secret === undefined
+      ? this.dependencies.generateToken()
+      : parseOpaqueToken(input.secret);
     const createdAt = this.dependencies.now();
     const expiresAt = this.calculateExpiry(
       createdAt,
@@ -122,6 +127,7 @@ export class AuthenticationChallengeService {
         flowId: input.flowId,
         userId: input.userId,
         schoolId: input.schoolId,
+        sessionId: input.sessionId ?? null,
         purpose: input.purpose,
         secretDigest: digestTokenChallenge(binding, secret),
         secretKeyVersion: null,
@@ -176,6 +182,7 @@ export class AuthenticationChallengeService {
         flowId: input.flowId,
         userId: input.userId,
         schoolId: input.schoolId,
+        sessionId: input.sessionId ?? null,
         purpose: input.purpose,
         secretDigest: protectedCode.digest,
         secretKeyVersion: protectedCode.keyVersion,
@@ -273,6 +280,7 @@ export class AuthenticationChallengeService {
           id,
           flowId,
           schoolId: input.schoolId,
+          sessionId: input.sessionId ?? null,
           flowTokenDigest: digestOpaqueToken(flowToken),
           purpose: input.purpose,
           targetDigest: digestAuthenticationChallengeTarget(input.target),

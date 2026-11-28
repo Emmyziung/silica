@@ -41,6 +41,7 @@ describe("session limits and ownership", () => {
             role: UserRole.TEACHER,
             passwordAuthenticatedAt: now,
             mfaAuthenticatedAt: null,
+            mfaMethod: null,
           }),
         ),
       );
@@ -96,6 +97,7 @@ describe("session limits and ownership", () => {
         role: UserRole.TEACHER,
         passwordAuthenticatedAt: now,
         mfaAuthenticatedAt: null,
+        mfaMethod: null,
       });
       const secondSession = await service.issue({
         userId: secondUser.id,
@@ -103,6 +105,7 @@ describe("session limits and ownership", () => {
         role: UserRole.TEACHER,
         passwordAuthenticatedAt: now,
         mfaAuthenticatedAt: null,
+        mfaMethod: null,
       });
 
       await expect(

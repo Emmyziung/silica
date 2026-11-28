@@ -1,4 +1,7 @@
-import type { UserRole } from "../../../generated/prisma/enums.js";
+import type {
+  AuthenticationMfaMethod,
+  UserRole,
+} from "../../../generated/prisma/enums.js";
 
 export interface AuthenticatedRequestContext {
   readonly sessionId: string;
@@ -7,6 +10,7 @@ export interface AuthenticatedRequestContext {
   readonly role: UserRole;
   readonly passwordAuthenticatedAt: string;
   readonly mfaAuthenticatedAt: string | null;
+  readonly mfaMethod: AuthenticationMfaMethod | null;
 }
 
 export interface IssuedSession {

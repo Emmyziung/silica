@@ -18,6 +18,10 @@ import {
 } from "./modules/auth/csrf/csrf-origin.js";
 import { csrfBindingForOrigin } from "./modules/auth/login/login.controller.js";
 import { createLoginRouter } from "./modules/auth/login/login.routes.js";
+import {
+  createAuthenticatedMfaRouter,
+  createPreauthenticationMfaRouter,
+} from "./modules/auth/mfa/mfa.routes.js";
 import { createSessionRouter } from "./modules/auth/sessions/session.routes.js";
 import {
   createSessionAuthentication,
@@ -25,6 +29,7 @@ import {
   tenantSessionSchool,
 } from "./modules/auth/sessions/session.middleware.js";
 import { createRegistrationRouter } from "./modules/registration/registration.routes.js";
+import { createSchoolApprovalRouter } from "./modules/school-approvals/school-approval.routes.js";
 import {
   schoolRepository,
   type SchoolRepository,
@@ -90,7 +95,16 @@ export function createApp(options: AppOptions = {}): Express {
       resolveOrigin: platformCsrfOrigin,
       resolveSchoolId: platformSessionSchool,
     }),
+    createPreauthenticationMfaRouter({
+      resolveOrigin: platformCsrfOrigin,
+      resolveSchoolId: platformSessionSchool,
+    }),
     createSessionRouter(platformCsrfOrigin, platformAuthentication),
+    createAuthenticatedMfaRouter({
+      resolveOrigin: platformCsrfOrigin,
+      authenticate: platformAuthentication,
+    }),
+    createSchoolApprovalRouter(platformCsrfOrigin, platformAuthentication),
     notFoundHandler,
   );
   app.use(
@@ -100,8 +114,16 @@ export function createApp(options: AppOptions = {}): Express {
       resolveOrigin: tenantCsrfOrigin,
       resolveSchoolId: tenantSessionSchool,
     }),
+    createPreauthenticationMfaRouter({
+      resolveOrigin: tenantCsrfOrigin,
+      resolveSchoolId: tenantSessionSchool,
+    }),
     createAccountActivationRouter(tenantCsrfOrigin),
     createSessionRouter(tenantCsrfOrigin, tenantAuthentication),
+    createAuthenticatedMfaRouter({
+      resolveOrigin: tenantCsrfOrigin,
+      authenticate: tenantAuthentication,
+    }),
     createTenantUserRouter(tenantCsrfOrigin, tenantAuthentication),
     createSchoolRouter(tenantAuthentication),
   );

@@ -84,6 +84,7 @@ export async function persistFirstPlatformAdministrator(
       userId: user.id,
       purpose: AuthenticationFlowPurpose.PLATFORM_BOOTSTRAP,
       tokenHash: Uint8Array.from(input.flowTokenDigest),
+      passwordAuthenticatedAt: input.createdAt,
       maxAttempts: AUTHENTICATION_FLOW_MAX_ATTEMPTS,
       expiresAt: input.expiresAt,
       createdAt: input.createdAt,

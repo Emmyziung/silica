@@ -17,6 +17,7 @@ export interface LoginCredential {
 export interface LockedLoginAccount extends LoginCredential {
   passkeyCount: number;
   hasConfirmedTotp: boolean;
+  unusedRecoveryCodeCount: number;
 }
 
 export type LoginResult =
@@ -31,5 +32,6 @@ export type LoginResult =
       availableFactors: Readonly<{
         passkey: boolean;
         totp: boolean;
+        recoveryCode: boolean;
       }>;
     };

@@ -1,5 +1,6 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type {
+  AuthenticationMfaMethod,
   SchoolStatus,
   UserRole,
   UserStatus,
@@ -21,6 +22,7 @@ export interface CreateSessionRecordInput {
   absoluteExpiresAt: Date;
   passwordAuthenticatedAt: Date;
   mfaAuthenticatedAt: Date | null;
+  mfaMethod: AuthenticationMfaMethod | null;
 }
 
 export interface ResolveSessionInput {
@@ -77,6 +79,7 @@ export interface LockedSessionRow {
   absoluteExpiresAt: Date;
   passwordAuthenticatedAt: Date;
   mfaAuthenticatedAt: Date | null;
+  mfaMethod: AuthenticationMfaMethod | null;
   revokedAt: Date | null;
   passkeyCount: number;
   hasConfirmedTotp: boolean;

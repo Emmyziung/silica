@@ -1,9 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
   AuthenticationFlowPurpose,
+  AuthenticationMfaMethod,
   SchoolStatus,
   UserRole,
   UserStatus,
@@ -20,7 +21,10 @@ import {
 const schoolIds: string[] = [];
 const userIds: string[] = [];
 
-async function createUser(label: string) {
+async function createUser(
+  label: string,
+  role: typeof UserRole.TEACHER | typeof UserRole.SCHOOL_ADMIN = UserRole.TEACHER,
+) {
   const suffix = randomUUID().slice(0, 8);
   const school = await managementDatabase.school.create({
     data: {
@@ -34,7 +38,7 @@ async function createUser(label: string) {
   const user = await managementDatabase.user.create({
     data: {
       schoolId: school.id,
-      role: UserRole.TEACHER,
+      role,
       status: UserStatus.ACTIVE,
       email,
       normalizedEmail: email,
@@ -200,11 +204,37 @@ describe("authentication flow persistence", () => {
   });
 
   it("allows exactly one winner when the same flow is consumed concurrently", async () => {
-    const { school, user } = await createUser("Replay");
+    const { school, user } = await createUser("Replay", UserRole.SCHOOL_ADMIN);
+    await managementDatabase.passkeyCredential.create({
+      data: {
+        userId: user.id,
+        schoolId: school.id,
+        name: "Step-up test passkey",
+        credentialId: randomBytes(32),
+        publicKey: randomBytes(64),
+      },
+    });
+    const now = new Date();
+    const session = await managementDatabase.session.create({
+      data: {
+        userId: user.id,
+        schoolId: school.id,
+        tokenHash: randomBytes(32),
+        roleSnapshot: UserRole.SCHOOL_ADMIN,
+        createdAt: now,
+        lastActivityAt: now,
+        passwordAuthenticatedAt: now,
+        mfaAuthenticatedAt: now,
+        mfaMethod: AuthenticationMfaMethod.PASSKEY,
+        idleExpiresAt: new Date(now.getTime() + 30 * 60_000),
+        absoluteExpiresAt: new Date(now.getTime() + 8 * 60 * 60_000),
+      },
+    });
     const service = new AuthenticationFlowService();
     const issued = await service.issue({
       userId: user.id,
       schoolId: school.id,
+      sessionId: session.id,
       purpose: AuthenticationFlowPurpose.STEP_UP,
       passwordAuthenticatedAt: new Date(),
     });
@@ -212,8 +242,12 @@ describe("authentication flow persistence", () => {
       id: issued.id,
       token: issued.token,
       schoolId: school.id,
+      sessionId: session.id,
       purpose: AuthenticationFlowPurpose.STEP_UP,
     };
+
+    await expect(service.consume({ ...proof, sessionId: randomUUID() }))
+      .rejects.toBeInstanceOf(InvalidAuthenticationFlowError);
 
     const results = await Promise.allSettled([
       service.consume(proof),
