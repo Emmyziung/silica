@@ -40,6 +40,7 @@ import {
   type SchoolRepository,
 } from "./modules/schools/school.repository.js";
 import { createSchoolRouter } from "./modules/schools/school.routes.js";
+import { createSchoolSuspensionRouter } from "./modules/schools/school-suspension.routes.js";
 import {
   createAccountActivationRouter,
   createTenantUserRouter,
@@ -119,6 +120,7 @@ export function createApp(options: AppOptions = {}): Express {
       authenticate: platformAuthentication,
     }),
     createSchoolApprovalRouter(platformCsrfOrigin, platformAuthentication),
+    createSchoolSuspensionRouter(platformCsrfOrigin, platformAuthentication),
     notFoundHandler,
   );
   app.use(

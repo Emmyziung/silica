@@ -121,6 +121,19 @@ In Postmark, `email-change-new` uses `confirmationUrl` and
 notice is queued with the account update, and the new-address link expires in
 ten minutes. Administrator requests also require recent MFA at confirmation.
 
+### Role changes and suspension
+
+School administrators with recent MFA can call `PATCH /api/v1/users/:userId/role`
+in their school. The body contains `role` and, for `STUDENT`, a `username`.
+An active user promoted to `SCHOOL_ADMIN` must enroll MFA before signing in as
+an administrator. A school must retain at least one active administrator.
+
+The suspension endpoints are `POST /api/v1/users/:userId/suspend` for school
+administrators and `POST /api/v1/platform/schools/:schoolId/suspend` for platform
+administrators. Send an empty JSON object and a session-bound CSRF proof.
+School suspension applies to active schools and revokes all sessions and
+outstanding authentication proofs for that school.
+
 ## Authentication implementation authority
 
 The production authentication design and module gates are recorded in

@@ -125,8 +125,7 @@ The authoritative checklist currently records:
 - Module 3 — registration, activation, approval, and email: complete.
 - Module 4 — sessions, cookies, CSRF, and request identity: complete.
 - Module 5 — passkeys, TOTP, recovery codes, and step-up: complete.
-- Module 6 — in progress. Recovery requests and email-token password reset
-  for teachers and students pass focused integration tests. Administrator
+- Module 6 — recovery and security-sensitive changes: complete. Administrator
   reset requires the email proof and an enrolled passkey, a school TOTP code,
   or an unused recovery code. The platform operator CLI is `pnpm admin:recover`.
   Signed-in password changes verify the current password, require recent MFA
@@ -134,7 +133,11 @@ The authoritative checklist currently records:
   and outstanding authentication proofs. Email changes require the initiating
   session, password proof, administrator step-up, and verified ownership of
   the new address. Confirmation queues an old-address notice and revokes all
-  sessions and proofs in the same transaction.
+  sessions and proofs in the same transaction. User and school suspension and
+  role changes revoke affected access. Promotion requires MFA enrollment, and
+  a school retains at least one active administrator. The gate passed 136 unit
+  and API tests, 65 PostgreSQL integration tests, Prisma validation, build,
+  typecheck, both local migration checks, and both dependency audits.
 - Modules 7 and 8 — pending.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
@@ -195,9 +198,10 @@ Recent authentication migrations are:
 20260902060000_add_platform_recovery_enrollment_state
 20260902070000_bind_email_changes_to_session
 20260902080000_align_email_change_session_binding
+20260902090000_preserve_initial_administrator_scope_after_onboarding
 ```
 
-All fourteen migrations were applied to the current laptop’s `silica_dev` and
+All fifteen migrations were applied to the current laptop’s `silica_dev` and
 `silica_test` databases. A fresh database must apply the entire
 history from the repository after its local roles and databases are provisioned.
 
@@ -217,10 +221,10 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Implement user and school suspension and role-change revocation. Verify
-   that old sessions and authentication proofs are invalidated at each boundary.
-2. Run the Module 6 gate and publish the checkpoint before moving to
-   authorization and throttling in Module 7.
+1. Start Module 7 with PostgreSQL-backed throttling and its HMAC bucket keys.
+2. Complete the authorization and audit coverage in the Module 7 gate.
+3. Run the gate and publish Module 7 before starting browser and deployment
+   hardening in Module 8.
 
 ## Roadmap after Module 5
 
