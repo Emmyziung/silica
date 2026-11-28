@@ -1,5 +1,5 @@
 import type { VersionedHmacKeyRing } from "../../../shared/crypto/versioned-hmac.js";
-import { canonicalRateLimitAddress } from "./rate-limit-ip.js";
+import { canonicalIpAddress } from "../../../shared/http/ip-address.js";
 import { digestRequestIdentity, rateLimitKeyRing } from "./rate-limit-key.js";
 import { authRatePolicies, type RateLimitPolicy } from "./rate-limit.policies.js";
 import { rateLimitRepository, type RateLimitDecision, type RateLimitRepository } from "./rate-limit.repository.js";
@@ -38,7 +38,7 @@ export class RateLimitService {
   }) {}
 
   async check(input: AuthRateLimitInput): Promise<RateLimitDecision> {
-    const address = canonicalRateLimitAddress(input.address);
+    const address = canonicalIpAddress(input.address) ?? "unknown";
     const ipDigest = digestRequestIdentity(this.dependencies.keyRing, "audit.ip", null, address);
     const checkedAt = this.dependencies.now();
     const ipDecision = await this.charge(ipPolicies[input.operation], null, address, ipDigest, checkedAt);

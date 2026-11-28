@@ -161,6 +161,11 @@ const ipAllowlistSchema = z
     return Object.freeze(uniqueAddresses);
   });
 
+const trustedProxyIpsSchema = ipAllowlistSchema.refine(
+  (addresses) => addresses.every((address) => !address.includes("%")),
+  { message: "must use exact proxy IP addresses without interface identifiers" },
+);
+
 const environmentSchema = z
   .object({
     NODE_ENV: z
@@ -184,6 +189,7 @@ const environmentSchema = z
     DATABASE_URL: postgresConnectionUrlSchema,
     MANAGEMENT_DATABASE_URL: postgresConnectionUrlSchema,
     TENANT_BASE_DOMAIN: tenantBaseDomainSchema.optional(),
+    TRUSTED_PROXY_IPS: trustedProxyIpsSchema.optional(),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
     POSTMARK_SERVER_TOKEN: z.string().trim().min(20).max(200).optional(),
     POSTMARK_FROM_EMAIL: z.string().trim().toLowerCase().email().optional(),
@@ -219,6 +225,13 @@ const environmentSchema = z
     }
 
     if (environment.NODE_ENV === "production") {
+      if (!environment.TRUSTED_PROXY_IPS) {
+        context.addIssue({
+          code: "custom",
+          path: ["TRUSTED_PROXY_IPS"],
+          message: "is required for the production TLS proxy",
+        });
+      }
       if (!environment.CSRF_HMAC_KEYS) {
         context.addIssue({
           code: "custom",
@@ -351,6 +364,14 @@ const environmentSchema = z
           code: "custom",
           path: ["TENANT_APP_ORIGIN_TEMPLATE"],
           message: "must use HTTPS in production",
+        });
+      }
+      if (environment.TENANT_BASE_DOMAIN &&
+        new URL(tenantOrigin).hostname !== `example-school.${environment.TENANT_BASE_DOMAIN}`) {
+        context.addIssue({
+          code: "custom",
+          path: ["TENANT_APP_ORIGIN_TEMPLATE"],
+          message: "must match the tenant routing domain with {schoolSlug} as the first label",
         });
       }
     }
