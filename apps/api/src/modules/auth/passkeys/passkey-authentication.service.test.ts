@@ -46,6 +46,7 @@ const flow = {
   sessionId: null,
   purpose: AuthenticationFlowPurpose.LOGIN,
   passwordAuthenticatedAt: NOW,
+  requiresFreshLogin: false,
   expiresAt: new Date(NOW.getTime() + 5 * 60_000),
   userRole: UserRole.SCHOOL_ADMIN,
   userStatus: UserStatus.ACTIVE,
@@ -203,7 +204,14 @@ describe("passkey authentication service", () => {
     expect(result).toBe(completion);
     expect(mocks.verifyAuthenticationResponse).toHaveBeenCalledWith(
       expect.objectContaining({
-        response,
+        response: {
+          ...response,
+          response: {
+            clientDataJSON: response.response.clientDataJSON,
+            authenticatorData: response.response.authenticatorData,
+            signature: response.response.signature,
+          },
+        },
         expectedChallenge: CHALLENGE,
         expectedOrigin: ORIGIN,
         expectedRPID: relyingPartyId(),

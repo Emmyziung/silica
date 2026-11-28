@@ -86,4 +86,19 @@ describe("API application", () => {
     });
     expect(response.text).not.toContain("SENSITIVE_INTERNAL_DETAIL");
   });
+
+  it.each([
+    ["patch", "/api/v1/users/4d019e53-57ea-4635-8f50-9ea24c3c4c47/role"],
+    ["post", "/api/v1/users/4d019e53-57ea-4635-8f50-9ea24c3c4c47/suspend"],
+    ["post", "/api/v1/platform/schools/08aa471e-1323-4eff-b729-251ee0ef9870/suspend"],
+  ] as const)("requires authentication for %s %s", async (method, path) => {
+    const app = createApp({
+      allowDevelopmentTenantHeader: true,
+      schoolRepository: { findActiveBySlug: async () => ({
+        id: "08aa471e-1323-4eff-b729-251ee0ef9870", slug: "greenfield", name: "Greenfield", timezone: "Africa/Lagos",
+      }) },
+    });
+    await request(app)[method](path).set("x-school-slug", "greenfield").send({})
+      .expect(401).expect("cache-control", "no-store");
+  });
 });

@@ -20,6 +20,7 @@ export class AccountSessionRepository {
   async withActiveAccount<T>(
     context: AuthenticatedRequestContext,
     operation: (account: LockedSessionAccount, transaction: Prisma.TransactionClient) => Promise<T>,
+    activeTransaction?: Prisma.TransactionClient,
   ): Promise<T> {
     return this.runTransaction(context.schoolId, async (transaction) => {
       const { userId, schoolId, role, sessionId } = context;
@@ -68,7 +69,7 @@ export class AccountSessionRepository {
           mfaMethod: session.mfaMethod,
         },
       }, transaction);
-    });
+    }, activeTransaction);
   }
 }
 

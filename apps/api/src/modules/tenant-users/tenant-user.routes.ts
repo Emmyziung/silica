@@ -1,8 +1,12 @@
 import type { Request, RequestHandler } from "express";
 import { Router } from "express";
+import { z } from "zod";
 
 import { UserRole } from "../../generated/prisma/enums.js";
 import { requireJsonContentType } from "../../middleware/require-json.js";
+import { successResponse } from "../../shared/http/api-response.js";
+import { protectAuthenticationResponse } from "../auth/auth-response.js";
+import { authenticatedCsrfBinding } from "../auth/csrf/csrf-origin.js";
 import { createCsrfProtection } from "../auth/csrf/csrf.middleware.js";
 import { csrfBindingForOrigin } from "../auth/login/login.controller.js";
 import {
@@ -14,6 +18,7 @@ import {
   createTenantUserInvitationController,
 } from "./tenant-user.controller.js";
 import { tenantUserService, type TenantUserService } from "./tenant-user.service.js";
+import { tenantUserAccessService, type TenantUserAccessService } from "./tenant-user-access.service.js";
 
 export function createAccountActivationRouter(
   resolveOrigin: (request: Request) => string,
@@ -36,21 +41,37 @@ export function createTenantUserRouter(
   resolveOrigin: (request: Request) => string,
   authenticate: RequestHandler,
   service: Pick<TenantUserService, "invite"> = tenantUserService,
+  access: Pick<TenantUserAccessService, "suspend" | "changeRole"> = tenantUserAccessService,
 ): Router {
   const router = Router();
-  const csrfBinding = (request: Request) => ({
-    audience: resolveOrigin(request),
-    sessionId: authenticatedContext(request).sessionId,
-  });
+  const csrf = createCsrfProtection(authenticatedCsrfBinding(resolveOrigin));
+  const administrators = requireRoles(UserRole.SCHOOL_ADMIN);
 
   router.post(
     "/users",
     authenticate,
-    createCsrfProtection(csrfBinding),
+    csrf,
     requireJsonContentType,
-    requireRoles(UserRole.SCHOOL_ADMIN),
+    administrators,
     createTenantUserInvitationController(service),
   );
+
+  const sensitiveChange: RequestHandler[] = [
+    (_request, response, next) => {
+      protectAuthenticationResponse(response);
+      next();
+    },
+    authenticate, csrf, requireJsonContentType, administrators,
+  ];
+  router.post("/users/:userId/suspend", ...sensitiveChange, async (request, response) => {
+    z.strictObject({}).parse(request.body);
+    const result = await access.suspend(request.params.userId, authenticatedContext(request));
+    response.json(successResponse(result));
+  });
+  router.patch("/users/:userId/role", ...sensitiveChange, async (request, response) => {
+    const result = await access.changeRole(request.params.userId, request.body, authenticatedContext(request));
+    response.json(successResponse(result));
+  });
 
   return router;
 }

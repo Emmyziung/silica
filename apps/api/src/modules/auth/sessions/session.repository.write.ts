@@ -4,6 +4,7 @@ import {
   UserRole,
   UserStatus,
 } from "../../../generated/prisma/enums.js";
+import { lockSchoolStatus } from "../../../infrastructure/database/school-auth-lock.js";
 import {
   MAXIMUM_ACTIVE_SESSIONS_PER_USER,
   SESSION_REVOCATION_REASONS,
@@ -48,6 +49,9 @@ async function assertSessionSubject(
   transaction: Prisma.TransactionClient,
   input: CreateSessionRecordInput,
 ): Promise<void> {
+  if (input.schoolId !== null && await lockSchoolStatus(transaction, input.schoolId) !== SchoolStatus.ACTIVE) {
+    throw new SessionIssuanceDeniedError();
+  }
   const subjects = await transaction.$queryRaw<LockedSubjectRow[]>`
     SELECT "role", "school_id" AS "schoolId", "status"
       FROM "users"
@@ -73,17 +77,6 @@ async function assertSessionSubject(
     ))
   ) {
     throw new SessionIssuanceDeniedError();
-  }
-
-  if (input.schoolId !== null) {
-    const school = await transaction.school.findUnique({
-      where: { id: input.schoolId },
-      select: { status: true },
-    });
-
-    if (school?.status !== SchoolStatus.ACTIVE) {
-      throw new SessionIssuanceDeniedError();
-    }
   }
 }
 

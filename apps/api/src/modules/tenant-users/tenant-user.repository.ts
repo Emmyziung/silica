@@ -7,6 +7,7 @@ import {
   UserStatus,
 } from "../../generated/prisma/enums.js";
 import { managementDatabase } from "../../infrastructure/database/client.js";
+import { lockSchoolStatus } from "../../infrastructure/database/school-auth-lock.js";
 import { InvalidAuthenticationChallengeError } from "../auth/challenges/authentication-challenge.service.js";
 import {
   InvalidAccountActivationError,
@@ -111,6 +112,9 @@ async function lockInvitationAuthorization(
   transaction: Prisma.TransactionClient,
   input: CreateInvitedTenantUserInput,
 ): Promise<InvitationAuthorizationRow> {
+  if (await lockSchoolStatus(transaction, input.schoolId) !== SchoolStatus.ACTIVE) {
+    throw new TenantUserInvitationDeniedError();
+  }
   const rows = await transaction.$queryRaw<InvitationAuthorizationRow[]>`
     SELECT
       actor."role" AS "actorRole",
@@ -147,7 +151,7 @@ async function lockInvitationAuthorization(
       ON school."id" = ${input.schoolId}::uuid
     WHERE actor."id" = ${input.actorUserId}::uuid
       AND session."id" = ${input.sessionId}::uuid
-    FOR UPDATE OF actor, session, school
+    FOR UPDATE OF actor, session
   `;
   const authorization = rows[0];
 
@@ -248,6 +252,9 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
     ) => Promise<void>,
   ): Promise<TenantUserActivationContext & { status: UserStatus }> {
     const result = await this.runTransaction(async (transaction) => {
+      if (await lockSchoolStatus(transaction, input.schoolId) !== SchoolStatus.ACTIVE) {
+        throw new InvalidAccountActivationError();
+      }
       const rows = await transaction.$queryRaw<PendingActivationRow[]>`
         SELECT
           school."id" AS "schoolId",
@@ -271,7 +278,7 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
         WHERE flow."id" = ${input.flowId}::uuid
           AND challenge."id" = ${input.challengeId}::uuid
           AND school."id" = ${input.schoolId}::uuid
-        FOR UPDATE OF school, invited_user, flow, challenge
+        FOR UPDATE OF invited_user, flow, challenge
       `;
       const row = rows[0];
 
