@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 
 import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { createCsrfTokenController } from "../csrf/csrf.controller.js";
@@ -14,6 +14,7 @@ export function createLoginRouter(options: {
   resolveOrigin: Parameters<typeof csrfBindingForOrigin>[0];
   resolveSchoolId: SessionSchoolResolver;
   service?: Pick<LoginService, "login">;
+  throttle?: RequestHandler;
 }): Router {
   const router = Router();
   const csrfBinding = csrfBindingForOrigin(options.resolveOrigin);
@@ -23,6 +24,7 @@ export function createLoginRouter(options: {
     "/auth/login",
     createCsrfProtection(csrfBinding),
     requireJsonContentType,
+    ...(options.throttle ? [options.throttle] : []),
     createLoginController(
       options.resolveSchoolId,
       csrfBinding,

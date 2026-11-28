@@ -172,6 +172,7 @@ const environmentSchema = z
       .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
       .default("info"),
     AUTH_CODE_HMAC_KEYS: hmacKeyConfigurationSchema,
+    RATE_LIMIT_HMAC_KEYS: hmacKeyConfigurationSchema.optional(),
     CSRF_HMAC_KEYS: hmacKeyConfigurationSchema.optional(),
     EMAIL_OUTBOX_ENCRYPTION_KEYS: versionedKeyConfigurationSchema,
     MFA_TOTP_ENCRYPTION_KEYS: versionedKeyConfigurationSchema.optional(),
@@ -260,6 +261,17 @@ const environmentSchema = z
         environment.MFA_TOTP_ENCRYPTION_KEYS,
         environment.MFA_RECOVERY_CODE_HMAC_KEYS,
       ].filter((value): value is string => value !== undefined);
+
+      const rateLimitKeyConfiguration = environment.RATE_LIMIT_HMAC_KEYS;
+      if (!rateLimitKeyConfiguration || configuredSecurityKeys.some((configuration) =>
+        keyConfigurationsOverlap(rateLimitKeyConfiguration, configuration),
+      )) {
+        context.addIssue({
+          code: "custom",
+          path: ["RATE_LIMIT_HMAC_KEYS"],
+          message: "must use a dedicated HMAC key in production",
+        });
+      }
 
       if (
         configuredSecurityKeys.some((configuration, index) =>

@@ -1,4 +1,4 @@
-import { Router, type Request } from "express";
+import { Router, type Request, type RequestHandler } from "express";
 
 import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { createCsrfProtection } from "../csrf/csrf.middleware.js";
@@ -11,12 +11,14 @@ export function createRecoveryRequestRouter(options: {
   resolveOrigin: (request: Request) => string;
   resolveScope: (request: Request) => RecoveryScope;
   service?: Pick<RecoveryRequestService, "request">;
+  throttle?: RequestHandler;
 }): Router {
   const router = Router();
   router.post(
     "/auth/recovery/request",
     createCsrfProtection(csrfBindingForOrigin(options.resolveOrigin)),
     requireJsonContentType,
+    ...(options.throttle ? [options.throttle] : []),
     createRecoveryRequestController(options.resolveScope, options.service ?? recoveryRequestService),
   );
   return router;

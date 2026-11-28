@@ -1,4 +1,4 @@
-import { Router, type Request } from "express";
+import { Router, type Request, type RequestHandler } from "express";
 
 import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { successResponse } from "../../../shared/http/api-response.js";
@@ -14,19 +14,21 @@ export function createAdministratorRecoveryRouter(options: {
   resolveOrigin: (request: Request) => string;
   resolveSchoolId: (request: Request) => string | null;
   service?: Pick<AdministratorRecoveryService, "passkeyOptions" | "complete">;
+  throttle?: RequestHandler;
 }): Router {
   const router = Router();
   const service = options.service ?? administratorRecoveryService;
   const csrf = createCsrfProtection(csrfBindingForOrigin(options.resolveOrigin));
+  const boundary = [csrf, requireJsonContentType, ...(options.throttle ? [options.throttle] : [])];
 
-  router.post("/auth/recovery/administrator/passkey/options", csrf, requireJsonContentType,
+  router.post("/auth/recovery/administrator/passkey/options", ...boundary,
     async (request, response) => {
       protectAuthenticationResponse(response);
       const result = await service.passkeyOptions(request.body, options.resolveSchoolId(request), options.resolveOrigin(request));
       response.json(successResponse(result));
     },
   );
-  router.post("/auth/recovery/administrator/reset-password", csrf, requireJsonContentType,
+  router.post("/auth/recovery/administrator/reset-password", ...boundary,
     async (request, response, next) => {
       protectAuthenticationResponse(response);
       try {

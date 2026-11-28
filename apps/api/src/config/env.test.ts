@@ -5,6 +5,7 @@ import { parseEnvironment } from "./env.js";
 const validDatabaseEnvironment = {
   AUTH_CODE_HMAC_KEYS:
     "v1=ERERERERERERERERERERERERERERERERERERERERERE",
+  RATE_LIMIT_HMAC_KEYS: `v1=${Buffer.alloc(32, 102).toString("base64url")}`,
   CSRF_HMAC_KEYS:
     "v1=IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI",
   EMAIL_OUTBOX_ENCRYPTION_KEYS:
@@ -88,6 +89,14 @@ describe("environment configuration", () => {
         POSTMARK_WEBHOOK_ALLOWED_IPS: "3.134.147.250",
       }),
     ).toThrow(/CSRF_HMAC_KEYS/);
+  });
+
+  it("rejects production reuse of an authentication key for rate-limit buckets", () => {
+    expect(() => parseEnvironment({
+      ...validDatabaseEnvironment,
+      NODE_ENV: "production",
+      RATE_LIMIT_HMAC_KEYS: validDatabaseEnvironment.AUTH_CODE_HMAC_KEYS,
+    })).toThrow(/RATE_LIMIT_HMAC_KEYS/);
   });
 
   it("requires a canonical tenant base domain in production", () => {
