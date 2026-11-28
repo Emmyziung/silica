@@ -104,6 +104,9 @@ describe("verified email changes", () => {
       const emailRequests = emailChangeRequests(transaction, first, origin);
       await emailRequests("request").send({ currentPassword, newEmail: ` ${newEmail.toUpperCase()} ` })
         .expect(202).expect("cache-control", "no-store");
+      await emailRequests("request").send({ currentPassword, newEmail })
+        .expect(429).expect("retry-after", /^\d+$/u).expect("cache-control", "no-store");
+      await expect(transaction.emailOutboxMessage.count({ where: { userId: user.id } })).resolves.toBe(1);
       const proof = await readConfirmation(transaction, user.id, origin);
       expect(proof.newEmail).toBe(newEmail);
       await expect(transaction.user.findUniqueOrThrow({ where: { id: user.id } }))

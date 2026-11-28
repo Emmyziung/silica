@@ -18,6 +18,7 @@ import {
   digestAuthenticationChallengeTarget,
   digestTokenChallenge,
 } from "../challenges/authentication-challenge.crypto.js";
+import { recordMfaFailure } from "../flows/authentication-flow-attempts.js";
 import type { MfaFlowProof } from "./mfa-flow.schema.js";
 import { RECENT_AUTHENTICATION_MILLISECONDS } from "./mfa.constants.js";
 import { InvalidMfaFlowError } from "./mfa.errors.js";
@@ -103,14 +104,9 @@ function statusPermitsFlow(flow: LockedMfaFlowRow): boolean {
 async function rejectFlow(
   transaction: Prisma.TransactionClient,
   flow: LockedMfaFlowRow,
+  at: Date,
 ): Promise<MfaAttemptRejected> {
-  if (!flow.consumedAt && flow.attemptCount < flow.maxAttempts) {
-    await transaction.authenticationFlow.update({
-      where: { id: flow.id },
-      data: { attemptCount: { increment: 1 } },
-    });
-  }
-
+  await recordMfaFailure(transaction, { flow, purpose: flow.purpose, method: "FLOW_PROOF", rejectedAt: at });
   return MFA_ATTEMPT_REJECTED;
 }
 
@@ -247,11 +243,11 @@ async function lockAndValidateFlow(
   try {
     candidateToken = parseOpaqueToken(input.proof.token);
   } catch {
-    return rejectFlow(transaction, flow);
+    return rejectFlow(transaction, flow, input.at);
   }
 
   if (!secureDigestMatches(flow.tokenHash, digestOpaqueToken(candidateToken))) {
-    return rejectFlow(transaction, flow);
+    return rejectFlow(transaction, flow, input.at);
   }
 
   if (flow.sessionId !== null) {
@@ -304,7 +300,7 @@ async function lockAndValidateFlow(
   );
 
   if (bootstrapValidation === MFA_ATTEMPT_REJECTED) {
-    return rejectFlow(transaction, flow);
+    return rejectFlow(transaction, flow, input.at);
   }
 
   const [passkeyCount, confirmedTotpCount, unusedRecoveryCodeCount] =
@@ -367,24 +363,7 @@ export async function rejectLockedMfaFlow(
   rejectedAt: Date,
   method: "PASSKEY" | "TOTP" | "RECOVERY_CODE",
 ): Promise<MfaAttemptRejected> {
-  await transaction.$executeRaw`
-    UPDATE "authentication_flows"
-       SET "attempt_count" = LEAST("attempt_count" + 1, "max_attempts")
-     WHERE "id" = ${flow.id}::uuid
-       AND "consumed_at" IS NULL
-       AND "attempt_count" < "max_attempts"
-  `;
-  await transaction.securityEvent.create({
-    data: {
-      schoolId: flow.schoolId,
-      subjectUserId: flow.userId,
-      sessionId: flow.sessionId,
-      eventType: "authentication.mfa_rejected",
-      outcome: "FAILURE",
-      metadata: { method, purpose: flow.purpose },
-      createdAt: rejectedAt,
-    },
-  });
+  await recordMfaFailure(transaction, { flow, purpose: flow.purpose, method, rejectedAt });
 
   return MFA_ATTEMPT_REJECTED;
 }

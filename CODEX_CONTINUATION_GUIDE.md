@@ -142,6 +142,9 @@ The authoritative checklist currently records:
   and public registration at the HTTP boundary. IP quotas apply across the
   platform and tenant routes, and account quotas are scoped to the trusted
   school or platform. Production uses a dedicated `RATE_LIMIT_HMAC_KEYS` value.
+  MFA methods share a five-failure budget per flow. The final failure records
+  an audit event. Pending enrollment and email proofs have a rolling one-minute
+  replacement cooldown.
 - Module 8 — pending.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
@@ -225,7 +228,8 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Complete Module 7 MFA attempt limits and resend and enrollment cooldowns.
+1. Wire school verification and invitation resend endpoints to the stored
+   replacement cooldowns and the existing transactional email outbox.
 2. Complete the authorization and audit coverage in the Module 7 gate.
 3. Run the gate and publish Module 7 before starting browser and deployment
    hardening in Module 8.

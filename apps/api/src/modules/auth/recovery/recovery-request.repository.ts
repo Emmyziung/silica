@@ -1,6 +1,7 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { AuthenticationFlowPurpose, SchoolStatus } from "../../../generated/prisma/enums.js";
 import { lockSchoolStatus } from "../../../infrastructure/database/school-auth-lock.js";
+import { AUTHENTICATION_COOLDOWN_MS } from "../rate-limits/authentication-cooldown.js";
 import { runSessionTransaction } from "../sessions/session.repository.scope.js";
 import type { SessionTransactionRunner } from "../sessions/session.repository.js";
 
@@ -52,7 +53,7 @@ export class RecoveryRequestRepository {
           userId: recipient.id,
           schoolId: scope.schoolId,
           purpose: AuthenticationFlowPurpose.ACCOUNT_RECOVERY,
-          createdAt: { gt: new Date(now.getTime() - 60_000) },
+          createdAt: { gt: new Date(now.getTime() - AUTHENTICATION_COOLDOWN_MS) },
         },
         select: { id: true },
       });

@@ -5,6 +5,7 @@ import type {
 } from "../../../generated/prisma/enums.js";
 import { managementDatabase } from "../../../infrastructure/database/client.js";
 import { secureDigestMatches } from "../../../shared/crypto/opaque-token.js";
+import { assertAuthenticationCooldown, AUTHENTICATION_COOLDOWN_MS } from "../rate-limits/authentication-cooldown.js";
 import {
   AUTHENTICATION_CHALLENGE_MAX_ATTEMPTS,
   challengePurposeMatchesFlow,
@@ -140,6 +141,18 @@ export async function replaceAuthenticationChallenge(
     input.expiresAt > flow.expiresAt
   ) {
     throw new AuthenticationFlowUnavailableError();
+  }
+
+  if (input.purpose === "WEBAUTHN_REGISTRATION") {
+    const recent = await transaction.authenticationChallenge.findFirst({
+      where: {
+        flowId: input.flowId, purpose: input.purpose, consumedAt: null,
+        createdAt: { gt: new Date(input.createdAt.getTime() - AUTHENTICATION_COOLDOWN_MS) },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    });
+    assertAuthenticationCooldown(input.createdAt, recent?.createdAt);
   }
 
   await transaction.$executeRaw`

@@ -5,6 +5,7 @@ import { AuthenticationFlowPurpose, UserRole } from "../../../generated/prisma/e
 import type { EncryptedPayload } from "../../../shared/crypto/versioned-aead.js";
 import type { LockedMfaFlow } from "../mfa/mfa-flow.repository.js";
 import { FactorOperationDeniedError } from "../mfa/mfa.errors.js";
+import { assertAuthenticationCooldown, AUTHENTICATION_COOLDOWN_MS } from "../rate-limits/authentication-cooldown.js";
 
 export interface LockedTotpCredential {
   id: string;
@@ -53,6 +54,18 @@ export async function storePendingTotpCredential(
 
   if (existing?.confirmedAt) {
     throw new FactorOperationDeniedError();
+  }
+
+  if (existing) {
+    const recent = await transaction.securityEvent.findFirst({
+      where: {
+        schoolId: flow.schoolId, subjectUserId: flow.userId, eventType: "totp.enrollment_started",
+        createdAt: { gt: new Date(createdAt.getTime() - AUTHENTICATION_COOLDOWN_MS) },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    });
+    assertAuthenticationCooldown(createdAt, recent?.createdAt);
   }
 
   const data = {

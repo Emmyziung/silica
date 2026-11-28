@@ -2,8 +2,7 @@ import { setTimeout } from "node:timers/promises";
 
 import type { RequestHandler } from "express";
 
-import { AppError } from "../../../shared/errors/app-error.js";
-import { ERROR_CODES } from "../../../shared/errors/error-codes.js";
+import { RateLimitedError } from "../../../shared/errors/http-errors.js";
 import { userEmailSchema } from "../../users/user-identity.schema.js";
 import { protectAuthenticationResponse } from "../auth-response.js";
 import { loginIdentifierSchema } from "../login/login.schema.js";
@@ -25,12 +24,7 @@ export function createAuthRateLimits(service: Pick<RateLimitService, "check"> = 
           : {}),
       });
       if ("retryAfterSeconds" in decision) {
-        response.setHeader("Retry-After", decision.retryAfterSeconds);
-        throw new AppError({
-          code: ERROR_CODES.RATE_LIMITED,
-          message: "Too many requests. Try again later.",
-          statusCode: 429,
-        });
+        throw new RateLimitedError(decision.retryAfterSeconds);
       }
       if (decision.delayMs > 0) await setTimeout(decision.delayMs);
       next();

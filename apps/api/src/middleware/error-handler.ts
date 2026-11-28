@@ -6,6 +6,7 @@ import { ERROR_CODES } from "../shared/errors/error-codes.js";
 import {
   BadRequestError,
   PayloadTooLargeError,
+  RateLimitedError,
 } from "../shared/errors/http-errors.js";
 import { errorResponse } from "../shared/http/api-response.js";
 
@@ -81,6 +82,9 @@ export const errorHandler: ErrorRequestHandler = (
   const requestId = requestIdFrom(request);
 
   if (operationalError !== undefined) {
+    if (operationalError instanceof RateLimitedError) {
+      response.setHeader("Retry-After", operationalError.retryAfterSeconds);
+    }
     response.status(operationalError.statusCode).json(
       errorResponse({
         code: operationalError.code,
