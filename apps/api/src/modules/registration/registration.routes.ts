@@ -1,4 +1,4 @@
-import type { Request } from "express";
+import type { Request, RequestHandler } from "express";
 import { Router } from "express";
 
 import { requireJsonContentType } from "../../middleware/require-json.js";
@@ -17,6 +17,7 @@ export function createRegistrationRouter(
   resolveOrigin: (request: Request) => string,
   service: Pick<SchoolRegistrationService, "register" | "verifyEmail"> =
     schoolRegistrationService,
+  throttle?: RequestHandler,
 ): Router {
   const router = Router();
   const csrfBinding = csrfBindingForOrigin(resolveOrigin);
@@ -26,6 +27,7 @@ export function createRegistrationRouter(
     "/schools/register",
     csrf,
     requireJsonContentType,
+    ...(throttle ? [throttle] : []),
     createSchoolRegistrationController(service),
   );
   router.post(

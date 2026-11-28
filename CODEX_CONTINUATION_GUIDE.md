@@ -138,7 +138,11 @@ The authoritative checklist currently records:
   a school retains at least one active administrator. The gate passed 136 unit
   and API tests, 65 PostgreSQL integration tests, Prisma validation, build,
   typecheck, both local migration checks, and both dependency audits.
-- Modules 7 and 8 — pending.
+- Module 7 — in progress. PostgreSQL throttling now covers login, recovery,
+  and public registration at the HTTP boundary. IP quotas apply across the
+  platform and tenant routes, and account quotas are scoped to the trusted
+  school or platform. Production uses a dedicated `RATE_LIMIT_HMAC_KEYS` value.
+- Module 8 — pending.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
 workspace to confirm which work is local and which checkpoints are committed.
@@ -221,7 +225,7 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Start Module 7 with PostgreSQL-backed throttling and its HMAC bucket keys.
+1. Complete Module 7 MFA attempt limits and resend and enrollment cooldowns.
 2. Complete the authorization and audit coverage in the Module 7 gate.
 3. Run the gate and publish Module 7 before starting browser and deployment
    hardening in Module 8.

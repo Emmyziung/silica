@@ -23,6 +23,8 @@ import {
   createAuthenticatedMfaRouter,
   createPreauthenticationMfaRouter,
 } from "./modules/auth/mfa/mfa.routes.js";
+import { createAuthRateLimits } from "./modules/auth/rate-limits/rate-limit.middleware.js";
+import type { RateLimitService } from "./modules/auth/rate-limits/rate-limit.service.js";
 import { createAdministratorRecoveryRouter } from "./modules/auth/recovery/administrator-recovery.routes.js";
 import { createPasswordResetRouter } from "./modules/auth/recovery/password-reset.routes.js";
 import { platformRecoveryScope, tenantRecoveryScope } from "./modules/auth/recovery/recovery-request.controller.js";
@@ -49,6 +51,7 @@ import { successResponse } from "./shared/http/api-response.js";
 
 interface AppOptions {
   allowDevelopmentTenantHeader?: boolean;
+  authRateLimiter?: Pick<RateLimitService, "check">;
   platformAuthentication?: RequestHandler;
   schoolRepository?: SchoolRepository;
   tenantBaseDomain?: string;
@@ -70,12 +73,13 @@ export function createApp(options: AppOptions = {}): Express {
     options.tenantAuthentication ?? createSessionAuthentication(tenantSessionSchool);
   const publicRouter = express.Router();
   const publicCsrfBinding = csrfBindingForOrigin(platformCsrfOrigin);
+  const rateLimits = createAuthRateLimits(options.authRateLimiter);
 
   publicRouter.get(
     "/csrf-token",
     createCsrfTokenController(publicCsrfBinding),
   );
-  publicRouter.use(createRegistrationRouter(platformCsrfOrigin));
+  publicRouter.use(createRegistrationRouter(platformCsrfOrigin, undefined, rateLimits.registration));
 
   app.disable("x-powered-by");
   app.use(requestLogger);
@@ -100,14 +104,17 @@ export function createApp(options: AppOptions = {}): Express {
     createLoginRouter({
       resolveOrigin: platformCsrfOrigin,
       resolveSchoolId: platformSessionSchool,
+      throttle: rateLimits.login(platformSessionSchool),
     }),
     createRecoveryRequestRouter({
       resolveOrigin: platformCsrfOrigin,
       resolveScope: platformRecoveryScope,
+      throttle: rateLimits.recoveryRequest(platformSessionSchool),
     }),
     createAdministratorRecoveryRouter({
       resolveOrigin: platformCsrfOrigin,
       resolveSchoolId: platformSessionSchool,
+      throttle: rateLimits.recoveryProof,
     }),
     createPreauthenticationMfaRouter({
       resolveOrigin: platformCsrfOrigin,
@@ -129,18 +136,22 @@ export function createApp(options: AppOptions = {}): Express {
     createLoginRouter({
       resolveOrigin: tenantCsrfOrigin,
       resolveSchoolId: tenantSessionSchool,
+      throttle: rateLimits.login(tenantSessionSchool),
     }),
     createRecoveryRequestRouter({
       resolveOrigin: tenantCsrfOrigin,
       resolveScope: tenantRecoveryScope,
+      throttle: rateLimits.recoveryRequest(tenantSessionSchool),
     }),
     createAdministratorRecoveryRouter({
       resolveOrigin: tenantCsrfOrigin,
       resolveSchoolId: tenantSessionSchool,
+      throttle: rateLimits.recoveryProof,
     }),
     createPasswordResetRouter({
       resolveOrigin: tenantCsrfOrigin,
       resolveSchoolId: tenantSessionSchool,
+      throttle: rateLimits.recoveryProof,
     }),
     createPreauthenticationMfaRouter({
       resolveOrigin: tenantCsrfOrigin,
