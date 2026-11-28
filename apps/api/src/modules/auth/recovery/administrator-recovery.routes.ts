@@ -6,9 +6,9 @@ import { protectAuthenticationResponse } from "../auth-response.js";
 import { clearCsrfCookie } from "../csrf/csrf-cookie.js";
 import { createCsrfProtection } from "../csrf/csrf.middleware.js";
 import { csrfBindingForOrigin } from "../login/login.controller.js";
+import { passwordHttpError } from "../password/password-http-error.js";
 import { clearSessionCookie } from "../sessions/session-cookie.js";
 import { administratorRecoveryService, type AdministratorRecoveryService } from "./administrator-recovery.service.js";
-import { resetHttpError } from "./password-reset.controller.js";
 
 export function createAdministratorRecoveryRouter(options: {
   resolveOrigin: (request: Request) => string;
@@ -35,7 +35,7 @@ export function createAdministratorRecoveryRouter(options: {
         clearCsrfCookie(response);
         response.json(successResponse({ status: "PASSWORD_RESET" }));
       } catch (error: unknown) {
-        next(resetHttpError(error));
+        next(passwordHttpError(error));
       }
     },
   );

@@ -2,27 +2,15 @@ import type { Request, RequestHandler } from "express";
 import { Router } from "express";
 
 import { createCsrfTokenController } from "../csrf/csrf.controller.js";
-import {
-  createCsrfProtection,
-  type CsrfBindingResolver,
-} from "../csrf/csrf.middleware.js";
+import { authenticatedCsrfBinding } from "../csrf/csrf-origin.js";
+import { createCsrfProtection } from "../csrf/csrf.middleware.js";
 import {
   createListSessionsController,
   createLogoutAllController,
   createLogoutController,
   createRevokeSessionController,
 } from "./session.controller.js";
-import { authenticatedContext } from "./session.middleware.js";
 import { sessionService, type SessionService } from "./session.service.js";
-
-function authenticatedCsrfBinding(
-  resolveOrigin: (request: Request) => string,
-): CsrfBindingResolver {
-  return (request) => ({
-    audience: resolveOrigin(request),
-    sessionId: authenticatedContext(request).sessionId,
-  });
-}
 
 export function createSessionRouter(
   resolveOrigin: (request: Request) => string,

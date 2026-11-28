@@ -17,6 +17,9 @@ import {
   digestOpaqueToken,
   generateOpaqueToken,
 } from "../../shared/crypto/opaque-token.js";
+import { AccountSessionRepository } from "./credentials/account-session.repository.js";
+import { createCredentialRouter } from "./credentials/credential.routes.js";
+import { PasswordChangeService } from "./credentials/password-change.service.js";
 import { AuthenticationFlowService } from "./flows/authentication-flow.service.js";
 import { authenticationFlowRepository } from "./flows/authentication-flow.repository.js";
 import { PrismaLoginRepository } from "./login/login.repository.js";
@@ -34,7 +37,8 @@ import { createSessionAuthentication } from "./sessions/session.middleware.js";
 import { inRolledBackTransaction } from "./sessions/session.integration.helpers.js";
 
 const ORIGIN = "http://greenfield.localhost:3000";
-const PASSWORD = "correct horse battery staple";
+const PASSWORD = "🌍".repeat(124) + "safe";
+const NEW_PASSWORD = "a new private password for the browser integration test";
 const NOW = new Date("2026-09-01T10:00:00.000Z");
 let passwordHash: string;
 
@@ -64,7 +68,7 @@ function buildApplication(
   const sessions = new SessionService({
     generateId: randomUUID,
     generateToken: generateOpaqueToken,
-    now: () => NOW,
+    now: () => new Date(),
     repository: new PrismaSessionRepository(sessionRunner),
   });
   const login = new LoginService({
@@ -72,9 +76,9 @@ function buildApplication(
       repository: authenticationFlowRepository,
       generateId: randomUUID,
       generateToken: generateOpaqueToken,
-      now: () => NOW,
+      now: () => new Date(),
     }),
-    now: () => NOW,
+    now: () => new Date(),
     passwordService: passwordAuthenticationService,
     repository: new PrismaLoginRepository((_schoolId, operation) =>
       operation(transaction),
@@ -93,13 +97,17 @@ function buildApplication(
     }),
   );
   app.use(createSessionRouter(() => ORIGIN, authenticate, sessions));
+  app.use(createCredentialRouter(() => ORIGIN, authenticate, new PasswordChangeService({
+    repository: new AccountSessionRepository(sessionRunner),
+    acceptPassword: async (password) => String(password),
+  })));
   app.use(errorHandler);
 
   return app;
 }
 
 describe("complete password-only browser session flow", () => {
-  it("moves from CSRF bootstrap to cookie login, authenticated listing, and logout", async () => {
+  it("logs in, changes the password with session-bound CSRF, and logs out", async () => {
     await inRolledBackTransaction(async (transaction) => {
       const suffix = randomUUID().slice(0, 8);
       const school = await transaction.school.create({
@@ -162,23 +170,47 @@ describe("complete password-only browser session flow", () => {
         expect.objectContaining({ id: sessionId, current: true }),
       ]);
 
-      await request(app)
-        .post("/auth/logout")
+      const changePassword = (csrfToken: string) => request(app)
+        .post("/auth/password/change")
         .set("cookie", authenticatedCookies)
         .set("origin", ORIGIN)
         .set("sec-fetch-site", "same-origin")
+        .set("x-csrf-token", csrfToken)
+        .send({ currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+      await changePassword(initialCsrfToken).expect(403);
+      const change = await changePassword(authenticatedCsrfToken).expect(200).expect("cache-control", "no-store");
+      const rotatedId = change.body.data.session.id as string;
+      const newCookies = cookieHeader(change);
+      expect(rotatedId).not.toBe(sessionId);
+      expect(newCookies).not.toContain(sessionToken);
+      await request(app).get("/auth/sessions").set("cookie", authenticatedCookies).expect(401);
+      await request(app).get("/auth/sessions").set("cookie", newCookies).expect(200);
+      await request(app)
+        .post("/auth/logout")
+        .set("cookie", newCookies)
+        .set("origin", ORIGIN)
+        .set("sec-fetch-site", "same-origin")
         .set("x-csrf-token", authenticatedCsrfToken)
+        .expect(403);
+      await request(app)
+        .post("/auth/logout")
+        .set("cookie", newCookies)
+        .set("origin", ORIGIN)
+        .set("sec-fetch-site", "same-origin")
+        .set("x-csrf-token", change.body.data.csrfToken as string)
         .expect(200);
       await request(app)
         .get("/auth/sessions")
-        .set("cookie", authenticatedCookies)
+        .set("cookie", newCookies)
         .expect(401);
 
       const stored = await transaction.session.findUniqueOrThrow({
         where: { id: sessionId },
       });
       expect(stored.userId).toBe(user.id);
-      expect(stored.revocationReason).toBe("LOGOUT");
+      expect(stored.revocationReason).toBe("ROTATED");
+      await expect(transaction.session.findUniqueOrThrow({ where: { id: rotatedId } }))
+        .resolves.toMatchObject({ revocationReason: "LOGOUT" });
       expect(Buffer.from(stored.tokenHash)).not.toEqual(
         digestOpaqueToken(attackerChosenSession),
       );

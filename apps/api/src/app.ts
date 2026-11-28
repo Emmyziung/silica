@@ -12,6 +12,7 @@ import { requestLogger } from "./middleware/request-logger.js";
 import { createTenantResolver } from "./middleware/resolve-tenant.js";
 import { createPostmarkWebhookRouter } from "./modules/email/postmark-webhook.routes.js";
 import { createCsrfTokenController } from "./modules/auth/csrf/csrf.controller.js";
+import { createCredentialRouter } from "./modules/auth/credentials/credential.routes.js";
 import {
   platformCsrfOrigin,
   tenantCsrfOrigin,
@@ -112,6 +113,7 @@ export function createApp(options: AppOptions = {}): Express {
       resolveSchoolId: platformSessionSchool,
     }),
     createSessionRouter(platformCsrfOrigin, platformAuthentication),
+    createCredentialRouter(platformCsrfOrigin, platformAuthentication),
     createAuthenticatedMfaRouter({
       resolveOrigin: platformCsrfOrigin,
       authenticate: platformAuthentication,
@@ -144,6 +146,7 @@ export function createApp(options: AppOptions = {}): Express {
     }),
     createAccountActivationRouter(tenantCsrfOrigin),
     createSessionRouter(tenantCsrfOrigin, tenantAuthentication),
+    createCredentialRouter(tenantCsrfOrigin, tenantAuthentication),
     createAuthenticatedMfaRouter({
       resolveOrigin: tenantCsrfOrigin,
       authenticate: tenantAuthentication,

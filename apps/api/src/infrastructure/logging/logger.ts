@@ -17,6 +17,8 @@ export const logger = pino({
       "request.headers.cookie",
       "request.headers['x-csrf-token']",
       "password",
+      "currentPassword",
+      "newPassword",
       "token",
       "flowToken",
       "challengeSecret",

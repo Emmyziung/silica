@@ -1,9 +1,11 @@
 import { z } from "zod";
 
+import { passwordProofSchema } from "../password/password.schema.js";
+
 export const loginSchema = z
   .object({
     identifier: z.string().trim().toLowerCase().min(1).max(320),
-    password: z.string().min(1).max(128),
+    password: passwordProofSchema,
   })
   .strict();
 
