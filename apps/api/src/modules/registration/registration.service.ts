@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { performance } from "node:perf_hooks";
 
 import { z } from "zod";
 
@@ -9,6 +10,7 @@ import {
   EmailOutboxKind,
   SchoolStatus,
 } from "../../generated/prisma/enums.js";
+import { RateLimitedError } from "../../shared/errors/http-errors.js";
 import {
   authenticationChallengeService,
   InvalidAuthenticationChallengeError,
@@ -23,6 +25,7 @@ import {
   assertPasswordIsAcceptable,
   hashPassword,
 } from "../auth/password/password.service.js";
+import { waitForPublicAuthResponse } from "../auth/public-auth-response-floor.js";
 import {
   buildPlatformAuthenticationLink,
 } from "../email/email-link.js";
@@ -37,9 +40,11 @@ import {
 import {
   schoolRegistrationRepository,
   type SchoolRegistrationRepository,
+  type SchoolVerificationRecipient,
 } from "./registration.repository.js";
 import {
   publicSchoolRegistrationSchema,
+  resendSchoolVerificationSchema,
   verifiedPublicRequestSchema,
 } from "./registration.schema.js";
 
@@ -122,51 +127,10 @@ export class SchoolRegistrationService {
           passwordHash,
           createdAt,
         },
-        async (transaction) => {
-          const flow = await this.dependencies.flowService.issue(
-            {
-              userId: administratorId,
-              schoolId,
-              purpose: AuthenticationFlowPurpose.SCHOOL_REGISTRATION,
-            },
-            transaction,
-          );
-          const challenge = await this.dependencies.challengeService.issueToken(
-            {
-              flowId: flow.id,
-              flowExpiresAt: flow.expiresAt,
-              userId: administratorId,
-              schoolId,
-              purpose:
-                AuthenticationChallengePurpose.SCHOOL_EMAIL_VERIFICATION,
-              target: registration.administrator.email,
-            },
-            transaction,
-          );
-          const verificationUrl = this.dependencies.buildVerificationLink(
-            "verify-email",
-            {
-              challengeId: challenge.id,
-              challengeSecret: challenge.secret,
-              flowId: flow.id,
-              flowToken: flow.token,
-            },
-          );
-
-          await this.dependencies.emailOutboxService.enqueue(
-            {
-              schoolId,
-              userId: administratorId,
-              kind: EmailOutboxKind.SCHOOL_EMAIL_VERIFICATION,
-              recipientEmail: registration.administrator.email,
-              templateModel: {
-                schoolName: registration.school.name,
-                verificationUrl,
-              },
-            },
-            transaction,
-          );
-        },
+        (transaction) => this.queueVerification({
+          schoolId, administratorId, schoolName: registration.school.name,
+          administratorEmail: registration.administrator.email,
+        }, transaction),
       );
     } catch (error: unknown) {
       if (isUniqueConstraintError(error)) {
@@ -180,6 +144,38 @@ export class SchoolRegistrationService {
       schoolId,
       status: SchoolStatus.PENDING_EMAIL_VERIFICATION,
     });
+  }
+
+  async resendVerification(input: unknown, requestProof: unknown) {
+    verifiedPublicRequestSchema.parse(requestProof);
+    const request = resendSchoolVerificationSchema.parse(input);
+    const startedAt = performance.now();
+    try {
+      await this.dependencies.repository.resendVerification({ ...request, requestedAt: this.dependencies.now() },
+        (recipient, transaction) => this.queueVerification(recipient, transaction));
+    } catch (error: unknown) {
+      if (!(error instanceof RateLimitedError)) throw error;
+    }
+    await waitForPublicAuthResponse(startedAt);
+    return { status: "VERIFICATION_RESEND_ACCEPTED" as const };
+  }
+
+  private async queueVerification(recipient: SchoolVerificationRecipient, transaction: Prisma.TransactionClient): Promise<void> {
+    const { schoolId, schoolName, administratorId: userId, administratorEmail } = recipient;
+    const flow = await this.dependencies.flowService.issue({
+      userId, schoolId, purpose: AuthenticationFlowPurpose.SCHOOL_REGISTRATION,
+    }, transaction);
+    const challenge = await this.dependencies.challengeService.issueToken({
+      flowId: flow.id, flowExpiresAt: flow.expiresAt, userId, schoolId,
+      purpose: AuthenticationChallengePurpose.SCHOOL_EMAIL_VERIFICATION, target: administratorEmail,
+    }, transaction);
+    const verificationUrl = this.dependencies.buildVerificationLink("verify-email", {
+      challengeId: challenge.id, challengeSecret: challenge.secret, flowId: flow.id, flowToken: flow.token,
+    });
+    await this.dependencies.emailOutboxService.enqueue({
+      schoolId, userId, kind: EmailOutboxKind.SCHOOL_EMAIL_VERIFICATION, recipientEmail: administratorEmail,
+      templateModel: { schoolName, verificationUrl },
+    }, transaction);
   }
 
   async verifyEmail(input: unknown): Promise<{

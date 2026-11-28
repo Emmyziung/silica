@@ -86,3 +86,13 @@ export function createSchoolEmailVerificationController(
     }
   };
 }
+
+export function createSchoolVerificationResendController(
+  service: Pick<SchoolRegistrationService, "resendVerification"> = schoolRegistrationService,
+): RequestHandler {
+  return async (request, response) => {
+    protectAuthenticationResponse(response);
+    const result = await service.resendVerification(request.body, verifiedCsrfProof(request));
+    response.status(202).json(successResponse(result));
+  };
+}

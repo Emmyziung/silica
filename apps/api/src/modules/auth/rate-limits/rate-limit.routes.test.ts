@@ -18,6 +18,7 @@ describe("authentication throttling at the HTTP boundary", () => {
     ["/api/v1/auth/recovery/request", tenantOrigin, "RECOVERY_REQUEST", { email: " OWNER@EXAMPLE.TEST " }, { schoolId, identifier: "owner@example.test" }],
     ["/api/v1/platform/auth/recovery/request", env.PLATFORM_APP_ORIGIN, "RECOVERY_REQUEST", { email: " OWNER@EXAMPLE.TEST " }, { schoolId: null, identifier: "owner@example.test" }],
     ["/api/v1/public/schools/register", env.PLATFORM_APP_ORIGIN, "REGISTRATION", {}, undefined],
+    ["/api/v1/public/schools/resend-verification", env.PLATFORM_APP_ORIGIN, "REGISTRATION", {}, undefined],
     ["/api/v1/auth/recovery/reset-password", tenantOrigin, "RECOVERY_PROOF", {}, undefined],
     ["/api/v1/platform/auth/recovery/administrator/passkey/options", env.PLATFORM_APP_ORIGIN, "RECOVERY_PROOF", {}, undefined],
     ["/api/v1/platform/auth/recovery/administrator/reset-password", env.PLATFORM_APP_ORIGIN, "RECOVERY_PROOF", {}, undefined],

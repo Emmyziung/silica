@@ -121,6 +121,18 @@ In Postmark, `email-change-new` uses `confirmationUrl` and
 notice is queued with the account update, and the new-address link expires in
 ten minutes. Administrator requests also require recent MFA at confirmation.
 
+### Verification and invitation resends
+
+`POST /api/v1/public/schools/resend-verification` takes `schoolSlug` and `email`
+plus public CSRF proof. It returns a generic `202` and shares the public
+registration IP limits.
+
+School administrators can send `{}` and session-bound CSRF proof to
+`POST /api/v1/users/:userId/resend-activation` for pending invitations in their
+school. Resending an administrator invitation requires recent MFA. Both resend
+paths wait at least one minute between replacements and invalidate the
+previous link when they queue a new one.
+
 ### Role changes and suspension
 
 School administrators with recent MFA can call `PATCH /api/v1/users/:userId/role`

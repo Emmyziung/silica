@@ -6,8 +6,9 @@ import {
   UserRole,
   UserStatus,
 } from "../../generated/prisma/enums.js";
-import { managementDatabase } from "../../infrastructure/database/client.js";
 import { lockSchoolStatus } from "../../infrastructure/database/school-auth-lock.js";
+import { withTenantTransaction } from "../../infrastructure/database/tenant-transaction.js";
+import { NotFoundError } from "../../shared/errors/http-errors.js";
 import { InvalidAuthenticationChallengeError } from "../auth/challenges/authentication-challenge.service.js";
 import {
   InvalidAccountActivationError,
@@ -44,6 +45,10 @@ export interface TenantUserRepository {
       transaction: Prisma.TransactionClient,
     ) => Promise<void>,
   ): Promise<void>;
+  resendActivation(
+    input: Omit<CreateInvitedTenantUserInput, "email" | "role" | "username">,
+    queueActivation: (context: TenantUserActivationContext, transaction: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<void>;
   activate(
     input: {
       schoolId: string;
@@ -62,9 +67,6 @@ export interface TenantUserRepository {
 export type TenantUserTransactionRunner = <T>(
   operation: (transaction: Prisma.TransactionClient) => Promise<T>,
 ) => Promise<T>;
-
-const runManagementTransaction: TenantUserTransactionRunner = (operation) =>
-  managementDatabase.$transaction(operation);
 
 interface InvitationAuthorizationRow {
   actorRole: UserRole;
@@ -110,7 +112,7 @@ function isRecent(date: Date | null, now: Date): boolean {
 
 async function lockInvitationAuthorization(
   transaction: Prisma.TransactionClient,
-  input: CreateInvitedTenantUserInput,
+  input: Pick<CreateInvitedTenantUserInput, "schoolId" | "createdAt" | "actorUserId" | "sessionId">,
 ): Promise<InvitationAuthorizationRow> {
   if (await lockSchoolStatus(transaction, input.schoolId) !== SchoolStatus.ACTIVE) {
     throw new TenantUserInvitationDeniedError();
@@ -170,25 +172,30 @@ async function lockInvitationAuthorization(
     throw new TenantUserInvitationDeniedError();
   }
 
+  return authorization;
+}
+
+function assertInvitationStepUp(authorization: InvitationAuthorizationRow, targetRole: UserRole, at: Date): void {
   if (
-    input.role === UserRole.SCHOOL_ADMIN &&
-    (!isRecent(authorization.passwordAuthenticatedAt, input.createdAt) ||
-      !isRecent(authorization.mfaAuthenticatedAt, input.createdAt) ||
+    targetRole === UserRole.SCHOOL_ADMIN &&
+    (!isRecent(authorization.passwordAuthenticatedAt, at) ||
+      !isRecent(authorization.mfaAuthenticatedAt, at) ||
       (authorization.mfaAuthenticatedAt?.getTime() ?? 0) <
         authorization.passwordAuthenticatedAt.getTime() ||
       authorization.factorCount < 1)
   ) {
     throw new TenantUserInvitationDeniedError();
   }
-
-  return authorization;
 }
 
 export class PrismaTenantUserRepository implements TenantUserRepository {
   constructor(
-    private readonly runTransaction: TenantUserTransactionRunner =
-      runManagementTransaction,
+    private readonly runTransaction?: TenantUserTransactionRunner,
   ) {}
+
+  private runForSchool<T>(schoolId: string, operation: (transaction: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.runTransaction ? this.runTransaction(operation) : withTenantTransaction(schoolId, operation);
+  }
 
   async createInvited(
     input: CreateInvitedTenantUserInput,
@@ -197,11 +204,12 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
       transaction: Prisma.TransactionClient,
     ) => Promise<void>,
   ): Promise<void> {
-    await this.runTransaction(async (transaction) => {
+    await this.runForSchool(input.schoolId, async (transaction) => {
       const authorization = await lockInvitationAuthorization(
         transaction,
         input,
       );
+      assertInvitationStepUp(authorization, input.role, input.createdAt);
 
       await transaction.user.create({
         data: {
@@ -238,6 +246,32 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
     });
   }
 
+  async resendActivation(
+    input: Omit<CreateInvitedTenantUserInput, "email" | "role" | "username">,
+    queueActivation: (context: TenantUserActivationContext, transaction: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<void> {
+    await this.runForSchool(input.schoolId, async (transaction) => {
+      const authorization = await lockInvitationAuthorization(transaction, input);
+      const [target] = await transaction.$queryRaw<Pick<TenantUserActivationContext, "email" | "role">[]>`
+        SELECT normalized_email AS email, role FROM public.users
+         WHERE id = ${input.userId}::uuid AND school_id = ${input.schoolId}::uuid
+           AND role <> 'PLATFORM_ADMIN' AND status = 'INVITED'
+           AND password_hash IS NULL AND email_verified_at IS NULL
+         FOR UPDATE
+      `;
+      if (!target) throw new NotFoundError({ message: "The pending invitation was not found." });
+      assertInvitationStepUp(authorization, target.role, input.createdAt);
+
+      await queueActivation({
+        ...target, schoolId: input.schoolId, schoolSlug: authorization.schoolSlug, userId: input.userId,
+      }, transaction);
+      await transaction.securityEvent.create({ data: {
+        schoolId: input.schoolId, actorUserId: input.actorUserId, subjectUserId: input.userId, sessionId: input.sessionId,
+        eventType: "tenant_user.activation_resent", outcome: "SUCCESS", createdAt: input.createdAt,
+      } });
+    });
+  }
+
   async activate(
     input: {
       schoolId: string;
@@ -251,7 +285,7 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
       transaction: Prisma.TransactionClient,
     ) => Promise<void>,
   ): Promise<TenantUserActivationContext & { status: UserStatus }> {
-    const result = await this.runTransaction(async (transaction) => {
+    const result = await this.runForSchool(input.schoolId, async (transaction) => {
       if (await lockSchoolStatus(transaction, input.schoolId) !== SchoolStatus.ACTIVE) {
         throw new InvalidAccountActivationError();
       }
@@ -278,7 +312,7 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
         WHERE flow."id" = ${input.flowId}::uuid
           AND challenge."id" = ${input.challengeId}::uuid
           AND school."id" = ${input.schoolId}::uuid
-        FOR UPDATE OF invited_user, flow, challenge
+        FOR UPDATE OF invited_user
       `;
       const row = rows[0];
 

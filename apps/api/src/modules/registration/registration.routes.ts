@@ -7,6 +7,7 @@ import { csrfBindingForOrigin } from "../auth/login/login.controller.js";
 import {
   createSchoolEmailVerificationController,
   createSchoolRegistrationController,
+  createSchoolVerificationResendController,
 } from "./registration.controller.js";
 import {
   schoolRegistrationService,
@@ -18,6 +19,7 @@ export function createRegistrationRouter(
   service: Pick<SchoolRegistrationService, "register" | "verifyEmail"> =
     schoolRegistrationService,
   throttle?: RequestHandler,
+  resend: Pick<SchoolRegistrationService, "resendVerification"> = schoolRegistrationService,
 ): Router {
   const router = Router();
   const csrfBinding = csrfBindingForOrigin(resolveOrigin);
@@ -35,6 +37,13 @@ export function createRegistrationRouter(
     csrf,
     requireJsonContentType,
     createSchoolEmailVerificationController(service),
+  );
+  router.post(
+    "/schools/resend-verification",
+    csrf,
+    requireJsonContentType,
+    ...(throttle ? [throttle] : []),
+    createSchoolVerificationResendController(resend),
   );
 
   return router;

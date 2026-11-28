@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 
+import type { Prisma } from "../../generated/prisma/client.js";
 import {
   AuthenticationChallengePurpose,
   AuthenticationFlowPurpose,
@@ -32,6 +34,7 @@ import {
 } from "./tenant-user.errors.js";
 import {
   tenantUserRepository,
+  type TenantUserActivationContext,
   type TenantUserRepository,
 } from "./tenant-user.repository.js";
 import {
@@ -101,48 +104,9 @@ export class TenantUserService {
           username: invitation.username ?? null,
           createdAt,
         },
-        async ({ schoolSlug }, transaction) => {
-          const flow = await this.dependencies.flowService.issue(
-            {
-              userId,
-              schoolId: actor.schoolId,
-              purpose: AuthenticationFlowPurpose.ACCOUNT_ACTIVATION,
-            },
-            transaction,
-          );
-          const challenge = await this.dependencies.challengeService.issueToken(
-            {
-              flowId: flow.id,
-              flowExpiresAt: flow.expiresAt,
-              userId,
-              schoolId: actor.schoolId,
-              purpose: AuthenticationChallengePurpose.ACCOUNT_ACTIVATION,
-              target: invitation.email,
-            },
-            transaction,
-          );
-          const activationUrl = this.dependencies.buildActivationLink(
-            schoolSlug,
-            "activate-account",
-            {
-              challengeId: challenge.id,
-              challengeSecret: challenge.secret,
-              flowId: flow.id,
-              flowToken: flow.token,
-            },
-          );
-
-          await this.dependencies.emailOutboxService.enqueue(
-            {
-              schoolId: actor.schoolId,
-              userId,
-              kind: EmailOutboxKind.ACCOUNT_ACTIVATION,
-              recipientEmail: invitation.email,
-              templateModel: { activationUrl },
-            },
-            transaction,
-          );
-        },
+        ({ schoolSlug }, transaction) => this.queueActivation({
+          userId, schoolId: actor.schoolId, schoolSlug, email: invitation.email,
+        }, transaction),
       );
     } catch (error: unknown) {
       if (isUniqueConstraintError(error)) {
@@ -153,6 +117,35 @@ export class TenantUserService {
     }
 
     return Object.freeze({ userId, status: UserStatus.INVITED });
+  }
+
+  async resendActivation(userIdInput: unknown, authenticatedContext: unknown) {
+    const actor = tenantAdministratorContextSchema.parse(authenticatedContext);
+    const userId = z.uuid().parse(userIdInput);
+    await this.dependencies.repository.resendActivation({ ...actor, userId, createdAt: this.dependencies.now() },
+      (target, transaction) => this.queueActivation(target, transaction));
+    return { userId, status: UserStatus.INVITED };
+  }
+
+  private async queueActivation(
+    target: Pick<TenantUserActivationContext, "schoolId" | "schoolSlug" | "userId" | "email">,
+    transaction: Prisma.TransactionClient,
+  ): Promise<void> {
+    const { userId, schoolId, schoolSlug, email } = target;
+    const flow = await this.dependencies.flowService.issue({
+      userId, schoolId, purpose: AuthenticationFlowPurpose.ACCOUNT_ACTIVATION,
+    }, transaction);
+    const challenge = await this.dependencies.challengeService.issueToken({
+      flowId: flow.id, flowExpiresAt: flow.expiresAt, userId, schoolId,
+      purpose: AuthenticationChallengePurpose.ACCOUNT_ACTIVATION, target: email,
+    }, transaction);
+    const activationUrl = this.dependencies.buildActivationLink(schoolSlug, "activate-account", {
+      challengeId: challenge.id, challengeSecret: challenge.secret, flowId: flow.id, flowToken: flow.token,
+    });
+    await this.dependencies.emailOutboxService.enqueue({
+      schoolId, userId, kind: EmailOutboxKind.ACCOUNT_ACTIVATION, recipientEmail: email,
+      templateModel: { activationUrl },
+    }, transaction);
   }
 
   async activate(input: unknown, requestProof: unknown, schoolId: string): Promise<{
