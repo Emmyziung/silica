@@ -1,8 +1,14 @@
-import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
+import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { ConflictError } from "../../../shared/errors/http-errors.js";
 import { requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import { AcademicCatalogRepository, type CatalogKind } from "./academic-catalog.repository.js";
 import type { CatalogList } from "./academic-catalog.schema.js";
+
+export async function lockUsableCatalogEntry(db: TenantTransaction, schoolId: string, kind: CatalogKind, id: string) {
+  const entry = requireAcademicRecord(await new AcademicCatalogRepository(db, schoolId, kind).lockEntry(id));
+  if (entry.archivedAt) throw new ConflictError({ message: "An archived entry cannot be used for new term records." });
+  return entry;
+}
 
 export function createCatalogEntry(schoolId: string, kind: CatalogKind, name: string) {
   return writeAcademicRecord(schoolId, (db) => new AcademicCatalogRepository(db, schoolId, kind).create(name));

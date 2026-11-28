@@ -37,9 +37,8 @@ async function temporarySchool() {
   } });
 }
 
-function calendarClient(school: { id: string; slug: string }, role: "SCHOOL_ADMIN" | "TEACHER" = "SCHOOL_ADMIN") {
+function calendarClient(school: { id: string; slug: string }, role: "SCHOOL_ADMIN" | "TEACHER" = "SCHOOL_ADMIN", userId: string = randomUUID()) {
   const sessionId = randomUUID();
-  const userId = randomUUID();
   const authenticate: RequestHandler = (req, _res, next) => {
     req.auth = { schoolId: school.id, sessionId, userId, role,
       passwordAuthenticatedAt: new Date().toISOString(), mfaAuthenticatedAt: null, mfaMethod: null };
@@ -53,7 +52,7 @@ function calendarClient(school: { id: string; slug: string }, role: "SCHOOL_ADMI
     .set("cookie", `${csrfCookieName(env.NODE_ENV)}=${token}`).set("x-csrf-token", token);
 }
 
-async function inTestSchool(operation: (school: { id: string; slug: string }) => Promise<void>) {
+async function inTestSchool(operation: (school: { id: string; slug: string }, transaction: TenantTransaction) => Promise<void>) {
   const school = await temporarySchool();
   const { withTenantTransaction } = await vi.importActual<typeof import("../../infrastructure/database/tenant-transaction.js")>(
     "../../infrastructure/database/tenant-transaction.js",
@@ -62,7 +61,7 @@ async function inTestSchool(operation: (school: { id: string; slug: string }) =>
   try {
     await expect(withTenantTransaction(school.id, async (transaction) => {
       testTransactions.set(school.id, transaction);
-      await operation(school);
+      await operation(school, transaction);
       throw rollback;
     })).rejects.toBe(rollback);
   } finally {
@@ -145,6 +144,55 @@ describe("class and subject catalogs", () => {
         const detail = await api("get", `/${kind}/${id}`).expect(200);
         expect(detail.body.data).toEqual(archived.body.data);
       }
+    });
+  });
+});
+
+describe("term staffing", () => {
+  it("assigns an administrator to oversee a class and teach subjects, then preserves replacements", async () => {
+    await inTestSchool(async (school, transaction) => {
+      const users = [];
+      for (const role of ["SCHOOL_ADMIN", "TEACHER"] as const) {
+        const email = `${randomUUID()}@example.test`;
+        users.push(await transaction.user.create({
+          data: { schoolId: school.id, role, email, normalizedEmail: email },
+        }));
+      }
+      const [administrator, teacher] = users;
+      if (!administrator || !teacher) throw new Error("Expected two staff accounts.");
+      const api = calendarClient(school, "SCHOOL_ADMIN", administrator.id);
+      const session = await api("post", "/sessions").send(period).expect(201);
+      const term = await api("post", "/terms").send({ ...firstTerm, academicSessionId: session.body.data.id }).expect(201);
+      const termPath = `/terms/${term.body.data.id}`;
+      const classroom = await api("post", "/classes").send({ name: "JSS 1A" }).expect(201);
+      const classId = classroom.body.data.id;
+      const subject = await api("post", "/subjects").send({ name: "English" }).expect(201);
+      const firstStaff = await api("post", "/staff").send({ userId: administrator.id, displayName: "School administrator" }).expect(201);
+      const secondStaff = await api("post", "/staff").send({ userId: teacher.id, displayName: "Teacher" }).expect(201);
+      const classTeacher = await api("post", `${termPath}/class-teachers`).send({
+        classId, staffId: firstStaff.body.data.id,
+      }).expect(201);
+      const offering = await api("post", `${termPath}/subject-offerings`).send({
+        classId, staffId: firstStaff.body.data.id, subjectId: subject.body.data.id,
+      }).expect(201);
+      const subjectAssignmentId = offering.body.data.assignment.id;
+      await api("post", `${termPath}/activate`).send({}).expect(200);
+      const replacement = await api("post", `${termPath}/assignments/${subjectAssignmentId}/replace`).send({
+        staffId: secondStaff.body.data.id,
+      }).expect(200);
+      const history = await api("get", `${termPath}/assignments?classId=${classId}`).expect(200);
+      expect(history.body.data).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: classTeacher.body.data.id, subjectOfferingId: null, endedAt: null }),
+        expect.objectContaining({ id: subjectAssignmentId, endedAt: expect.any(String), endedById: administrator.id }),
+        expect.objectContaining({ id: replacement.body.data.id, subjectOfferingId: offering.body.data.id,
+          staffId: secondStaff.body.data.id, endedAt: null, startedById: administrator.id }),
+      ]));
+      const offerings = await api("get", `${termPath}/subject-offerings`).expect(200);
+      expect(offerings.body.data).toEqual([expect.objectContaining({ id: offering.body.data.id })]);
+      await api("post", `${termPath}/close`).send({}).expect(200);
+      await api("post", `${termPath}/assignments/${replacement.body.data.id}/replace`).send({
+        staffId: firstStaff.body.data.id,
+      }).expect(409);
     });
   });
 });

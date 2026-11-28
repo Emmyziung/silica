@@ -130,6 +130,9 @@ model School {
   academicTerms            AcademicTerm[]
   academicClasses          AcademicClass[]
   academicSubjects         AcademicSubject[]
+  academicStaff            AcademicStaff[]
+  academicSubjectOfferings AcademicSubjectOffering[]
+  academicTeachingAssignments AcademicTeachingAssignment[]
 
   @@index([status])
   @@map("schools")
@@ -161,6 +164,8 @@ model AcademicTerm {
 
   school  School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   session AcademicSession @relation(fields: [schoolId, academicSessionId], references: [schoolId, id], onDelete: Restrict)
+  subjectOfferings AcademicSubjectOffering[]
+  teachingAssignments AcademicTeachingAssignment[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, academicSessionId, name])
@@ -174,6 +179,8 @@ model AcademicClass {
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  subjectOfferings AcademicSubjectOffering[]
+  teachingAssignments AcademicTeachingAssignment[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -187,10 +194,69 @@ model AcademicSubject {
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  offerings AcademicSubjectOffering[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
   @@map("academic_subjects")
+}
+
+model AcademicStaff {
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String @map("school_id") @db.Uuid
+  userId      String @map("user_id") @db.Uuid
+  displayName String @map("display_name") @db.VarChar(100)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
+  assignments AcademicTeachingAssignment[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, userId])
+  @@map("academic_staff")
+}
+
+model AcademicSubjectOffering {
+  id        String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId  String @map("school_id") @db.Uuid
+  termId    String @map("term_id") @db.Uuid
+  classId   String @map("class_id") @db.Uuid
+  subjectId String @map("subject_id") @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  term AcademicTerm @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
+  classroom AcademicClass @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
+  subject AcademicSubject @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Restrict)
+  assignments AcademicTeachingAssignment[]
+
+  @@unique([schoolId, termId, classId, subjectId], map: "academic_offerings_class_subject_key")
+  @@unique([schoolId, termId, classId, id], map: "academic_offerings_scope_id_key")
+  @@map("academic_subject_offerings")
+}
+
+model AcademicTeachingAssignment {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId          String    @map("school_id") @db.Uuid
+  termId            String    @map("term_id") @db.Uuid
+  classId           String    @map("class_id") @db.Uuid
+  staffId           String    @map("staff_id") @db.Uuid
+  subjectOfferingId String?   @map("subject_offering_id") @db.Uuid
+  startedAt         DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  startedById       String    @map("started_by_id") @db.Uuid
+  endedAt           DateTime? @map("ended_at") @db.Timestamptz(3)
+  endedById         String?   @map("ended_by_id") @db.Uuid
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  term AcademicTerm @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
+  classroom AcademicClass @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
+  staff AcademicStaff @relation(fields: [schoolId, staffId], references: [schoolId, id], onDelete: Restrict)
+  subjectOffering AcademicSubjectOffering? @relation(fields: [schoolId, termId, classId, subjectOfferingId], references: [schoolId, termId, classId, id], onDelete: Restrict, map: "academic_assignment_offering_fkey")
+  startedBy User @relation("AcademicAssignmentStartedBy", fields: [schoolId, startedById], references: [schoolId, id], onDelete: Restrict)
+  endedBy User? @relation("AcademicAssignmentEndedBy", fields: [schoolId, endedById], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([schoolId, id])
+  @@index([schoolId, termId, classId], map: "academic_assignments_term_class_idx")
+  @@map("academic_teaching_assignments")
 }
 
 model User {
@@ -220,10 +286,14 @@ model User {
   emailOutboxMessages         EmailOutboxMessage[]
   actorSecurityEvents         SecurityEvent[]           @relation("SecurityEventActor")
   subjectSecurityEvents       SecurityEvent[]           @relation("SecurityEventSubject")
+  academicStaff              AcademicStaff[]
+  academicAssignmentsStarted AcademicTeachingAssignment[] @relation("AcademicAssignmentStartedBy")
+  academicAssignmentsEnded   AcademicTeachingAssignment[] @relation("AcademicAssignmentEndedBy")
 
   @@index([schoolId, status])
   @@index([schoolId, normalizedEmail])
   @@index([schoolId, normalizedUsername])
+  @@unique([schoolId, id])
   @@map("users")
 }
 

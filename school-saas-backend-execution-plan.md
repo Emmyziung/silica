@@ -85,8 +85,8 @@ Implement and test these modules:
 2. [x] Terms and term status
 3. [x] Classes
 4. [x] Subjects
-5. [ ] Teachers
-6. [ ] Teacher → class/subject assignments
+5. [x] Teachers
+6. [x] Teacher → class/subject assignments
 7. [ ] Students
 8. [ ] Student enrollments
 
