@@ -16,6 +16,14 @@ enum SchoolStatus {
   @@map("school_status")
 }
 
+enum AcademicTermStatus {
+  DRAFT
+  ACTIVE
+  CLOSED
+
+  @@map("academic_term_status")
+}
+
 enum UserRole {
   PLATFORM_ADMIN
   SCHOOL_ADMIN
@@ -118,9 +126,43 @@ model School {
   emailOutboxMessages      EmailOutboxMessage[]
   rateLimitBuckets         RateLimitBucket[]
   securityEvents           SecurityEvent[]
+  academicSessions         AcademicSession[]
+  academicTerms            AcademicTerm[]
 
   @@index([status])
   @@map("schools")
+}
+
+model AcademicSession {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  name      String   @db.VarChar(100)
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+
+  school School         @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  terms  AcademicTerm[]
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@map("academic_sessions")
+}
+
+model AcademicTerm {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId          String             @map("school_id") @db.Uuid
+  academicSessionId String             @map("academic_session_id") @db.Uuid
+  name              String             @db.VarChar(100)
+  startsOn          DateTime           @map("starts_on") @db.Date
+  endsOn            DateTime           @map("ends_on") @db.Date
+  status            AcademicTermStatus @default(DRAFT)
+
+  school  School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  session AcademicSession @relation(fields: [schoolId, academicSessionId], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, academicSessionId, name])
+  @@map("academic_terms")
 }
 
 model User {
