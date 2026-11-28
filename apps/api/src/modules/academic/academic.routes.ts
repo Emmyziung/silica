@@ -6,6 +6,7 @@ import { requireRoles } from "../auth/sessions/session.middleware.js";
 import { createAcademicAssignmentRouter } from "./assignments/academic-assignment.routes.js";
 import { createAcademicCatalogRouter } from "./catalog/academic-catalog.routes.js";
 import { createAcademicEnrollmentRouter } from "./enrollments/academic-enrollment.routes.js";
+import { createAcademicGradingRouter } from "./grading/academic-grading.routes.js";
 import { createAcademicPeriodRouter } from "./periods/academic-period.routes.js";
 import { createAcademicStaffRouter } from "./staff/academic-staff.routes.js";
 import { createAcademicStudentRouter } from "./students/academic-student.routes.js";
@@ -16,6 +17,6 @@ export function createAcademicRouter(authenticate: RequestHandler): Router {
     createCsrfProtection(authenticatedCsrfBinding(tenantCsrfOrigin)),
     createAcademicPeriodRouter(), createAcademicCatalogRouter(),
     createAcademicStaffRouter(), createAcademicAssignmentRouter(),
-    createAcademicStudentRouter(), createAcademicEnrollmentRouter());
+    createAcademicStudentRouter(), createAcademicEnrollmentRouter(), createAcademicGradingRouter());
   return router;
 }
