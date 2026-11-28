@@ -77,7 +77,7 @@ describe("PostgreSQL tenant isolation", () => {
     await expect(lockSchoolStatus(database, own.school.id)).resolves.toBeNull();
   });
 
-  it("filters an unscoped user query to the transaction tenant", async () => {
+  it("filters an unscoped user query for each tenant and allows cross-school management", async () => {
     const schoolA = await createSchoolAndAdministrator("Alpha");
     const schoolB = await createSchoolAndAdministrator("Beta");
 
@@ -95,6 +95,11 @@ describe("PostgreSQL tenant isolation", () => {
     await expect(
       database.user.findMany({ select: { id: true } }),
     ).resolves.toEqual([]);
+    const visibleToManagement = await managementDatabase.user.findMany({ select: { id: true } });
+    expect(visibleToManagement).toEqual(expect.arrayContaining([
+      { id: schoolA.user.id },
+      { id: schoolB.user.id },
+    ]));
   });
 
   it("rejects an explicit cross-tenant insert", async () => {
