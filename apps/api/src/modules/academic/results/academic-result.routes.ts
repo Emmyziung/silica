@@ -1,0 +1,46 @@
+import { Router, type RequestHandler } from "express";
+
+import { requireJsonContentType } from "../../../middleware/require-json.js";
+import { listResponse, successResponse } from "../../../shared/http/api-response.js";
+import { createCsrfProtection } from "../../auth/csrf/csrf.middleware.js";
+import { authenticatedCsrfBinding, tenantCsrfOrigin } from "../../auth/csrf/csrf-origin.js";
+import { requireRoles } from "../../auth/sessions/session.middleware.js";
+import { academicActor } from "../academic-context.js";
+import { academicIdSchema, pageSchema } from "../academic.schema.js";
+import { academicResultWriteSchema } from "./academic-result.schema.js";
+import { academicResultRoster, academicResultRules, getAcademicResult, listAcademicResultOfferings, saveAcademicResult } from "./academic-result.service.js";
+
+export function createAcademicResultRouter(authenticate: RequestHandler): Router {
+  const router = Router();
+  const offerings = "/academic/result-entry/terms/:termId/offerings";
+  const offering = offerings + "/:offeringId";
+  const result = offering + "/results/:enrollmentId";
+  router.use("/academic/result-entry", authenticate, requireRoles("TEACHER", "SCHOOL_ADMIN"));
+
+  router.get(offerings, async (request, response) => {
+    const page = pageSchema.parse(request.query);
+    const { records, total } = await listAcademicResultOfferings(academicActor(request), academicIdSchema.parse(request.params.termId), page);
+    response.json(listResponse(records, { ...page, total }));
+  });
+  router.get(offering + "/roster", async (request, response) => {
+    const page = pageSchema.parse(request.query);
+    const { records, total } = await academicResultRoster(academicActor(request), academicIdSchema.parse(request.params.termId),
+      academicIdSchema.parse(request.params.offeringId), page);
+    response.json(listResponse(records, { ...page, total }));
+  });
+  router.get(offering + "/rules", async (request, response) => {
+    response.json(successResponse(await academicResultRules(academicActor(request), academicIdSchema.parse(request.params.termId),
+      academicIdSchema.parse(request.params.offeringId))));
+  });
+  router.get(result, async (request, response) => {
+    response.json(successResponse(await getAcademicResult(academicActor(request), academicIdSchema.parse(request.params.termId),
+      academicIdSchema.parse(request.params.offeringId), academicIdSchema.parse(request.params.enrollmentId))));
+  });
+  router.put(result, createCsrfProtection(authenticatedCsrfBinding(tenantCsrfOrigin)), requireJsonContentType, async (request, response) => {
+    const draft = await saveAcademicResult(academicActor(request), academicIdSchema.parse(request.params.termId),
+      academicIdSchema.parse(request.params.offeringId), academicIdSchema.parse(request.params.enrollmentId),
+      academicResultWriteSchema.parse(request.body));
+    response.status(draft.revision === 1 ? 201 : 200).json(successResponse(draft));
+  });
+  return router;
+}

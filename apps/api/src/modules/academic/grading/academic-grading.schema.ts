@@ -60,9 +60,9 @@ export const gradingOfferingSchema = z.strictObject({
   subjectId: academicIdSchema,
 });
 
-export const gradingPreviewSchema = gradingOfferingSchema.extend({
-  scores: z.array(z.strictObject({ componentKey: componentKeySchema, score: markSchema })).max(100),
-});
+export const academicScoresSchema = z.array(z.strictObject({ componentKey: componentKeySchema, score: markSchema })).max(100);
+
+export const gradingPreviewSchema = gradingOfferingSchema.extend({ scores: academicScoresSchema });
 
 export type AssessmentDefinition = z.infer<typeof assessmentDefinitionSchema>;
 export type GradingDefinition = z.infer<typeof gradingDefinitionSchema>;

@@ -321,11 +321,21 @@ describe("term staffing", () => {
         admissionNumber: "ST-001", firstName: "Jane", lastName: "Doe",
       }).expect(201);
       expect(student.body.data.userId).toBeNull();
-      await api("post", `${termPath}/enrollments`).send({ classId, studentId: student.body.data.id }).expect(201);
+      const enrollment = await api("post", `${termPath}/enrollments`).send({ classId, studentId: student.body.data.id }).expect(201);
+      const offeringPath = `/result-entry${termPath}/offerings/${offering.body.data.id}`;
+      const resultPath = `${offeringPath}/results/${enrollment.body.data.id}`;
+      const scores = { revision: 0, scores: [{ componentKey: "exam", score: 20 }] };
+      await api("put", resultPath).send(scores).expect(409);
       await api("post", `${termPath}/activate`).send({}).expect(200);
+      const unpaid = await api("put", resultPath).send(scores).expect(409);
+      expect(unpaid.body.error.code).toBe("ACADEMIC_CREDIT_REQUIRED");
+      const roster = await api("get", `${offeringPath}/roster`).expect(200);
+      expect(roster.body.data).toMatchObject([{ enrollmentId: enrollment.body.data.id, creditCovered: false, result: null }]);
       const replacement = await api("post", `${termPath}/assignments/${subjectAssignmentId}/replace`).send({
         staffId: secondStaff.body.data.id,
       }).expect(200);
+      await api("put", resultPath).send(scores).expect(403);
+      await api("get", `${offeringPath}/roster`).expect(200);
       const history = await api("get", `${termPath}/assignments?classId=${classId}`).expect(200);
       expect(history.body.data).toEqual(expect.arrayContaining([
         expect.objectContaining({ id: classTeacher.body.data.id, subjectOfferingId: null, endedAt: null }),

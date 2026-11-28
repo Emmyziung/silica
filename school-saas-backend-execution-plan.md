@@ -134,16 +134,23 @@ Teacher authenticates
 → result returned
 ```
 
-- [ ] Result schema/model.
-- [ ] Result repository.
-- [ ] Result domain calculations.
-- [ ] Result service.
-- [ ] Thin result controller.
-- [ ] Validated result routes.
-- [ ] Result retrieval.
-- [ ] Cross-tenant and unauthorized-teacher tests.
+- [x] Result schema/model.
+- [x] Result repository.
+- [x] Result domain calculations.
+- [x] Result service.
+- [x] Thin result controller.
+- [x] Validated result routes.
+- [x] Result retrieval.
+- [x] Cross-tenant and unauthorized-teacher tests.
+- [x] Record manual term credit grants and let school admins allocate credits to enrolled students.
+- [x] Spend the student's term credit and pin the offering's grading rules on the first score save.
+- [x] Preserve result history and carry compatible scores during mid-term transfers.
 
 **Done when:** An assigned teacher can enter valid scores and retrieve the calculated result, while unauthorized/cross-tenant attempts fail.
+
+Run `bash scripts/test-result-entry.sh` to exercise the paid workflow through
+the API on a disposable local PostgreSQL instance. The test covers concurrent
+credit grants, activations, and score edits, plus access controls and transfers.
 
 ---
 

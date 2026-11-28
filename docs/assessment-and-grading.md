@@ -71,16 +71,19 @@ and lists the missing component keys. An entered zero is a valid score.
 [Rule resolution service](../apps/api/src/modules/academic/grading/academic-grading.service.ts) ·
 [Result calculator](../apps/api/src/modules/academic/grading/calculate-academic-result.ts)
 
-## Handoff to Module 5
+## How result entry uses these rules
 
-The Module 4 preview calculates a result without storing student marks.
-Module 5 will reuse the calculator and pin the resolved scheme version IDs
-for an offering when its first result is saved. The offering keeps using
-those versions for its results even when defaults change later.
+The grading preview calculates without storing student marks. The result
+entry API uses the same calculator and pins the resolved scheme versions
+for an offering when its first result is saved. Later changes to defaults
+apply to offerings that still need to pin their rules.
 
-Before saving a result, Module 5 will also check the teacher's assignment,
-the student's enrollment, the term's status, and payment coverage for that
-school, student, and term. [Academic structure and billing handoff](academic-structure.md#handoff-to-assessment-results-and-billing)
+Score entry requires a current subject teaching assignment, current
+enrollment, an active term, and an activated credit for that student and
+term. The first score save spends the credit. A mid-term transfer keeps the
+source results and copies scores for component keys with matching maximums
+when the destination offers the same subject. The destination calculates
+the draft using its own rules. [Result entry execution plan](../school-saas-backend-execution-plan.md#module-5--result-entry-vertical-slice)
 
 ## Local verification
 

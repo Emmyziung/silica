@@ -14,6 +14,13 @@ export class AcademicGradingRepository {
     });
   }
 
+  pinned(offeringId: string) {
+    return this.db.academicOfferingGrading.findFirst({
+      where: { schoolId: this.schoolId, termId: this.termId, offeringId },
+      select: { assessmentSource: true, gradingSource: true, assessment: { select: schemeFields }, grading: { select: schemeFields } },
+    });
+  }
+
   async configure({ classId, subjectId, assessmentSchemeId, gradingSchemeId }: GradingConfigurationInput) {
     const scope = { schoolId: this.schoolId, termId: this.termId, classId, subjectId };
     if (!assessmentSchemeId && !gradingSchemeId) {

@@ -138,6 +138,8 @@ model School {
   academicAssessmentSchemes AcademicAssessmentScheme[]
   academicGradingSchemes    AcademicGradingScheme[]
   academicTermGrading      AcademicTermGrading[]
+  academicCreditGrants     AcademicCreditGrant[]
+  academicCreditActivations AcademicCreditActivation[]
 
   @@index([status])
   @@map("schools")
@@ -173,6 +175,8 @@ model AcademicTerm {
   teachingAssignments AcademicTeachingAssignment[]
   enrollments AcademicEnrollment[]
   gradingConfigurations AcademicTermGrading[]
+  creditGrants AcademicCreditGrant[]
+  creditActivations AcademicCreditActivation[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, academicSessionId, name])
@@ -239,6 +243,7 @@ model AcademicSubjectOffering {
   subject AcademicSubject @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Restrict)
   assignments AcademicTeachingAssignment[]
   gradingConfigurations AcademicTermGrading[]
+  pinnedGrading AcademicOfferingGrading?
 
   @@unique([schoolId, termId, classId, subjectId], map: "academic_offerings_class_subject_key")
   @@unique([schoolId, termId, classId, id], map: "academic_offerings_scope_id_key")
@@ -255,6 +260,7 @@ model AcademicAssessmentScheme {
 
   school         School                @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   configurations AcademicTermGrading[]
+  pinnedOfferings AcademicOfferingGrading[]
 
   @@unique([schoolId, id])
   @@map("academic_assessment_schemes")
@@ -270,6 +276,7 @@ model AcademicGradingScheme {
 
   school         School                @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   configurations AcademicTermGrading[]
+  pinnedOfferings AcademicOfferingGrading[]
 
   @@unique([schoolId, id])
   @@map("academic_grading_schemes")
@@ -332,6 +339,7 @@ model AcademicStudent {
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   user User? @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
   enrollments AcademicEnrollment[]
+  creditActivations AcademicCreditActivation[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, userId])
@@ -356,11 +364,87 @@ model AcademicEnrollment {
   student AcademicStudent @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
   startedBy User @relation("AcademicEnrollmentStartedBy", fields: [schoolId, startedById], references: [schoolId, id], onDelete: Restrict)
   endedBy User? @relation("AcademicEnrollmentEndedBy", fields: [schoolId, endedById], references: [schoolId, id], onDelete: Restrict)
+  results AcademicResult[]
 
   @@unique([schoolId, id])
+  @@unique([schoolId, termId, classId, studentId, id], map: "academic_enrollment_result_scope_key")
   @@index([schoolId, termId, classId])
   @@index([schoolId, studentId, termId])
   @@map("academic_enrollments")
+}
+
+model AcademicCreditGrant {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId         String   @map("school_id") @db.Uuid
+  termId           String   @map("term_id") @db.Uuid
+  paymentReference String   @unique @map("payment_reference") @db.VarChar(128)
+  quantity         Int
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  term   AcademicTerm @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
+
+  @@index([schoolId, termId])
+  @@map("academic_credit_grants")
+}
+
+model AcademicCreditActivation {
+  schoolId  String    @map("school_id") @db.Uuid
+  termId    String    @map("term_id") @db.Uuid
+  studentId String    @map("student_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+
+  school  School          @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  term    AcademicTerm    @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
+  student AcademicStudent @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict)
+  results AcademicResult[]
+
+  @@id([schoolId, termId, studentId])
+  @@map("academic_credit_activations")
+}
+
+model AcademicOfferingGrading {
+  offeringId         String @id @map("offering_id") @db.Uuid
+  schoolId           String @map("school_id") @db.Uuid
+  termId             String @map("term_id") @db.Uuid
+  classId            String @map("class_id") @db.Uuid
+  assessmentSchemeId String @map("assessment_scheme_id") @db.Uuid
+  gradingSchemeId    String @map("grading_scheme_id") @db.Uuid
+  assessmentSource   String @map("assessment_source") @db.VarChar(16)
+  gradingSource      String @map("grading_source") @db.VarChar(16)
+
+  offering   AcademicSubjectOffering  @relation(fields: [schoolId, termId, classId, offeringId], references: [schoolId, termId, classId, id], onDelete: Restrict, map: "academic_pinned_grading_offering_fkey")
+  assessment AcademicAssessmentScheme @relation(fields: [schoolId, assessmentSchemeId], references: [schoolId, id], onDelete: Restrict, map: "academic_pinned_grading_assessment_fkey")
+  grading    AcademicGradingScheme    @relation(fields: [schoolId, gradingSchemeId], references: [schoolId, id], onDelete: Restrict, map: "academic_pinned_grading_scheme_fkey")
+  results    AcademicResult[]
+
+  @@unique([schoolId, termId, classId, offeringId], map: "academic_pinned_grading_scope_key")
+  @@map("academic_offering_grading")
+}
+
+model AcademicResult {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId        String   @map("school_id") @db.Uuid
+  termId          String   @map("term_id") @db.Uuid
+  classId         String   @map("class_id") @db.Uuid
+  offeringId      String   @map("offering_id") @db.Uuid
+  studentId       String   @map("student_id") @db.Uuid
+  enrollmentId    String   @map("enrollment_id") @db.Uuid
+  scores          Json     @db.JsonB
+  totalHundredths Int?     @map("total_hundredths")
+  grade           String?  @db.VarChar(32)
+  passed          Boolean?
+  revision        Int      @default(1)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  rules      AcademicOfferingGrading  @relation(fields: [schoolId, termId, classId, offeringId], references: [schoolId, termId, classId, offeringId], onDelete: Restrict, map: "academic_result_rules_fkey")
+  enrollment AcademicEnrollment       @relation(fields: [schoolId, termId, classId, studentId, enrollmentId], references: [schoolId, termId, classId, studentId, id], onDelete: Restrict, map: "academic_result_enrollment_fkey")
+  credit     AcademicCreditActivation @relation(fields: [schoolId, termId, studentId], references: [schoolId, termId, studentId], onDelete: Restrict, map: "academic_result_credit_fkey")
+
+  @@unique([schoolId, offeringId, enrollmentId])
+  @@index([schoolId, enrollmentId])
+  @@map("academic_results")
 }
 
 model User {

@@ -17,6 +17,8 @@ import type {
 import { revokeSessionRecord } from "./session.repository.write.js";
 import type { AuthenticatedRequestContext } from "./session.types.js";
 
+// Session resolution updates non-key columns. These locks still serialize account
+// and session changes while allowing audit events to reference both rows.
 async function lockedPlatformSession(
   transaction: Prisma.TransactionClient,
   input: ResolveSessionInput,
@@ -38,11 +40,11 @@ async function lockedPlatformSession(
         WHERE passkey."user_id" = actor."id" AND passkey."school_id" IS NULL
       ) AS "passkeyCount",
       false AS "hasConfirmedTotp"
-    FROM "sessions" AS session
-    JOIN "users" AS actor ON actor."id" = session."user_id"
+    FROM "users" AS actor
+    JOIN "sessions" AS session ON actor."id" = session."user_id"
     WHERE session."token_hash" = ${input.tokenDigest}
       AND session."school_id" IS NULL
-    FOR UPDATE OF session, actor
+    FOR NO KEY UPDATE OF actor, session
   `;
 
   return rows[0];
@@ -74,11 +76,11 @@ async function lockedTenantSession(
           AND totp."school_id" = session."school_id"
           AND totp."confirmed_at" IS NOT NULL
       ) AS "hasConfirmedTotp"
-    FROM "sessions" AS session
-    JOIN "users" AS actor ON actor."id" = session."user_id"
+    FROM "users" AS actor
+    JOIN "sessions" AS session ON actor."id" = session."user_id"
     WHERE session."token_hash" = ${input.tokenDigest}
       AND session."school_id" = ${input.schoolId}::uuid
-    FOR UPDATE OF session, actor
+    FOR NO KEY UPDATE OF actor, session
   `;
 
   return rows[0];
