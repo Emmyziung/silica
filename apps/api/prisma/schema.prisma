@@ -60,6 +60,14 @@ enum AuthenticationChallengePurpose {
   @@map("authentication_challenge_purpose")
 }
 
+enum AuthenticationMfaMethod {
+  PASSKEY
+  TOTP
+  RECOVERY_CODE
+
+  @@map("authentication_mfa_method")
+}
+
 enum EmailOutboxKind {
   SCHOOL_EMAIL_VERIFICATION
   ACCOUNT_ACTIVATION
@@ -150,23 +158,25 @@ model User {
 }
 
 model Session {
-  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId                  String    @map("user_id") @db.Uuid
-  schoolId                String?   @map("school_id") @db.Uuid
-  tokenHash               Bytes     @unique @map("token_hash") @db.ByteA
-  roleSnapshot            UserRole  @map("role_snapshot")
-  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastActivityAt          DateTime  @default(now()) @map("last_activity_at") @db.Timestamptz(3)
-  idleExpiresAt           DateTime  @map("idle_expires_at") @db.Timestamptz(3)
-  absoluteExpiresAt       DateTime  @map("absolute_expires_at") @db.Timestamptz(3)
-  passwordAuthenticatedAt DateTime  @map("password_authenticated_at") @db.Timestamptz(3)
-  mfaAuthenticatedAt      DateTime? @map("mfa_authenticated_at") @db.Timestamptz(3)
-  revokedAt               DateTime? @map("revoked_at") @db.Timestamptz(3)
-  revocationReason        String?   @map("revocation_reason") @db.VarChar(64)
+  id                      String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId                  String                   @map("user_id") @db.Uuid
+  schoolId                String?                  @map("school_id") @db.Uuid
+  tokenHash               Bytes                    @unique @map("token_hash") @db.ByteA
+  roleSnapshot            UserRole                 @map("role_snapshot")
+  createdAt               DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastActivityAt          DateTime                 @default(now()) @map("last_activity_at") @db.Timestamptz(3)
+  idleExpiresAt           DateTime                 @map("idle_expires_at") @db.Timestamptz(3)
+  absoluteExpiresAt       DateTime                 @map("absolute_expires_at") @db.Timestamptz(3)
+  passwordAuthenticatedAt DateTime                 @map("password_authenticated_at") @db.Timestamptz(3)
+  mfaAuthenticatedAt      DateTime?                @map("mfa_authenticated_at") @db.Timestamptz(3)
+  mfaMethod               AuthenticationMfaMethod? @map("mfa_method")
+  revokedAt               DateTime?                @map("revoked_at") @db.Timestamptz(3)
+  revocationReason        String?                  @map("revocation_reason") @db.VarChar(64)
 
-  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  school         School?         @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  securityEvents SecurityEvent[]
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school              School?              @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  authenticationFlows AuthenticationFlow[]
+  securityEvents      SecurityEvent[]
 
   @@index([userId, revokedAt, absoluteExpiresAt])
   @@index([schoolId, revokedAt])
@@ -177,6 +187,7 @@ model AuthenticationFlow {
   id                      String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId                  String                    @map("user_id") @db.Uuid
   schoolId                String?                   @map("school_id") @db.Uuid
+  sessionId               String?                   @map("session_id") @db.Uuid
   purpose                 AuthenticationFlowPurpose
   tokenHash               Bytes                     @unique @map("token_hash") @db.ByteA
   passwordAuthenticatedAt DateTime?                 @map("password_authenticated_at") @db.Timestamptz(3)
@@ -186,12 +197,15 @@ model AuthenticationFlow {
   consumedAt              DateTime?                 @map("consumed_at") @db.Timestamptz(3)
   createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user       User                      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  school     School?                   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  challenges AuthenticationChallenge[]
+  user           User                      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school         School?                   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  session        Session?                  @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  challenges     AuthenticationChallenge[]
+  totpEnrollment TotpCredential?
 
   @@index([userId, purpose, expiresAt])
   @@index([schoolId, purpose, expiresAt])
+  @@index([sessionId, purpose, expiresAt])
   @@map("authentication_flows")
 }
 
@@ -231,6 +245,7 @@ model PasskeyCredential {
   transports   String[]  @default([])
   deviceType   String?   @map("device_type") @db.VarChar(32)
   backedUp     Boolean   @default(false) @map("backed_up")
+  aaguid       String?   @db.Uuid
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
 
@@ -243,19 +258,22 @@ model PasskeyCredential {
 }
 
 model TotpCredential {
-  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId           String    @unique @map("user_id") @db.Uuid
-  schoolId         String?   @map("school_id") @db.Uuid
-  encryptedSecret  Bytes     @map("encrypted_secret") @db.ByteA
-  encryptionNonce  Bytes     @map("encryption_nonce") @db.ByteA
-  encryptionTag    Bytes     @map("encryption_tag") @db.ByteA
-  keyVersion       Int       @map("key_version") @db.SmallInt
-  lastUsedTimeStep BigInt?   @map("last_used_time_step")
-  confirmedAt      DateTime? @map("confirmed_at") @db.Timestamptz(3)
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId              String    @unique @map("user_id") @db.Uuid
+  schoolId            String?   @map("school_id") @db.Uuid
+  encryptedSecret     Bytes     @map("encrypted_secret") @db.ByteA
+  encryptionNonce     Bytes     @map("encryption_nonce") @db.ByteA
+  encryptionTag       Bytes     @map("encryption_tag") @db.ByteA
+  keyVersion          String    @map("key_version") @db.VarChar(16)
+  lastUsedTimeStep    BigInt?   @map("last_used_time_step")
+  confirmedAt         DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  enrollmentFlowId    String?   @unique @map("enrollment_flow_id") @db.Uuid
+  enrollmentExpiresAt DateTime? @map("enrollment_expires_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  school School? @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  school         School?             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  enrollmentFlow AuthenticationFlow? @relation(fields: [enrollmentFlowId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([schoolId, userId])
   @@map("totp_credentials")
@@ -266,6 +284,7 @@ model RecoveryCode {
   userId     String    @map("user_id") @db.Uuid
   schoolId   String?   @map("school_id") @db.Uuid
   codeDigest Bytes     @unique @map("code_digest") @db.ByteA
+  keyVersion String    @map("key_version") @db.VarChar(16)
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
   usedAt     DateTime? @map("used_at") @db.Timestamptz(3)
 

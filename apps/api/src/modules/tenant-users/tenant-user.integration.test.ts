@@ -4,12 +4,14 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import type { Prisma } from "../../generated/prisma/client.js";
 import {
+  AuthenticationMfaMethod,
   SchoolStatus,
   UserRole,
   UserStatus,
 } from "../../generated/prisma/enums.js";
 import { managementDatabase } from "../../infrastructure/database/client.js";
 import { disconnectDatabase } from "../../infrastructure/database/lifecycle.js";
+import { generateOpaqueToken } from "../../shared/crypto/opaque-token.js";
 import {
   authenticationChallengeService,
 } from "../auth/challenges/authentication-challenge.service.js";
@@ -137,6 +139,7 @@ describe("tenant user invitation and activation persistence", () => {
             lastActivityAt: now,
             passwordAuthenticatedAt: now,
             mfaAuthenticatedAt: now,
+            mfaMethod: AuthenticationMfaMethod.PASSKEY,
             idleExpiresAt: new Date(now.getTime() + 30 * 60_000),
             absoluteExpiresAt: new Date(now.getTime() + 8 * 60 * 60_000),
           },
@@ -158,16 +161,40 @@ describe("tenant user invitation and activation persistence", () => {
           transaction,
           teacher.userId,
         );
+        const otherSchool = await transaction.school.create({
+          data: {
+            name: "Other School",
+            slug: `other-school-${suffix}`,
+            status: SchoolStatus.ACTIVE,
+            timezone: "Africa/Lagos",
+          },
+        });
+        const csrf = { csrfVerified: true };
+        await expect(
+          service.activate(teacherCredentials, csrf, otherSchool.id),
+        ).rejects.toBeInstanceOf(InvalidAccountActivationError);
+
+        const challengeId = String(teacherCredentials.challengeId);
+        await expect(transaction.authenticationChallenge.findUniqueOrThrow({
+          where: { id: challengeId },
+        })).resolves.toMatchObject({ attemptCount: 0, consumedAt: null });
+        await expect(service.activate({
+          ...teacherCredentials,
+          challengeSecret: generateOpaqueToken(),
+        }, csrf, school.id)).rejects.toBeInstanceOf(InvalidAccountActivationError);
+        await expect(transaction.authenticationChallenge.findUniqueOrThrow({
+          where: { id: challengeId },
+        })).resolves.toMatchObject({ attemptCount: 1, consumedAt: null });
 
         await expect(
-          service.activate(teacherCredentials, { csrfVerified: true }),
+          service.activate(teacherCredentials, csrf, school.id),
         ).resolves.toMatchObject({
           schoolId: school.id,
           userId: teacher.userId,
           status: UserStatus.ACTIVE,
         });
         await expect(
-          service.activate(teacherCredentials, { csrfVerified: true }),
+          service.activate(teacherCredentials, csrf, school.id),
         ).rejects.toBeInstanceOf(InvalidAccountActivationError);
 
         await transaction.passkeyCredential.delete({
@@ -193,10 +220,6 @@ describe("tenant user invitation and activation persistence", () => {
             publicKey: randomBytes(64),
           },
         });
-        await transaction.session.update({
-          where: { id: session.id },
-          data: { mfaAuthenticatedAt: now },
-        });
         const secondAdministrator = await service.invite(
           {
             email: `second-admin-${suffix}@example.test`,
@@ -210,7 +233,7 @@ describe("tenant user invitation and activation persistence", () => {
         );
 
         await expect(
-          service.activate(administratorCredentials, { csrfVerified: true }),
+          service.activate(administratorCredentials, csrf, school.id),
         ).resolves.toMatchObject({
           schoolId: school.id,
           userId: secondAdministrator.userId,

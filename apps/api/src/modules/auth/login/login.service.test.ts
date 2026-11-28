@@ -33,6 +33,7 @@ function account(
     ...credential(role),
     passkeyCount: factors.passkeyCount ?? 0,
     hasConfirmedTotp: factors.hasConfirmedTotp ?? false,
+    unusedRecoveryCodeCount: 0,
   };
 }
 

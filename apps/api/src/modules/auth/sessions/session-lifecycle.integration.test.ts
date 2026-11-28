@@ -37,6 +37,7 @@ describe("session lifecycle persistence", () => {
         role: UserRole.TEACHER,
         passwordAuthenticatedAt: now,
         mfaAuthenticatedAt: null,
+        mfaMethod: null,
       });
       const stored = await transaction.session.findUniqueOrThrow({
         where: { id: issued.context.sessionId },
@@ -89,12 +90,14 @@ describe("session lifecycle persistence", () => {
         role: UserRole.TEACHER,
         passwordAuthenticatedAt: now,
         mfaAuthenticatedAt: null,
+        mfaMethod: null,
       });
 
       now = new Date("2026-09-01T12:01:00.000Z");
       const rotated = await service.rotate(original.context, {
         passwordAuthenticatedAt: now,
         mfaAuthenticatedAt: null,
+        mfaMethod: null,
       });
 
       expect(rotated.token).not.toBe(original.token);

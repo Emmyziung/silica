@@ -155,7 +155,7 @@ export class TenantUserService {
     return Object.freeze({ userId, status: UserStatus.INVITED });
   }
 
-  async activate(input: unknown, requestProof: unknown): Promise<{
+  async activate(input: unknown, requestProof: unknown, schoolId: string): Promise<{
     schoolId: string;
     userId: string;
     status: UserStatus;
@@ -173,6 +173,7 @@ export class TenantUserService {
     try {
       const result = await this.dependencies.repository.activate(
         {
+          schoolId,
           flowId: activation.flowId,
           challengeId: activation.challengeId,
           passwordHash,

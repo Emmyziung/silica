@@ -23,10 +23,6 @@ const defaultDependencies: SchoolApprovalServiceDependencies = {
   repository: schoolApprovalRepository,
 };
 
-/**
- * This service is intentionally not routed until Modules 4 and 5 can supply an
- * authenticated session and a verified passkey step-up.
- */
 export class SchoolApprovalService {
   constructor(
     private readonly dependencies: SchoolApprovalServiceDependencies =

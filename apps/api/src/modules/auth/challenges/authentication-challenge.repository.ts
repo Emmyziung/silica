@@ -22,6 +22,7 @@ export interface ReplaceAuthenticationChallengeInput {
   flowId: string;
   userId: string;
   schoolId: string | null;
+  sessionId: string | null;
   purpose: AuthenticationChallengePurpose;
   secretDigest: Buffer;
   secretKeyVersion: string | null;
@@ -45,6 +46,7 @@ export interface ConsumeAuthenticationChallengeInput {
   id: string;
   flowId: string;
   schoolId: string | null;
+  sessionId: string | null;
   flowTokenDigest: Buffer;
   purpose: AuthenticationChallengePurpose;
   targetDigest: Buffer;
@@ -79,6 +81,7 @@ interface LockedFlowRow {
   id: string;
   userId: string;
   schoolId: string | null;
+  sessionId: string | null;
   purpose: AuthenticationFlowPurpose;
   tokenHash: Uint8Array;
   attemptCount: number;
@@ -103,6 +106,7 @@ async function lockFlow(
       "id",
       "user_id" AS "userId",
       "school_id" AS "schoolId",
+      "session_id" AS "sessionId",
       "purpose",
       "token_hash" AS "tokenHash",
       "attempt_count" AS "attemptCount",
@@ -127,6 +131,7 @@ export async function replaceAuthenticationChallenge(
     !flow ||
     flow.userId !== input.userId ||
     flow.schoolId !== input.schoolId ||
+    flow.sessionId !== input.sessionId ||
     !challengePurposeMatchesFlow(input.purpose, flow.purpose) ||
     flow.consumedAt ||
     flow.attemptCount >= flow.maxAttempts ||
@@ -170,6 +175,7 @@ export async function consumeAuthenticationChallenge(
   if (
     !flow ||
     flow.schoolId !== input.schoolId ||
+    flow.sessionId !== input.sessionId ||
     !challengePurposeMatchesFlow(input.purpose, flow.purpose) ||
     flow.consumedAt ||
     flow.expiresAt <= input.consumedAt ||

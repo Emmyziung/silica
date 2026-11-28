@@ -7,6 +7,7 @@ import {
 } from "../../generated/prisma/enums.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { managementDatabase } from "../../infrastructure/database/client.js";
+import { InvalidAuthenticationChallengeError } from "../auth/challenges/authentication-challenge.service.js";
 import { InvalidSchoolEmailVerificationError } from "./registration.errors.js";
 
 export interface CreatePendingRegistrationInput {
@@ -131,7 +132,7 @@ export class PrismaSchoolRegistrationRepository
       transaction: Prisma.TransactionClient,
     ) => Promise<void>,
   ): Promise<SchoolEmailVerificationContext> {
-    return this.runTransaction(async (transaction) => {
+    const result = await this.runTransaction(async (transaction) => {
       const rows = await transaction.$queryRaw<PendingVerificationRow[]>`
         SELECT
           school."id" AS "schoolId",
@@ -175,7 +176,15 @@ export class PrismaSchoolRegistrationRepository
         administratorEmail: row.administratorEmail,
       };
 
-      await consumeVerification(context, transaction);
+      try {
+        await consumeVerification(context, transaction);
+      } catch (error: unknown) {
+        if (error instanceof InvalidAuthenticationChallengeError) {
+          // Commit any failed-attempt counter before returning the denial.
+          return null;
+        }
+        throw error;
+      }
 
       const userUpdate = await transaction.user.updateMany({
         where: {
@@ -217,6 +226,11 @@ export class PrismaSchoolRegistrationRepository
 
       return Object.freeze(context);
     });
+
+    if (!result) {
+      throw new InvalidSchoolEmailVerificationError();
+    }
+    return result;
   }
 }
 

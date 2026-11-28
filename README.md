@@ -89,6 +89,10 @@ The production authentication design and module gates are recorded in
 `school-saas-authentication-plan.md`. Authentication work must also satisfy the
 cross-cutting requirements in `school-saas-security-standard.md`.
 
+For continuation on a new laptop or in a fresh Codex conversation, start with
+`CODEX_CONTINUATION_GUIDE.md`. It records the current verified state, locked
+decisions, setup sequence, and ordered next actions without containing secrets.
+
 ## Prisma and migrations
 
 Prisma Client is generated during every build. Useful commands from the project

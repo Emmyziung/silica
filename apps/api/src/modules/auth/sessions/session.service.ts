@@ -3,7 +3,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import type { Prisma } from "../../../generated/prisma/client.js";
-import { UserRole } from "../../../generated/prisma/enums.js";
+import {
+  AuthenticationMfaMethod,
+  UserRole,
+} from "../../../generated/prisma/enums.js";
 import {
   digestOpaqueToken,
   generateOpaqueToken,
@@ -37,6 +40,7 @@ const issuanceSchema = z
     role: z.enum(UserRole),
     passwordAuthenticatedAt: z.date(),
     mfaAuthenticatedAt: z.date().nullable(),
+    mfaMethod: z.enum(AuthenticationMfaMethod).nullable(),
   })
   .strict();
 
@@ -66,6 +70,7 @@ function authenticationTimeIsRecent(authenticatedAt: Date, now: Date): boolean {
 function assertAuthenticationTimes(
   passwordAuthenticatedAt: Date,
   mfaAuthenticatedAt: Date | null,
+  mfaMethod: AuthenticationMfaMethod | null,
   issuedAt: Date,
 ): void {
   if (!authenticationTimeIsRecent(passwordAuthenticatedAt, issuedAt)) {
@@ -73,11 +78,28 @@ function assertAuthenticationTimes(
   }
 
   if (
+    (mfaAuthenticatedAt === null) !== (mfaMethod === null) ||
     mfaAuthenticatedAt !== null &&
     (!authenticationTimeIsRecent(mfaAuthenticatedAt, issuedAt) ||
       mfaAuthenticatedAt < passwordAuthenticatedAt)
   ) {
     throw new Error("Session issuance received invalid MFA authentication time.");
+  }
+}
+
+function assertRoleMfaMethod(
+  role: UserRole,
+  mfaMethod: AuthenticationMfaMethod | null,
+): void {
+  const valid = role === UserRole.PLATFORM_ADMIN
+    ? mfaMethod === AuthenticationMfaMethod.PASSKEY ||
+      mfaMethod === AuthenticationMfaMethod.RECOVERY_CODE
+    : role === UserRole.SCHOOL_ADMIN
+      ? mfaMethod !== null
+      : mfaMethod === null;
+
+  if (!valid) {
+    throw new Error("Session issuance received an invalid role MFA method.");
   }
 }
 
@@ -181,6 +203,7 @@ export class SessionService {
     authentication: {
       passwordAuthenticatedAt: Date;
       mfaAuthenticatedAt: Date | null;
+      mfaMethod: AuthenticationMfaMethod | null;
     },
     transaction?: Prisma.TransactionClient,
   ): Promise<IssuedSession> {
@@ -220,8 +243,10 @@ export class SessionService {
     assertAuthenticationTimes(
       input.passwordAuthenticatedAt,
       input.mfaAuthenticatedAt,
+      input.mfaMethod,
       issuedAt,
     );
+    assertRoleMfaMethod(input.role, input.mfaMethod);
 
     const id = this.dependencies.generateId();
     const token = this.dependencies.generateToken();
@@ -242,6 +267,7 @@ export class SessionService {
       absoluteExpiresAt,
       passwordAuthenticatedAt: input.passwordAuthenticatedAt,
       mfaAuthenticatedAt: input.mfaAuthenticatedAt,
+      mfaMethod: input.mfaMethod,
     };
     const context = freezeContext({
       sessionId: id,
@@ -250,6 +276,7 @@ export class SessionService {
       role: input.role,
       passwordAuthenticatedAt: input.passwordAuthenticatedAt.toISOString(),
       mfaAuthenticatedAt: input.mfaAuthenticatedAt?.toISOString() ?? null,
+      mfaMethod: input.mfaMethod,
     });
 
     return { context, record, token };

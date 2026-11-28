@@ -9,6 +9,7 @@ import {
 } from "../../generated/prisma/enums.js";
 import { database, managementDatabase } from "./client.js";
 import { disconnectDatabase } from "./lifecycle.js";
+import { lockSchoolStatus } from "./school-auth-lock.js";
 import { withTenantTransaction } from "./tenant-transaction.js";
 
 const schoolIds: string[] = [];
@@ -59,6 +60,23 @@ afterAll(async () => {
 });
 
 describe("PostgreSQL tenant isolation", () => {
+  it("allows the tenant role to lock only its resolved school while school writes remain restricted", async () => {
+    const own = await createSchoolAndAdministrator("SchoolLockOwn");
+    const other = await createSchoolAndAdministrator("SchoolLockOther");
+
+    await withTenantTransaction(own.school.id, async (transaction) => {
+      await expect(lockSchoolStatus(transaction, own.school.id)).resolves.toBe(
+        SchoolStatus.ACTIVE,
+      );
+      await expect(lockSchoolStatus(transaction, other.school.id)).resolves.toBeNull();
+      const [privileges] = await transaction.$queryRaw<{ canUpdate: boolean }[]>`
+        SELECT has_table_privilege(current_user, 'public.schools', 'UPDATE') AS "canUpdate"
+      `;
+      expect(privileges?.canUpdate).toBe(false);
+    });
+    await expect(lockSchoolStatus(database, own.school.id)).resolves.toBeNull();
+  });
+
   it("filters an unscoped user query to the transaction tenant", async () => {
     const schoolA = await createSchoolAndAdministrator("Alpha");
     const schoolB = await createSchoolAndAdministrator("Beta");

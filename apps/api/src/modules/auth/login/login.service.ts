@@ -107,6 +107,7 @@ export class LoginService {
           role: account.role,
           passwordAuthenticatedAt,
           mfaAuthenticatedAt: null,
+          mfaMethod: null,
         },
         transaction,
       );
@@ -141,6 +142,7 @@ export class LoginService {
         passkey: account.passkeyCount > 0,
         totp:
           account.role === UserRole.SCHOOL_ADMIN && account.hasConfirmedTotp,
+        recoveryCode: account.unusedRecoveryCodeCount > 0,
       }),
     };
   }
