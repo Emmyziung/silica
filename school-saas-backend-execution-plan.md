@@ -100,13 +100,13 @@ Preserve historical relationships through enrollment/assignment records rather t
 
 **Goal:** Make result rules configurable per school.
 
-- [ ] Create assessment scheme model.
-- [ ] Support configurable assessment components and maximum scores.
-- [ ] Create grading scheme model.
-- [ ] Validate grading boundaries and assessment totals.
-- [ ] Build pure score/total/grade calculation functions.
-- [ ] Add thorough boundary-condition unit tests.
-- [ ] Never hardcode CA/exam structures as universal rules.
+- [x] Create assessment scheme model.
+- [x] Support configurable assessment components and maximum scores.
+- [x] Create grading scheme model.
+- [x] Validate grading boundaries and assessment totals.
+- [x] Build pure score/total/grade calculation functions.
+- [x] Add thorough boundary-condition unit tests.
+- [x] Never hardcode CA/exam structures as universal rules.
 
 **Done when:** Different tenants can use different assessment and grading systems and the backend can calculate authoritative results from either.
 

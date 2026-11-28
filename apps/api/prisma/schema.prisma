@@ -135,6 +135,9 @@ model School {
   academicStaff            AcademicStaff[]
   academicSubjectOfferings AcademicSubjectOffering[]
   academicTeachingAssignments AcademicTeachingAssignment[]
+  academicAssessmentSchemes AcademicAssessmentScheme[]
+  academicGradingSchemes    AcademicGradingScheme[]
+  academicTermGrading      AcademicTermGrading[]
 
   @@index([status])
   @@map("schools")
@@ -169,6 +172,7 @@ model AcademicTerm {
   subjectOfferings AcademicSubjectOffering[]
   teachingAssignments AcademicTeachingAssignment[]
   enrollments AcademicEnrollment[]
+  gradingConfigurations AcademicTermGrading[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, academicSessionId, name])
@@ -185,6 +189,7 @@ model AcademicClass {
   subjectOfferings AcademicSubjectOffering[]
   teachingAssignments AcademicTeachingAssignment[]
   enrollments AcademicEnrollment[]
+  gradingConfigurations AcademicTermGrading[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -199,6 +204,7 @@ model AcademicSubject {
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   offerings AcademicSubjectOffering[]
+  gradingConfigurations AcademicTermGrading[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -232,10 +238,62 @@ model AcademicSubjectOffering {
   classroom AcademicClass @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
   subject AcademicSubject @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Restrict)
   assignments AcademicTeachingAssignment[]
+  gradingConfigurations AcademicTermGrading[]
 
   @@unique([schoolId, termId, classId, subjectId], map: "academic_offerings_class_subject_key")
   @@unique([schoolId, termId, classId, id], map: "academic_offerings_scope_id_key")
   @@map("academic_subject_offerings")
+}
+
+model AcademicAssessmentScheme {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  name        String    @db.VarChar(100)
+  definition  Json      @db.JsonB
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school         School                @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  configurations AcademicTermGrading[]
+
+  @@unique([schoolId, id])
+  @@map("academic_assessment_schemes")
+}
+
+model AcademicGradingScheme {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  name        String    @db.VarChar(100)
+  definition  Json      @db.JsonB
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school         School                @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  configurations AcademicTermGrading[]
+
+  @@unique([schoolId, id])
+  @@map("academic_grading_schemes")
+}
+
+model AcademicTermGrading {
+  id                 String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId           String  @map("school_id") @db.Uuid
+  termId             String  @map("term_id") @db.Uuid
+  classId            String? @map("class_id") @db.Uuid
+  subjectId          String? @map("subject_id") @db.Uuid
+  assessmentSchemeId String? @map("assessment_scheme_id") @db.Uuid
+  gradingSchemeId    String? @map("grading_scheme_id") @db.Uuid
+
+  school     School                  @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  term       AcademicTerm            @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
+  classroom  AcademicClass?          @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
+  subject    AcademicSubject?        @relation(fields: [schoolId, subjectId], references: [schoolId, id], onDelete: Restrict)
+  offering   AcademicSubjectOffering? @relation(fields: [schoolId, termId, classId, subjectId], references: [schoolId, termId, classId, subjectId], onDelete: Restrict, map: "academic_term_grading_offering_fkey")
+  assessment AcademicAssessmentScheme? @relation(fields: [schoolId, assessmentSchemeId], references: [schoolId, id], onDelete: Restrict, map: "academic_term_grading_assessment_fkey")
+  grading    AcademicGradingScheme?  @relation(fields: [schoolId, gradingSchemeId], references: [schoolId, id], onDelete: Restrict)
+
+  @@unique([schoolId, termId, classId, subjectId], map: "academic_term_grading_scope_key")
+  @@map("academic_term_grading")
 }
 
 model AcademicTeachingAssignment {

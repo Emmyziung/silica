@@ -55,7 +55,7 @@ function calendarClient(
   const token = csrfTokenService.issue({ audience: origin, sessionId });
   const cookies = [`${csrfCookieName(env.NODE_ENV)}=${token}`];
   if (issued) cookies.push(`${sessionCookieName(env.NODE_ENV)}=${issued.token}`);
-  return (method: "get" | "post" | "patch", path: string) => client[method](`/api/v1/academic${path}`)
+  return (method: "get" | "post" | "patch" | "put", path: string) => client[method](`/api/v1/academic${path}`)
     .set("x-school-slug", school.slug).set("origin", origin).set("sec-fetch-site", "same-origin")
     .set("cookie", cookies.join("; ")).set("x-csrf-token", token);
 }
@@ -130,6 +130,132 @@ describe("academic periods", () => {
       await calendarClient(school, "TEACHER")("get", "/sessions").expect(403);
     } finally {
       await managementDatabase.school.delete({ where: { id: school.id } });
+    }
+  });
+});
+
+async function gradingOfferingFixture(schoolId: string, transaction: TenantTransaction) {
+  const session = await transaction.academicSession.create({ data: {
+    schoolId, name: period.name, startsOn: new Date(period.startsOn), endsOn: new Date(period.endsOn),
+  } });
+  const term = await transaction.academicTerm.create({ data: {
+    schoolId, academicSessionId: session.id, name: firstTerm.name,
+    startsOn: new Date(firstTerm.startsOn), endsOn: new Date(firstTerm.endsOn),
+  } });
+  const classroom = await transaction.academicClass.create({ data: { schoolId, name: "JSS 1A" } });
+  const subject = await transaction.academicSubject.create({ data: { schoolId, name: "Art" } });
+  return transaction.academicSubjectOffering.create({ data: {
+    schoolId, termId: term.id, classId: classroom.id, subjectId: subject.id,
+  } });
+}
+
+describe("assessment and grading configuration", () => {
+  const assessment = { name: "School assessment", components: [{ key: "exam", name: "Exam", maximum: 100 }] };
+  const grading = {
+    name: "School grading", passMark: 50, bands: [{ label: "A", minimum: 70 }, { label: "B", minimum: 50 }, { label: "F", minimum: 0 }],
+  };
+  const scores = [{ componentKey: "exam", score: 75 }];
+
+  async function publish(api: ReturnType<typeof calendarClient>, kind: "assessment" | "grading", data: object) {
+    const draft = await api("post", `/${kind}-schemes`).send(data).expect(201);
+    const id: string = draft.body.data.id;
+    await api("post", `/${kind}-schemes/${id}/publish`).send({}).expect(200);
+    return id;
+  }
+
+  it("resolves each rule independently through class, subject, and offering overrides", async () => {
+    await inTestSchool(async (school, transaction) => {
+      const { termId, classId, subjectId } = await gradingOfferingFixture(school.id, transaction);
+      const api = calendarClient(school);
+      const path = `/terms/${termId}/grading-configuration`;
+      const preview = (submitted = scores) => api("post", `/terms/${termId}/grading-preview`).send({ classId, subjectId, scores: submitted });
+      await preview().expect(409);
+      await api("post", "/assessment-schemes").send({ name: "Invalid", components: [
+        { key: "exam", name: "Exam", maximum: 90 },
+      ] }).expect(400);
+      const schoolGrading = await publish(api, "grading", grading);
+      const draft = await api("post", "/assessment-schemes").send(assessment).expect(201);
+      const schoolAssessment: string = draft.body.data.id;
+      const defaults = { assessmentSchemeId: schoolAssessment, gradingSchemeId: schoolGrading };
+      await api("put", path).send(defaults).expect(409);
+      await api("put", `/assessment-schemes/${schoolAssessment}`).send({ ...assessment, name: "Published rules" }).expect(200);
+      await api("post", `/assessment-schemes/${schoolAssessment}/publish`).send({}).expect(200);
+      await api("put", `/assessment-schemes/${schoolAssessment}`).send(assessment).expect(409);
+      await transaction.$executeRaw`SAVEPOINT published_scheme_immutability`;
+      await expect(transaction.academicAssessmentScheme.update({
+        where: { id: schoolAssessment }, data: { name: "Attempted database edit" },
+      })).rejects.toThrow(/immutable/u);
+      await transaction.$executeRaw`ROLLBACK TO SAVEPOINT published_scheme_immutability`;
+      await api("put", path).send(defaults).expect(200);
+      const initial = await preview().expect(200);
+      expect(initial.body.data).toMatchObject({ rules: { assessment: { source: "SCHOOL" }, grading: { source: "SCHOOL" } }, result: { total: 75, grade: "A" } });
+
+      const classGrading = await publish(api, "grading", { ...grading, name: "Class grading", bands: [
+        { label: "A", minimum: 80 }, { label: "B", minimum: 50 }, { label: "F", minimum: 0 },
+      ] });
+      const subjectAssessment = await publish(api, "assessment", { ...assessment, name: "Art assessment" });
+      await api("put", path).send({ classId, assessmentSchemeId: schoolAssessment, gradingSchemeId: classGrading }).expect(200);
+      await api("put", path).send({ subjectId, assessmentSchemeId: subjectAssessment, gradingSchemeId: null }).expect(200);
+      const mixed = await preview().expect(200);
+      expect(mixed.body.data).toMatchObject({ rules: {
+        assessment: { id: subjectAssessment, source: "SUBJECT" }, grading: { id: classGrading, source: "CLASS" },
+      }, result: { total: 75, grade: "B" } });
+
+      await api("put", path).send({ classId, subjectId, ...defaults }).expect(200);
+      const effective = await api("get", `${path}/effective?classId=${classId}&subjectId=${subjectId}`).expect(200);
+      expect(effective.body.data).toMatchObject({ assessment: { source: "CLASS_SUBJECT" }, grading: { source: "CLASS_SUBJECT" } });
+      await api("put", path).send({ classId, subjectId, assessmentSchemeId: null, gradingSchemeId: null }).expect(200);
+      expect((await preview([]).expect(200)).body.data.result).toMatchObject({ status: "INCOMPLETE", grade: null });
+      await preview([{ componentKey: "unknown", score: 10 }]).expect(400);
+
+      await api("post", `/terms/${termId}/activate`).send({}).expect(200);
+      const newVersion = await publish(api, "assessment", { ...assessment, name: "Published rules" });
+      expect(newVersion).not.toBe(schoolAssessment);
+      await api("put", path).send({ ...defaults, assessmentSchemeId: newVersion }).expect(200);
+      const prior = await api("get", `/assessment-schemes/${schoolAssessment}`).expect(200);
+      expect(prior.body.data).toMatchObject({ name: "Published rules", components: assessment.components });
+      await api("post", `/terms/${termId}/close`).send({}).expect(200);
+      await api("put", path).send(defaults).expect(409);
+      expect((await preview().expect(200)).body.data.result.grade).toBe("B");
+      await calendarClient(school, "TEACHER")("get", "/grading-schemes").expect(403);
+    });
+  });
+
+  it("uses each school's scheme and keeps the other school's scheme out of reads and writes", async () => {
+    const otherSchool = await temporarySchool();
+    try {
+      await inTestSchool(async (school, transaction) => {
+        const firstApi = calendarClient(school);
+        const first = await gradingOfferingFixture(school.id, transaction);
+        const firstGrading = await publish(firstApi, "grading", grading);
+        const firstAssessment = await publish(firstApi, "assessment", assessment);
+        await firstApi("put", `/terms/${first.termId}/grading-configuration`)
+          .send({ assessmentSchemeId: firstAssessment, gradingSchemeId: firstGrading }).expect(200);
+        const firstResult = await firstApi("post", `/terms/${first.termId}/grading-preview`)
+          .send({ classId: first.classId, subjectId: first.subjectId, scores }).expect(200);
+        expect(firstResult.body.data.result.grade).toBe("A");
+
+        // Use the same transaction so uncommitted records from both schools are visible to RLS.
+        await transaction.$queryRaw`SELECT set_config('app.current_tenant_id', ${otherSchool.id}, true)`;
+        testTransactions.set(otherSchool.id, transaction);
+        const secondApi = calendarClient(otherSchool);
+        const second = await gradingOfferingFixture(otherSchool.id, transaction);
+        const secondGrading = await publish(secondApi, "grading", { ...grading, bands: [
+          { label: "A", minimum: 80 }, { label: "B", minimum: 0 },
+        ] });
+        const secondAssessment = await publish(secondApi, "assessment", assessment);
+        const secondPath = `/terms/${second.termId}/grading-configuration`;
+        await secondApi("get", `/grading-schemes/${firstGrading}`).expect(404);
+        await secondApi("put", secondPath).send({ assessmentSchemeId: secondAssessment, gradingSchemeId: firstGrading }).expect(404);
+        await secondApi("put", secondPath).send({ assessmentSchemeId: secondAssessment, gradingSchemeId: secondGrading }).expect(200);
+        const result = await secondApi("post", `/terms/${second.termId}/grading-preview`)
+          .send({ classId: second.classId, subjectId: second.subjectId, scores }).expect(200);
+        expect(result.body.data.result.grade).toBe("B");
+        expect(await transaction.academicGradingScheme.findMany({ select: { id: true } })).toEqual([{ id: secondGrading }]);
+      });
+    } finally {
+      testTransactions.delete(otherSchool.id);
+      await managementDatabase.school.delete({ where: { id: otherSchool.id } });
     }
   });
 });
