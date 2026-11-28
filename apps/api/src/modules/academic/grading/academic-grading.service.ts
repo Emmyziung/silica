@@ -15,6 +15,12 @@ import { calculateAcademicResult, InvalidAcademicScores } from "./calculate-acad
 
 const specificity = ["CLASS_SUBJECT", "SUBJECT", "CLASS", "SCHOOL"] as const;
 
+export class AcademicGradingUnavailableError extends ConflictError {
+  constructor() {
+    super({ message: "Configure both assessment and grading rules for this offering." });
+  }
+}
+
 function ruleSource({ classId, subjectId }: { classId: string | null; subjectId: string | null }): typeof specificity[number] {
   if (classId && subjectId) return "CLASS_SUBJECT";
   if (subjectId) return "SUBJECT";
@@ -54,13 +60,23 @@ export function listAcademicGrading(schoolId: string, termId: string, page: Acad
 export async function resolveAcademicGrading(db: TenantTransaction, schoolId: string, termId: string, offering: GradingOffering) {
   const repository = new AcademicGradingRepository(db, schoolId, termId);
   const { id: offeringId } = requireAcademicRecord(await repository.offering(offering));
+  const pin = await repository.pinned(offeringId);
+  if (pin) {
+    return {
+      offeringId,
+      assessment: { id: pin.assessment.id, name: pin.assessment.name, source: pin.assessmentSource,
+        ...assessmentDefinitionSchema.parse(pin.assessment.definition) },
+      grading: { id: pin.grading.id, name: pin.grading.name, source: pin.gradingSource,
+        ...gradingDefinitionSchema.parse(pin.grading.definition) },
+    };
+  }
   const candidates = await repository.candidates(offering);
   const ordered = candidates.map((candidate) => ({ ...candidate, source: ruleSource(candidate) }))
     .sort((a, b) => specificity.indexOf(a.source) - specificity.indexOf(b.source));
   const assessment = ordered.find((candidate) => candidate.assessment?.publishedAt);
   const grading = ordered.find((candidate) => candidate.grading?.publishedAt);
   if (!assessment?.assessment || !grading?.grading) {
-    throw new ConflictError({ message: "Configure both assessment and grading rules for this offering." });
+    throw new AcademicGradingUnavailableError();
   }
   return {
     offeringId,

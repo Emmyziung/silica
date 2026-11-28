@@ -35,7 +35,7 @@ export default defineConfig({
       TENANT_APP_ORIGIN_TEMPLATE: "http://{schoolSlug}.localhost:3000",
       DATABASE_URL: testDatabaseUrl,
       MANAGEMENT_DATABASE_URL: testManagementDatabaseUrl,
-      LOG_LEVEL: "silent",
+      LOG_LEVEL: process.env.SILICA_DISPOSABLE_TEST_DB === "1" ? "error" : "silent",
       NODE_ENV: "test",
     },
     fileParallelism: false,

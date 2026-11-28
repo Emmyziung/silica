@@ -1,0 +1,52 @@
+import { Router, type RequestHandler } from "express";
+
+import { requireJsonContentType } from "../../../middleware/require-json.js";
+import { listResponse, successResponse } from "../../../shared/http/api-response.js";
+import { createCsrfProtection } from "../../auth/csrf/csrf.middleware.js";
+import { authenticatedCsrfBinding, platformCsrfOrigin } from "../../auth/csrf/csrf-origin.js";
+import { authenticatedContext, requireRoles } from "../../auth/sessions/session.middleware.js";
+import { academicActor } from "../academic-context.js";
+import { academicIdSchema, emptyActionSchema, pageSchema } from "../academic.schema.js";
+import { academicCreditGrantSchema } from "./academic-credit.schema.js";
+import {
+  academicCreditBalance, changeAcademicCreditActivation, listAcademicCreditActivations, recordAcademicCreditGrant,
+} from "./academic-credit.service.js";
+
+export function createPlatformAcademicCreditRouter(authenticate: RequestHandler): Router {
+  const router = Router();
+  router.post("/schools/:schoolId/terms/:termId/credit-grants", authenticate, requireRoles("PLATFORM_ADMIN"),
+    createCsrfProtection(authenticatedCsrfBinding(platformCsrfOrigin)), requireJsonContentType, async (request, response) => {
+      const { grant, created } = await recordAcademicCreditGrant(authenticatedContext(request),
+        academicIdSchema.parse(request.params.schoolId), academicIdSchema.parse(request.params.termId),
+        academicCreditGrantSchema.parse(request.body), typeof request.id === "string" ? request.id : undefined);
+      response.status(created ? 201 : 200).json(successResponse(grant));
+    });
+  return router;
+}
+
+export function createAcademicCreditRouter(): Router {
+  const router = Router();
+  router.get("/terms/:termId/credits", async (request, response) => {
+    const balance = await academicCreditBalance(academicActor(request).schoolId, academicIdSchema.parse(request.params.termId));
+    response.json(successResponse(balance));
+  });
+  router.get("/terms/:termId/credits/students", async (request, response) => {
+    const page = pageSchema.parse(request.query);
+    const { records, total } = await listAcademicCreditActivations(academicActor(request).schoolId,
+      academicIdSchema.parse(request.params.termId), page);
+    response.json(listResponse(records, { ...page, total }));
+  });
+  const path = "/terms/:termId/credits/students/:studentId";
+  router.put(path, requireJsonContentType, async (request, response) => {
+    emptyActionSchema.parse(request.body);
+    const activation = await changeAcademicCreditActivation(academicActor(request), academicIdSchema.parse(request.params.termId),
+      academicIdSchema.parse(request.params.studentId), true);
+    response.json(successResponse(activation));
+  });
+  router.delete(path, async (request, response) => {
+    await changeAcademicCreditActivation(academicActor(request), academicIdSchema.parse(request.params.termId),
+      academicIdSchema.parse(request.params.studentId), false);
+    response.status(204).end();
+  });
+  return router;
+}

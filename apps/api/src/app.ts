@@ -14,6 +14,8 @@ import { requestLogger } from "./middleware/request-logger.js";
 import { createTenantResolver } from "./middleware/resolve-tenant.js";
 import { createProxyTrust, validateForwardedHeaders } from "./middleware/trusted-proxy.js";
 import { createAcademicRouter } from "./modules/academic/academic.routes.js";
+import { createPlatformAcademicCreditRouter } from "./modules/academic/credits/academic-credit.routes.js";
+import { createAcademicResultRouter } from "./modules/academic/results/academic-result.routes.js";
 import { createPostmarkWebhookRouter } from "./modules/email/postmark-webhook.routes.js";
 import { createCsrfTokenController } from "./modules/auth/csrf/csrf.controller.js";
 import { createCredentialRouter } from "./modules/auth/credentials/credential.routes.js";
@@ -147,6 +149,7 @@ export function createApp(options: AppOptions = {}): Express {
     }),
     createSchoolApprovalRouter(platformCsrfOrigin, platformAuthentication),
     createSchoolSuspensionRouter(platformCsrfOrigin, platformAuthentication),
+    createPlatformAcademicCreditRouter(platformAuthentication),
     notFoundHandler,
   );
   app.use(
@@ -184,6 +187,7 @@ export function createApp(options: AppOptions = {}): Express {
       authenticate: tenantAuthentication,
     }),
     createTenantUserRouter(tenantCsrfOrigin, tenantAuthentication),
+    createAcademicResultRouter(tenantAuthentication),
     createAcademicRouter(tenantAuthentication),
     createSchoolRouter(tenantAuthentication),
   );

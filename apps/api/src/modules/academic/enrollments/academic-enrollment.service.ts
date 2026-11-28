@@ -1,18 +1,18 @@
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { ConflictError } from "../../../shared/errors/http-errors.js";
+import type { AcademicAuditActor } from "../academic-audit.js";
 import { requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import { AcademicCatalogRepository } from "../catalog/academic-catalog.repository.js";
 import { lockUsableCatalogEntry } from "../catalog/academic-catalog.service.js";
 import { AcademicPeriodRepository } from "../periods/academic-period.repository.js";
 import { lockEditableTerm } from "../periods/academic-period.service.js";
+import { transferAcademicResults } from "../results/academic-result-transfer.js";
 import { AcademicStudentRepository } from "../students/academic-student.repository.js";
 import { AcademicEnrollmentRepository } from "./academic-enrollment.repository.js";
 import type { EnrollmentInput, EnrollmentList } from "./academic-enrollment.schema.js";
 
-interface EnrollmentScope {
-  schoolId: string;
+interface EnrollmentScope extends AcademicAuditActor {
   termId: string;
-  userId: string;
 }
 
 export function createAcademicEnrollment({ schoolId, termId, userId }: EnrollmentScope, input: EnrollmentInput) {
@@ -24,17 +24,20 @@ export function createAcademicEnrollment({ schoolId, termId, userId }: Enrollmen
   });
 }
 
-export function transferAcademicEnrollment({ schoolId, termId, userId }: EnrollmentScope, id: string, classId: string) {
+export function transferAcademicEnrollment(scope: EnrollmentScope, id: string, classId: string) {
+  const { schoolId, termId, userId } = scope;
   return writeAcademicRecord(schoolId, async (db) => {
     await lockEditableTerm(db, schoolId, termId);
     const repository = new AcademicEnrollmentRepository(db, schoolId, termId);
     const previous = requireAcademicRecord(await repository.enrollment(id));
     if (previous.endedAt) throw new ConflictError({ message: "The enrollment has already ended." });
-    if (previous.classId === classId) return previous;
+    if (previous.classId === classId) return { ...previous, resultTransfer: [] };
     await lockUsableCatalogEntry(db, schoolId, "classes", classId);
     const changedAt = new Date(Math.max(Date.now(), previous.startedAt.getTime()));
     await repository.end(id, changedAt, userId);
-    return repository.create({ classId, studentId: previous.studentId, startedAt: changedAt, startedById: userId });
+    const enrollment = await repository.create({ classId, studentId: previous.studentId, startedAt: changedAt, startedById: userId });
+    const resultTransfer = await transferAcademicResults(db, scope, termId, previous.id, enrollment);
+    return { ...enrollment, resultTransfer };
   });
 }
 
