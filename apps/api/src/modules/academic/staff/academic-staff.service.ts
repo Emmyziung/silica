@@ -1,7 +1,7 @@
 import type { UserRole, UserStatus } from "../../../generated/prisma/enums.js";
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { ConflictError } from "../../../shared/errors/http-errors.js";
-import { requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
+import { lockAcademicAccount, requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import type { AcademicPage } from "../academic.schema.js";
 import { AcademicStaffRepository } from "./academic-staff.repository.js";
 import type { AcademicStaffInput } from "./academic-staff.schema.js";
@@ -15,7 +15,7 @@ export function requireEligibleTeachingAccount({ role, status }: { role: UserRol
 export function createAcademicStaff(schoolId: string, input: AcademicStaffInput) {
   return writeAcademicRecord(schoolId, async (db) => {
     const repository = new AcademicStaffRepository(db, schoolId);
-    requireEligibleTeachingAccount(requireAcademicRecord(await repository.lockAccount(input.userId)));
+    requireEligibleTeachingAccount(requireAcademicRecord(await lockAcademicAccount(db, schoolId, input.userId)));
     return repository.create(input);
   });
 }

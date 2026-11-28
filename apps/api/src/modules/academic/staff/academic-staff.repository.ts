@@ -7,14 +7,6 @@ const fields = { id: true, userId: true, displayName: true } as const;
 export class AcademicStaffRepository {
   constructor(private readonly db: TenantTransaction, private readonly schoolId: string) {}
 
-  async lockAccount(id: string) {
-    await this.db.$queryRaw`
-      SELECT id FROM public.users
-       WHERE school_id = ${this.schoolId}::uuid AND id = ${id}::uuid FOR SHARE
-    `;
-    return this.db.user.findFirst({ where: { schoolId: this.schoolId, id }, select: { role: true, status: true } });
-  }
-
   staff(id: string) {
     return this.db.academicStaff.findUnique({
       where: { schoolId_id: { schoolId: this.schoolId, id } }, select: fields,

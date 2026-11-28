@@ -1,6 +1,6 @@
 import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { ConflictError } from "../../../shared/errors/http-errors.js";
-import { requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
+import { lockAcademicAccount, requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import { AcademicCatalogRepository } from "../catalog/academic-catalog.repository.js";
 import { lockUsableCatalogEntry } from "../catalog/academic-catalog.service.js";
 import { AcademicPeriodRepository } from "../periods/academic-period.repository.js";
@@ -19,7 +19,7 @@ interface AssignmentScope {
 async function requireAssignableStaff(db: TenantTransaction, schoolId: string, staffId: string) {
   const repository = new AcademicStaffRepository(db, schoolId);
   const staff = requireAcademicRecord(await repository.staff(staffId));
-  requireEligibleTeachingAccount(requireAcademicRecord(await repository.lockAccount(staff.userId)));
+  requireEligibleTeachingAccount(requireAcademicRecord(await lockAcademicAccount(db, schoolId, staff.userId)));
 }
 
 export function createClassTeacher({ schoolId, termId, userId }: AssignmentScope, input: ClassTeacherInput) {

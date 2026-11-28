@@ -87,8 +87,8 @@ Implement and test these modules:
 4. [x] Subjects
 5. [x] Teachers
 6. [x] Teacher → class/subject assignments
-7. [ ] Students
-8. [ ] Student enrollments
+7. [x] Students
+8. [x] Student enrollments
 
 Preserve historical relationships through enrollment/assignment records rather than overwriting history.
 

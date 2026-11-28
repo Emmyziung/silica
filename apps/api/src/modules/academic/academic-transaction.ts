@@ -9,6 +9,14 @@ export function requireAcademicRecord<T>(record: T | null): T {
   return record;
 }
 
+export async function lockAcademicAccount(db: TenantTransaction, schoolId: string, id: string) {
+  await db.$queryRaw`
+    SELECT id FROM public.users
+     WHERE school_id = ${schoolId}::uuid AND id = ${id}::uuid FOR SHARE
+  `;
+  return db.user.findFirst({ where: { schoolId, id }, select: { role: true, status: true } });
+}
+
 export async function writeAcademicRecord<T>(
   schoolId: string,
   operation: (transaction: TenantTransaction) => Promise<T>,
