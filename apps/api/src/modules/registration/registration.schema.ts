@@ -50,6 +50,11 @@ export const verifiedPublicRequestSchema = z
   .object({ csrfVerified: z.literal(true) })
   .strict();
 
+export const resendSchoolVerificationSchema = z.strictObject({
+  schoolSlug: schoolSlugSchema,
+  email: userEmailSchema,
+});
+
 export type PublicSchoolRegistrationInput = z.infer<
   typeof publicSchoolRegistrationSchema
 >;

@@ -90,6 +90,7 @@ describe("API application", () => {
   it.each([
     ["patch", "/api/v1/users/4d019e53-57ea-4635-8f50-9ea24c3c4c47/role"],
     ["post", "/api/v1/users/4d019e53-57ea-4635-8f50-9ea24c3c4c47/suspend"],
+    ["post", "/api/v1/users/4d019e53-57ea-4635-8f50-9ea24c3c4c47/resend-activation"],
     ["post", "/api/v1/platform/schools/08aa471e-1323-4eff-b729-251ee0ef9870/suspend"],
   ] as const)("requires authentication for %s %s", async (method, path) => {
     const app = createApp({

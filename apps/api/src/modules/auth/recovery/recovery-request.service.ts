@@ -1,5 +1,4 @@
 import { performance } from "node:perf_hooks";
-import { setTimeout } from "node:timers/promises";
 
 import { z } from "zod";
 
@@ -16,6 +15,7 @@ import {
   type AuthenticationChallengeService,
 } from "../challenges/authentication-challenge.service.js";
 import { authenticationFlowService, type AuthenticationFlowService } from "../flows/authentication-flow.service.js";
+import { waitForPublicAuthResponse } from "../public-auth-response-floor.js";
 import {
   recoveryRequestRepository,
   type RecoveryRequestRepository,
@@ -24,7 +24,6 @@ import {
 
 const recoveryRequestSchema = z.object({ email: userEmailSchema }).strict();
 const ACCEPTED_RESPONSE = Object.freeze({ status: "RECOVERY_REQUEST_ACCEPTED" as const });
-const RESPONSE_FLOOR_MILLISECONDS = 150;
 
 interface RecoveryRequestDependencies {
   repository: Pick<RecoveryRequestRepository, "request">;
@@ -84,10 +83,7 @@ export class RecoveryRequestService {
       });
     });
 
-    const remaining = RESPONSE_FLOOR_MILLISECONDS - (performance.now() - startedAt);
-    if (remaining > 0) {
-      await setTimeout(remaining);
-    }
+    await waitForPublicAuthResponse(startedAt);
     return ACCEPTED_RESPONSE;
   }
 }

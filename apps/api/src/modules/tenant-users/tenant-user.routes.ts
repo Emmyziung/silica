@@ -15,6 +15,7 @@ import {
 } from "../auth/sessions/session.middleware.js";
 import {
   createAccountActivationController,
+  createTenantUserActivationResendController,
   createTenantUserInvitationController,
 } from "./tenant-user.controller.js";
 import { tenantUserService, type TenantUserService } from "./tenant-user.service.js";
@@ -42,6 +43,7 @@ export function createTenantUserRouter(
   authenticate: RequestHandler,
   service: Pick<TenantUserService, "invite"> = tenantUserService,
   access: Pick<TenantUserAccessService, "suspend" | "changeRole"> = tenantUserAccessService,
+  resend: Pick<TenantUserService, "resendActivation"> = tenantUserService,
 ): Router {
   const router = Router();
   const csrf = createCsrfProtection(authenticatedCsrfBinding(resolveOrigin));
@@ -63,6 +65,10 @@ export function createTenantUserRouter(
     },
     authenticate, csrf, requireJsonContentType, administrators,
   ];
+  router.post("/users/:userId/resend-activation", ...sensitiveChange, (request, _response, next) => {
+    z.strictObject({}).parse(request.body);
+    next();
+  }, createTenantUserActivationResendController(resend));
   router.post("/users/:userId/suspend", ...sensitiveChange, async (request, response) => {
     z.strictObject({}).parse(request.body);
     const result = await access.suspend(request.params.userId, authenticatedContext(request));

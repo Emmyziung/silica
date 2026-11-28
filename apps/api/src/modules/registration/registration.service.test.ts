@@ -32,6 +32,7 @@ function createDependencies() {
   const consumeChallenge = vi.fn().mockResolvedValue({});
   const consumeFlow = vi.fn().mockResolvedValue({});
   const repository = {
+    resendVerification: vi.fn(),
     createPending: vi.fn(
       async (
         _input: unknown,

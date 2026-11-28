@@ -96,3 +96,17 @@ export function createTenantUserInvitationController(
     }
   };
 }
+
+export function createTenantUserActivationResendController(
+  service: Pick<TenantUserService, "resendActivation"> = tenantUserService,
+): RequestHandler {
+  return async (request, response, next) => {
+    try {
+      const { userId, schoolId, sessionId } = authenticatedContext(request);
+      const result = await service.resendActivation(request.params.userId, { actorUserId: userId, schoolId, sessionId });
+      response.status(202).json(successResponse(result));
+    } catch (error: unknown) {
+      next(tenantUserHttpError(error));
+    }
+  };
+}

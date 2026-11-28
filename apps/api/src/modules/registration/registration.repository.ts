@@ -27,12 +27,20 @@ export interface SchoolEmailVerificationContext {
   administratorEmail: string;
 }
 
+export interface SchoolVerificationRecipient extends SchoolEmailVerificationContext {
+  schoolName: string;
+}
+
 export interface SchoolRegistrationRepository {
   createPending(
     input: CreatePendingRegistrationInput,
     createVerification: (
       transaction: Prisma.TransactionClient,
     ) => Promise<void>,
+  ): Promise<void>;
+  resendVerification(
+    input: { schoolSlug: string; email: string; requestedAt: Date },
+    queueVerification: (recipient: SchoolVerificationRecipient, transaction: Prisma.TransactionClient) => Promise<void>,
   ): Promise<void>;
   verifyEmail(
     input: { flowId: string; challengeId: string; verifiedAt: Date },
@@ -133,6 +141,13 @@ export class PrismaSchoolRegistrationRepository
     ) => Promise<void>,
   ): Promise<SchoolEmailVerificationContext> {
     const result = await this.runTransaction(async (transaction) => {
+      // Verification and resend lock the school before locking its administrator or proof.
+      await transaction.$queryRaw`
+        SELECT school.id FROM public.schools AS school
+        JOIN public.authentication_flows AS flow ON flow.school_id = school.id
+        WHERE flow.id = ${input.flowId}::uuid
+        FOR UPDATE OF school
+      `;
       const rows = await transaction.$queryRaw<PendingVerificationRow[]>`
         SELECT
           school."id" AS "schoolId",
@@ -153,7 +168,7 @@ export class PrismaSchoolRegistrationRepository
           ON school."id" = flow."school_id"
         WHERE flow."id" = ${input.flowId}::uuid
           AND challenge."id" = ${input.challengeId}::uuid
-        FOR UPDATE OF school, administrator, flow, challenge
+        FOR UPDATE OF administrator
       `;
       const row = rows[0];
 
@@ -231,6 +246,41 @@ export class PrismaSchoolRegistrationRepository
       throw new InvalidSchoolEmailVerificationError();
     }
     return result;
+  }
+
+  async resendVerification(
+    input: { schoolSlug: string; email: string; requestedAt: Date },
+    queueVerification: (recipient: SchoolVerificationRecipient, transaction: Prisma.TransactionClient) => Promise<void>,
+  ): Promise<void> {
+    await this.runTransaction(async (transaction) => {
+      const [school] = await transaction.$queryRaw<{ id: string; name: string; administratorId: string }[]>`
+        SELECT school.id, school.name, school.initial_administrator_id AS "administratorId" FROM public.schools AS school
+         WHERE school.slug = ${input.schoolSlug} AND school.status = 'PENDING_EMAIL_VERIFICATION'
+           AND EXISTS (SELECT 1 FROM public.users AS administrator
+                        WHERE administrator.id = school.initial_administrator_id
+                          AND administrator.school_id = school.id AND administrator.normalized_email = ${input.email})
+         FOR UPDATE
+      `;
+      if (!school) return;
+
+      const [administrator] = await transaction.$queryRaw<{ email: string }[]>`
+        SELECT normalized_email AS email FROM public.users
+         WHERE id = ${school.administratorId}::uuid AND school_id = ${school.id}::uuid
+           AND normalized_email = ${input.email} AND role = 'SCHOOL_ADMIN'
+           AND status = 'PENDING_VERIFICATION' AND email_verified_at IS NULL
+         FOR UPDATE
+      `;
+      if (!administrator) return;
+
+      await queueVerification({
+        schoolId: school.id, schoolName: school.name, administratorId: school.administratorId,
+        administratorEmail: administrator.email,
+      }, transaction);
+      await transaction.securityEvent.create({ data: {
+        schoolId: school.id, subjectUserId: school.administratorId,
+        eventType: "school.registration_email_resent", outcome: "SUCCESS", createdAt: input.requestedAt,
+      } });
+    });
   }
 }
 

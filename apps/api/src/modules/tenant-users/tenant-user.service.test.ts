@@ -35,6 +35,7 @@ function createDependencies() {
   const consumeChallenge = vi.fn().mockResolvedValue({});
   const consumeFlow = vi.fn().mockResolvedValue({});
   const repository = {
+    resendActivation: vi.fn(),
     createInvited: vi.fn(
       async (
         _input: unknown,
