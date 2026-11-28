@@ -128,6 +128,8 @@ model School {
   securityEvents           SecurityEvent[]
   academicSessions         AcademicSession[]
   academicTerms            AcademicTerm[]
+  academicClasses          AcademicClass[]
+  academicSubjects         AcademicSubject[]
 
   @@index([status])
   @@map("schools")
@@ -163,6 +165,32 @@ model AcademicTerm {
   @@unique([schoolId, id])
   @@unique([schoolId, academicSessionId, name])
   @@map("academic_terms")
+}
+
+model AcademicClass {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId   String    @map("school_id") @db.Uuid
+  name       String    @db.VarChar(100)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@map("academic_classes")
+}
+
+model AcademicSubject {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId   String    @map("school_id") @db.Uuid
+  name       String    @db.VarChar(100)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@unique([schoolId, id])
+  @@unique([schoolId, name])
+  @@map("academic_subjects")
 }
 
 model User {
