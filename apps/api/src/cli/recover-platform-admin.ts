@@ -56,11 +56,11 @@ async function run(): Promise<void> {
   ].join("\n"));
 }
 
-run().catch((error: unknown) => {
+run().finally(disconnectDatabase).catch((error: unknown) => {
   const message = error instanceof PlatformAdminRecoveryDeniedError ||
     error instanceof CompromisedPasswordError || error instanceof PasswordScreeningUnavailableError
     ? error.message
     : "Platform administrator recovery could not be completed.";
   process.stderr.write(`${message}\n`);
   process.exitCode = 1;
-}).finally(disconnectDatabase);
+});

@@ -45,12 +45,11 @@ describe("Postmark email provider", () => {
     expect(body).toMatchObject({
       TrackOpens: false,
       TrackLinks: "None",
-      Metadata: {
-        outboxId: message.outboxId,
-        kind: message.kind,
-      },
     });
-    expect(JSON.stringify(body.Metadata)).not.toContain("secret");
+    expect(body.Metadata).toEqual({
+      outboxId: message.outboxId,
+      kind: message.kind,
+    });
     expect(JSON.stringify(body.TemplateModel)).toContain("flow_token=secret");
   });
 
