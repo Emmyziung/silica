@@ -1,4 +1,4 @@
-import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
+import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { BadRequestError, ConflictError } from "../../../shared/errors/http-errors.js";
 import type { AcademicPage } from "../academic.schema.js";
 import { requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
@@ -37,6 +37,12 @@ function requireDatesInSession(term: DateRange, session: DateRange): void {
   if (term.startsOn < session.startsOn || term.endsOn > session.endsOn) {
     throw new BadRequestError({ message: "Term dates must fall inside the academic session." });
   }
+}
+
+export async function lockEditableTerm(db: TenantTransaction, schoolId: string, id: string) {
+  const term = requireAcademicRecord(await new AcademicPeriodRepository(db, schoolId).lockTerm(id));
+  if (term.status === "CLOSED") throw new ConflictError({ message: "A closed term cannot be changed." });
+  return term;
 }
 
 export function createAcademicSession(schoolId: string, input: AcademicPeriodInput) {

@@ -3,7 +3,10 @@ import { Prisma, type PrismaClient } from "../../generated/prisma/client.js";
 export const tenantScopedTables = [
   "academic_classes",
   "academic_sessions",
+  "academic_staff",
+  "academic_subject_offerings",
   "academic_subjects",
+  "academic_teaching_assignments",
   "academic_terms",
   "authentication_challenges",
   "authentication_flows",
