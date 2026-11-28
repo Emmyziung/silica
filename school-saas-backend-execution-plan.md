@@ -81,8 +81,8 @@ module is marked complete.
 
 Implement and test these modules:
 
-1. [ ] Academic sessions
-2. [ ] Terms and term status
+1. [x] Academic sessions
+2. [x] Terms and term status
 3. [ ] Classes
 4. [ ] Subjects
 5. [ ] Teachers
