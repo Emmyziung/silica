@@ -1,5 +1,6 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { AuthenticationMfaMethod } from "../../../generated/prisma/enums.js";
+import { invalidateAuthenticationProofs } from "../flows/invalidate-authentication-proofs.js";
 
 export async function applyPasswordReset(
   transaction: Prisma.TransactionClient,
@@ -20,20 +21,7 @@ export async function applyPasswordReset(
        AND "school_id" IS NOT DISTINCT FROM ${schoolId}::uuid
        AND "revoked_at" IS NULL
   `;
-  await transaction.$executeRaw`
-    UPDATE "authentication_challenges"
-       SET "consumed_at" = GREATEST("created_at", ${resetAt})
-     WHERE "user_id" = ${userId}::uuid
-       AND "school_id" IS NOT DISTINCT FROM ${schoolId}::uuid
-       AND "consumed_at" IS NULL
-  `;
-  await transaction.$executeRaw`
-    UPDATE "authentication_flows"
-       SET "consumed_at" = GREATEST("created_at", ${resetAt})
-     WHERE "user_id" = ${userId}::uuid
-       AND "school_id" IS NOT DISTINCT FROM ${schoolId}::uuid
-       AND "consumed_at" IS NULL
-  `;
+  await invalidateAuthenticationProofs(transaction, subject, resetAt);
   await transaction.securityEvent.create({
     data: {
       schoolId,

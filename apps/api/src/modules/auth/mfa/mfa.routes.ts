@@ -3,6 +3,7 @@ import { Router } from "express";
 
 import { UserRole } from "../../../generated/prisma/enums.js";
 import { requireJsonContentType } from "../../../middleware/require-json.js";
+import { authenticatedCsrfBinding } from "../csrf/csrf-origin.js";
 import { createCsrfProtection } from "../csrf/csrf.middleware.js";
 import {
   createBeginFactorEnrollmentController,
@@ -36,13 +37,6 @@ import {
 type OriginResolver = (request: Request) => string;
 
 const noAuthenticationContext = () => null;
-
-function authenticatedCsrfBinding(resolveOrigin: OriginResolver) {
-  return (request: Request) => ({
-    audience: resolveOrigin(request),
-    sessionId: authenticatedContext(request).sessionId,
-  });
-}
 
 export function createPreauthenticationMfaRouter(options: {
   resolveOrigin: OriginResolver;

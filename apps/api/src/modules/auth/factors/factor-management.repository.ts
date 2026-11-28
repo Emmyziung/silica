@@ -5,6 +5,7 @@ import {
   UserStatus,
 } from "../../../generated/prisma/enums.js";
 import { lockSchoolStatus } from "../../../infrastructure/database/school-auth-lock.js";
+import { invalidateAuthenticationProofs } from "../flows/invalidate-authentication-proofs.js";
 import {
   SESSION_REVOCATION_REASONS,
 } from "../sessions/session.constants.js";
@@ -105,22 +106,7 @@ async function rotateAfterFactorChange(
   context: AuthenticatedRequestContext,
   changedAt: Date,
 ): Promise<IssuedSession> {
-  await transaction.$executeRaw`
-    UPDATE "authentication_challenges" AS challenge
-       SET "consumed_at" = GREATEST(challenge."created_at", ${changedAt})
-      FROM "authentication_flows" AS flow
-     WHERE challenge."flow_id" = flow."id"
-       AND flow."user_id" = ${context.userId}::uuid
-       AND flow."school_id" IS NOT DISTINCT FROM ${context.schoolId}::uuid
-       AND challenge."consumed_at" IS NULL
-  `;
-  await transaction.$executeRaw`
-    UPDATE "authentication_flows"
-       SET "consumed_at" = GREATEST("created_at", ${changedAt})
-     WHERE "user_id" = ${context.userId}::uuid
-       AND "school_id" IS NOT DISTINCT FROM ${context.schoolId}::uuid
-       AND "consumed_at" IS NULL
-  `;
+  await invalidateAuthenticationProofs(transaction, context, changedAt);
   await revokeOtherSessionRecords(
     transaction,
     context,

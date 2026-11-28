@@ -129,6 +129,9 @@ The authoritative checklist currently records:
   for teachers and students pass focused integration tests. Administrator
   reset requires the email proof and an enrolled passkey, a school TOTP code,
   or an unused recovery code. The platform operator CLI is `pnpm admin:recover`.
+  Signed-in password changes verify the current password, require recent MFA
+  for administrators, rotate the current session, and revoke other sessions
+  and outstanding authentication proofs.
 - Modules 7 and 8 — pending.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
@@ -209,8 +212,8 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Implement authenticated password changes and two-address email changes as
-   specified in Module 6. Reuse the session rotation and audit primitives.
+1. Implement authenticated email changes with confirmation at the new address
+   and notification at the previous address, as specified in Module 6.
 2. Implement user and school suspension and role-change revocation. Verify
    that old sessions and authentication proofs are invalidated at each boundary.
 3. Run the Module 6 gate and publish the checkpoint before moving to

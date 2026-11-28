@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { passwordProofSchema } from "../password/password.schema.js";
+
 export const stepUpRequestSchema = z
-  .object({ password: z.string().min(1).max(128) })
+  .object({ password: passwordProofSchema })
   .strict();
