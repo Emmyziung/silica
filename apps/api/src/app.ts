@@ -6,6 +6,7 @@ import express, {
 } from "express";
 
 import { env } from "./config/env.js";
+import { auditAuthorizationDenials } from "./middleware/audit-authorization.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { requestLogger } from "./middleware/request-logger.js";
@@ -30,6 +31,7 @@ import { createPasswordResetRouter } from "./modules/auth/recovery/password-rese
 import { platformRecoveryScope, tenantRecoveryScope } from "./modules/auth/recovery/recovery-request.controller.js";
 import { createRecoveryRequestRouter } from "./modules/auth/recovery/recovery-request.routes.js";
 import { createSessionRouter } from "./modules/auth/sessions/session.routes.js";
+import { boundaryAuditService, type BoundaryAuditor } from "./modules/auth/security-audit/boundary-audit.js";
 import {
   createSessionAuthentication,
   platformSessionSchool,
@@ -52,6 +54,7 @@ import { successResponse } from "./shared/http/api-response.js";
 interface AppOptions {
   allowDevelopmentTenantHeader?: boolean;
   authRateLimiter?: Pick<RateLimitService, "check">;
+  boundaryAudit?: BoundaryAuditor;
   platformAuthentication?: RequestHandler;
   schoolRepository?: SchoolRepository;
   tenantBaseDomain?: string;
@@ -60,7 +63,9 @@ interface AppOptions {
 
 export function createApp(options: AppOptions = {}): Express {
   const app = express();
+  const boundaryAudit = options.boundaryAudit ?? boundaryAuditService;
   const tenantResolver = createTenantResolver({
+    audit: boundaryAudit,
     allowDevelopmentHeader:
       options.allowDevelopmentTenantHeader ?? env.NODE_ENV === "development",
     schoolRepository: options.schoolRepository ?? schoolRepository,
@@ -68,9 +73,9 @@ export function createApp(options: AppOptions = {}): Express {
   });
   const platformAuthentication =
     options.platformAuthentication ??
-    createSessionAuthentication(platformSessionSchool);
+    createSessionAuthentication(platformSessionSchool, undefined, boundaryAudit);
   const tenantAuthentication =
-    options.tenantAuthentication ?? createSessionAuthentication(tenantSessionSchool);
+    options.tenantAuthentication ?? createSessionAuthentication(tenantSessionSchool, undefined, boundaryAudit);
   const publicRouter = express.Router();
   const publicCsrfBinding = csrfBindingForOrigin(platformCsrfOrigin);
   const rateLimits = createAuthRateLimits(options.authRateLimiter);
@@ -83,6 +88,12 @@ export function createApp(options: AppOptions = {}): Express {
 
   app.disable("x-powered-by");
   app.use(requestLogger);
+
+  app.use(
+    "/api/v1/webhooks",
+    createPostmarkWebhookRouter(undefined, boundaryAudit),
+    notFoundHandler,
+  );
   app.use(express.json({ limit: "100kb", strict: true }));
 
   app.get("/health", (_request: Request, response: Response) => {
@@ -93,11 +104,6 @@ export function createApp(options: AppOptions = {}): Express {
     );
   });
 
-  app.use(
-    "/api/v1/webhooks",
-    createPostmarkWebhookRouter(),
-    notFoundHandler,
-  );
   app.use("/api/v1/public", publicRouter, notFoundHandler);
   app.use(
     "/api/v1/platform",
@@ -169,6 +175,7 @@ export function createApp(options: AppOptions = {}): Express {
   );
 
   app.use(notFoundHandler);
+  app.use(auditAuthorizationDenials(boundaryAudit));
   app.use(errorHandler);
 
   return app;

@@ -8,7 +8,7 @@ import {
 } from "../../generated/prisma/enums.js";
 import { lockSchoolStatus } from "../../infrastructure/database/school-auth-lock.js";
 import { withTenantTransaction } from "../../infrastructure/database/tenant-transaction.js";
-import { NotFoundError } from "../../shared/errors/http-errors.js";
+import { ScopedResourceUnavailableError } from "../../shared/errors/http-errors.js";
 import { InvalidAuthenticationChallengeError } from "../auth/challenges/authentication-challenge.service.js";
 import {
   InvalidAccountActivationError,
@@ -259,7 +259,7 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
            AND password_hash IS NULL AND email_verified_at IS NULL
          FOR UPDATE
       `;
-      if (!target) throw new NotFoundError({ message: "The pending invitation was not found." });
+      if (!target) throw new ScopedResourceUnavailableError({ message: "The pending invitation was not found." });
       assertInvitationStepUp(authorization, target.role, input.createdAt);
 
       await queueActivation({

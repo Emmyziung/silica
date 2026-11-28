@@ -34,13 +34,17 @@ function createRepository() {
   } satisfies SchoolRepository;
 }
 
+function createSchoolTestApp(options: Parameters<typeof createApp>[0]) {
+  return createApp({ boundaryAudit: { record: async () => {} }, ...options });
+}
+
 describe("school tenant route", () => {
   it("returns the school resolved from the trusted development context", async () => {
     const schoolRepository = createRepository();
     schoolRepository.findActiveBySlug.mockResolvedValue(activeSchool);
 
     const response = await request(
-      createApp({
+      createSchoolTestApp({
         allowDevelopmentTenantHeader: true,
         schoolRepository,
         tenantAuthentication: authenticateTeacher,
@@ -60,11 +64,13 @@ describe("school tenant route", () => {
   it("returns the same safe response for an unknown school", async () => {
     const schoolRepository = createRepository();
     schoolRepository.findActiveBySlug.mockResolvedValue(null);
+    const record = vi.fn(async () => {});
 
     const response = await request(
-      createApp({
+      createSchoolTestApp({
         allowDevelopmentTenantHeader: true,
         schoolRepository,
+        boundaryAudit: { record },
       }),
     )
       .get("/api/v1/tenant")
@@ -79,13 +85,16 @@ describe("school tenant route", () => {
         requestId: "tenant-unknown-test",
       },
     });
+    expect(record).toHaveBeenCalledExactlyOnceWith({
+      reason: "tenant_unavailable", schoolId: null, address: expect.any(String),
+    });
   });
 
   it("rejects malformed tenant headers before querying the database", async () => {
     const schoolRepository = createRepository();
 
     await request(
-      createApp({
+      createSchoolTestApp({
         allowDevelopmentTenantHeader: true,
         schoolRepository,
       }),
@@ -101,7 +110,7 @@ describe("school tenant route", () => {
     const schoolRepository = createRepository();
 
     await request(
-      createApp({
+      createSchoolTestApp({
         allowDevelopmentTenantHeader: true,
         schoolRepository,
       }),
@@ -116,7 +125,7 @@ describe("school tenant route", () => {
     const schoolRepository = createRepository();
 
     await request(
-      createApp({
+      createSchoolTestApp({
         allowDevelopmentTenantHeader: false,
         schoolRepository,
       }),
@@ -132,7 +141,7 @@ describe("school tenant route", () => {
     const schoolRepository = createRepository();
     schoolRepository.findActiveBySlug.mockResolvedValue(activeSchool);
 
-    const app = createApp({
+    const app = createSchoolTestApp({
       allowDevelopmentTenantHeader: false,
       schoolRepository,
       tenantBaseDomain: "schools.example.test",
@@ -159,7 +168,7 @@ describe("school tenant route", () => {
 
   it("keeps public and platform namespaces outside tenant resolution", async () => {
     const schoolRepository = createRepository();
-    const app = createApp({
+    const app = createSchoolTestApp({
       allowDevelopmentTenantHeader: false,
       schoolRepository,
       tenantBaseDomain: "schools.example.test",

@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from "express";
 
+import { auditBoundaryDenial, type BoundaryAuditor } from "../modules/auth/security-audit/boundary-audit.js";
 import { tenantNotFoundError } from "../modules/schools/school.errors.js";
 import type { SchoolRepository } from "../modules/schools/school.repository.js";
 import { schoolSlugSchema } from "../modules/schools/school.schema.js";
@@ -7,6 +8,7 @@ import { schoolSlugSchema } from "../modules/schools/school.schema.js";
 export const DEVELOPMENT_TENANT_HEADER = "x-school-slug";
 
 interface TenantResolverOptions {
+  audit?: BoundaryAuditor;
   allowDevelopmentHeader: boolean;
   schoolRepository: SchoolRepository;
   tenantBaseDomain: string | undefined;
@@ -55,6 +57,7 @@ function slugFromTenantHostname(
 
 export function createTenantResolver({
   allowDevelopmentHeader,
+  audit,
   schoolRepository,
   tenantBaseDomain,
 }: TenantResolverOptions): RequestHandler {
@@ -65,6 +68,7 @@ export function createTenantResolver({
         slugFromTenantHostname(request, tenantBaseDomain);
 
       if (!slug) {
+        await auditBoundaryDenial(audit, request, "tenant_unresolved");
         next(tenantNotFoundError());
         return;
       }
@@ -72,6 +76,7 @@ export function createTenantResolver({
       const school = await schoolRepository.findActiveBySlug(slug);
 
       if (!school) {
+        await auditBoundaryDenial(audit, request, "tenant_unavailable");
         next(tenantNotFoundError());
         return;
       }

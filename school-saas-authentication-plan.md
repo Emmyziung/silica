@@ -16,7 +16,7 @@ The implementation uses PostgreSQL-backed opaque sessions, same-origin secure co
 - [x] Module 4 — Sessions, cookies, CSRF, and request identity
 - [x] Module 5 — Passkeys, TOTP, recovery codes, and step-up
 - [x] Module 6 — Recovery and security-sensitive changes
-- [ ] Module 7 — Authorization, throttling, and security auditing
+- [x] Module 7 — Authorization, throttling, and security auditing
 - [ ] Module 8 — Browser hardening and production readiness
 
 ## Module 1 — Identity, tenancy, and database enforcement

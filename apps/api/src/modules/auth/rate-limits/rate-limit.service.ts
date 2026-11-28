@@ -1,6 +1,6 @@
-import { env } from "../../../config/env.js";
-import { VersionedHmacKeyRing } from "../../../shared/crypto/versioned-hmac.js";
+import type { VersionedHmacKeyRing } from "../../../shared/crypto/versioned-hmac.js";
 import { canonicalRateLimitAddress } from "./rate-limit-ip.js";
+import { digestRequestIdentity, rateLimitKeyRing } from "./rate-limit-key.js";
 import { authRatePolicies, type RateLimitPolicy } from "./rate-limit.policies.js";
 import { rateLimitRepository, type RateLimitDecision, type RateLimitRepository } from "./rate-limit.repository.js";
 
@@ -33,13 +33,13 @@ interface RateLimitDependencies {
 export class RateLimitService {
   constructor(private readonly dependencies: RateLimitDependencies = {
     repository: rateLimitRepository,
-    keyRing: new VersionedHmacKeyRing(env.RATE_LIMIT_HMAC_KEYS ?? env.AUTH_CODE_HMAC_KEYS),
+    keyRing: rateLimitKeyRing,
     now: () => new Date(),
   }) {}
 
   async check(input: AuthRateLimitInput): Promise<RateLimitDecision> {
     const address = canonicalRateLimitAddress(input.address);
-    const ipDigest = this.digest("audit.ip", null, address);
+    const ipDigest = digestRequestIdentity(this.dependencies.keyRing, "audit.ip", null, address);
     const checkedAt = this.dependencies.now();
     const ipDecision = await this.charge(ipPolicies[input.operation], null, address, ipDigest, checkedAt);
     if ("retryAfterSeconds" in ipDecision || !input.account) return ipDecision;
@@ -56,16 +56,11 @@ export class RateLimitService {
       buckets: policies.map((policy) => {
         const start = Math.floor(observedAt.getTime() / policy.windowMs) * policy.windowMs;
         return {
-          policy, keyDigest: this.digest(policy.name, schoolId, identifier),
+          policy, keyDigest: digestRequestIdentity(this.dependencies.keyRing, policy.name, schoolId, identifier),
           windowStart: new Date(start), windowEnd: new Date(start + policy.windowMs),
         };
       }),
     });
-  }
-
-  private digest(policy: string, schoolId: string | null, identifier: string): Buffer {
-    const message = Buffer.from(JSON.stringify(["silica-auth-rate-limit-v1", policy, schoolId, identifier]));
-    return this.dependencies.keyRing.digestWithActiveKey(message).digest;
   }
 }
 
