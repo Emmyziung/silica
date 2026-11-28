@@ -1,5 +1,6 @@
 const DIAGNOSTIC_ERROR_TYPES = new Set([
   "AggregateError",
+  "DatabaseRuntimeAccessError",
   "PrismaClientInitializationError",
   "PrismaClientKnownRequestError",
   "PrismaClientRustPanicError",
@@ -11,7 +12,10 @@ const DIAGNOSTIC_ERROR_TYPES = new Set([
   "TypeError",
 ]);
 
-const DIAGNOSTIC_SYSTEM_CODES = new Set([
+const DIAGNOSTIC_ERROR_CODES = new Set([
+  "DB_MANAGEMENT_ACCESS_INVALID",
+  "DB_RUNTIME_DATABASE_MISMATCH",
+  "DB_TENANT_ACCESS_INVALID",
   "EACCES",
   "EADDRINUSE",
   "EADDRNOTAVAIL",
@@ -29,7 +33,7 @@ export function serializeOperationalError(error: unknown): { type: string; code?
   const diagnosticCode = type.startsWith("PrismaClient") ? (code ?? errorCode) : code;
 
   if (typeof diagnosticCode === "string" && (
-    DIAGNOSTIC_SYSTEM_CODES.has(diagnosticCode) ||
+    DIAGNOSTIC_ERROR_CODES.has(diagnosticCode) ||
     (type.startsWith("PrismaClient") && /^P\d{4}$/u.test(diagnosticCode))
   )) {
     return { type, code: diagnosticCode };

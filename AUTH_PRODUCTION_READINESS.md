@@ -37,6 +37,15 @@ Start the built API and email worker as separate supervised processes with
 From the repository root, their entry points are `node apps/api/dist/server.js`
 and `node apps/api/dist/workers/email-outbox.js`.
 
+Both processes check live PostgreSQL role membership, grants, and forced row
+security during startup. Provision separate logins that inherit the
+`silica_tenant_runtime` and `silica_management_runtime` roles, respectively.
+Apply migrations before starting either process and record successful startup
+with the actual runtime credentials. Use the application’s diagnostic logs and
+leave Prisma debug tracing disabled in production.
+[PostgreSQL role membership](https://www.postgresql.org/docs/17/role-membership.html)
+[Prisma logging configuration](https://docs.prisma.io/docs/orm/v7/prisma-client/observability-and-logging/logging)
+
 Measure Argon2id login latency, memory use, and throughput on the deployment
 hardware under expected concurrent sign-ins. Record the selected settings and
 the capacity limits before opening registration.

@@ -1,0 +1,99 @@
+import { Prisma, type PrismaClient } from "../../generated/prisma/client.js";
+
+export const tenantScopedTables = [
+  "authentication_challenges",
+  "authentication_flows",
+  "email_outbox_messages",
+  "passkey_credentials",
+  "rate_limit_buckets",
+  "recovery_codes",
+  "security_events",
+  "sessions",
+  "totp_credentials",
+  "users",
+] as const;
+
+type RuntimeRole = "tenant" | "management";
+type RuntimeClient = Pick<PrismaClient, "$queryRaw">;
+
+interface RuntimeAccess {
+  databaseName: string;
+  tenantMembership: boolean;
+  managementMembership: boolean;
+  tenantAccess: boolean;
+  managementAccess: boolean;
+  isRestricted: boolean;
+}
+
+class DatabaseRuntimeAccessError extends Error {
+  override readonly name = "DatabaseRuntimeAccessError";
+
+  constructor(readonly code:
+    | "DB_TENANT_ACCESS_INVALID"
+    | "DB_MANAGEMENT_ACCESS_INVALID"
+    | "DB_RUNTIME_DATABASE_MISMATCH",
+  ) {
+    super("Production database access does not match the configured runtime role.");
+  }
+}
+
+async function verifyRuntimeRole(client: RuntimeClient, expected: RuntimeRole): Promise<RuntimeAccess> {
+  const [access] = await client.$queryRaw<RuntimeAccess[]>`
+    SELECT current_database()::text AS "databaseName",
+      pg_catalog.pg_has_role('silica_tenant_runtime', 'MEMBER') AS "tenantMembership",
+      pg_catalog.pg_has_role('silica_management_runtime', 'MEMBER') AS "managementMembership",
+      pg_catalog.pg_has_role('silica_tenant_runtime', 'USAGE') AS "tenantAccess",
+      pg_catalog.pg_has_role('silica_management_runtime', 'USAGE') AS "managementAccess",
+      (
+        current_user = session_user
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_catalog.pg_roles AS privileged
+          WHERE (privileged.rolsuper OR privileged.rolbypassrls OR privileged.rolcreaterole
+            OR privileged.rolcreatedb OR privileged.rolreplication)
+            AND pg_catalog.pg_has_role(privileged.oid, 'SET')
+        )
+        AND NOT pg_catalog.has_database_privilege(current_database(), 'CREATE')
+        AND NOT pg_catalog.has_schema_privilege('public', 'CREATE')
+        AND NOT pg_catalog.has_table_privilege('public._prisma_migrations', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+        AND NOT pg_catalog.has_table_privilege('public.security_events', 'UPDATE, DELETE, TRUNCATE')
+        AND pg_catalog.has_table_privilege('public.security_events', 'INSERT')
+        AND CASE WHEN ${expected === "tenant"}::boolean THEN
+          NOT pg_catalog.has_table_privilege('public.schools', 'INSERT, UPDATE, DELETE, TRUNCATE')
+          AND NOT pg_catalog.has_table_privilege('public.email_outbox_messages', 'UPDATE, DELETE, TRUNCATE')
+          AND NOT pg_catalog.has_table_privilege('public.email_webhook_events', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+        ELSE
+          pg_catalog.has_table_privilege('public.email_outbox_messages', 'UPDATE')
+          AND pg_catalog.has_table_privilege('public.email_webhook_events', 'INSERT')
+        END
+        AND (
+          SELECT count(*) = ${tenantScopedTables.length}
+            AND bool_and(relation.relrowsecurity AND relation.relforcerowsecurity
+              AND pg_catalog.row_security_active(relation.oid)
+              AND NOT pg_catalog.pg_has_role(relation.relowner, 'USAGE')
+              AND NOT pg_catalog.pg_has_role(relation.relowner, 'SET'))
+          FROM pg_catalog.pg_class AS relation
+          JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+          WHERE namespace.nspname = 'public' AND relation.relkind = 'r'
+            AND relation.relname::text IN (${Prisma.join(tenantScopedTables)})
+        )
+      ) AS "isRestricted"
+  `;
+
+  const belongsToExpectedGroup = expected === "tenant"
+    ? access?.tenantAccess && !access.managementMembership
+    : access?.managementAccess && !access.tenantMembership;
+  if (!access?.isRestricted || !belongsToExpectedGroup) {
+    throw new DatabaseRuntimeAccessError(expected === "tenant"
+      ? "DB_TENANT_ACCESS_INVALID"
+      : "DB_MANAGEMENT_ACCESS_INVALID");
+  }
+  return access;
+}
+
+export async function verifyRuntimeDatabaseAccess(tenant: RuntimeClient, management: RuntimeClient): Promise<void> {
+  const tenantAccess = await verifyRuntimeRole(tenant, "tenant");
+  const managementAccess = await verifyRuntimeRole(management, "management");
+  if (tenantAccess.databaseName !== managementAccess.databaseName) {
+    throw new DatabaseRuntimeAccessError("DB_RUNTIME_DATABASE_MISMATCH");
+  }
+}

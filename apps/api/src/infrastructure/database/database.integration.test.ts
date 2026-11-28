@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { database, managementDatabase } from "./client.js";
 import { disconnectDatabase } from "./lifecycle.js";
+import { tenantScopedTables, verifyRuntimeDatabaseAccess } from "./runtime-access.js";
 
 type ConnectionDetails = {
   canBypassRowLevelSecurity: boolean;
@@ -11,19 +12,6 @@ type ConnectionDetails = {
   databaseName: string;
   roleName: string;
 };
-
-const tenantScopedTables = [
-  "authentication_challenges",
-  "authentication_flows",
-  "email_outbox_messages",
-  "passkey_credentials",
-  "rate_limit_buckets",
-  "recovery_codes",
-  "security_events",
-  "sessions",
-  "totp_credentials",
-  "users",
-];
 
 const runtimeConnections = [
   { role: "tenant", client: database, canManageDelivery: false },
@@ -35,6 +23,22 @@ afterAll(async () => {
 });
 
 describe("database connection", () => {
+  it("verifies both restricted roles before production startup", async () => {
+    await expect(verifyRuntimeDatabaseAccess(database, managementDatabase)).resolves.toBeUndefined();
+  });
+
+  it("rejects management access on the tenant connection", async () => {
+    await expect(verifyRuntimeDatabaseAccess(managementDatabase, database)).rejects.toMatchObject({
+      code: "DB_TENANT_ACCESS_INVALID",
+    });
+  });
+
+  it("rejects reusing the tenant account for the management connection", async () => {
+    await expect(verifyRuntimeDatabaseAccess(database, database)).rejects.toMatchObject({
+      code: "DB_MANAGEMENT_ACCESS_INVALID",
+    });
+  });
+
   it("uses the restricted test runtime account", async () => {
     const [connection] = await database.$queryRaw<ConnectionDetails[]>`
       SELECT
