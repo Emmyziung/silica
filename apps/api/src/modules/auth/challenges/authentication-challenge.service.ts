@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { env } from "../../../config/env.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
-import type { AuthenticationChallengePurpose } from "../../../generated/prisma/enums.js";
+import { AuthenticationChallengePurpose } from "../../../generated/prisma/enums.js";
 import {
   digestOpaqueToken,
   generateOpaqueToken,
@@ -200,6 +200,21 @@ export class AuthenticationChallengeService {
     input: ConsumeChallengeInput,
     transaction?: Prisma.TransactionClient,
   ): Promise<ConsumedAuthenticationChallenge> {
+    return this.checkToken(input, transaction);
+  }
+
+  async verifyRecoveryToken(
+    input: Omit<ConsumeChallengeInput, "purpose" | "sessionId">,
+    transaction: Prisma.TransactionClient,
+  ): Promise<ConsumedAuthenticationChallenge> {
+    return this.checkToken({ ...input, purpose: AuthenticationChallengePurpose.PASSWORD_RECOVERY }, transaction, true);
+  }
+
+  private async checkToken(
+    input: ConsumeChallengeInput,
+    transaction?: Prisma.TransactionClient,
+    verifyOnly?: true,
+  ): Promise<ConsumedAuthenticationChallenge> {
     return this.consume(
       input,
       TOKEN_CHALLENGE_PURPOSES,
@@ -220,6 +235,7 @@ export class AuthenticationChallengeService {
           ),
         ),
       transaction,
+      verifyOnly,
     );
   }
 
@@ -265,6 +281,7 @@ export class AuthenticationChallengeService {
     parseSecret: (candidate: unknown) => string,
     verifySecret: (challenge: ChallengeSecretRecord, secret: string) => boolean,
     transaction?: Prisma.TransactionClient,
+    verifyOnly?: true,
   ): Promise<ConsumedAuthenticationChallenge> {
     try {
       if (!allowedPurposes.has(input.purpose)) {
@@ -285,12 +302,13 @@ export class AuthenticationChallengeService {
           purpose: input.purpose,
           targetDigest: digestAuthenticationChallengeTarget(input.target),
           consumedAt: this.dependencies.now(),
+          ...(verifyOnly ? { verifyOnly } : {}),
           verifySecret: (challenge) => verifySecret(challenge, secret),
         },
         transaction,
       );
 
-      if (result.status === "CONSUMED") {
+      if (result.status === (verifyOnly ? "VERIFIED" : "CONSUMED")) {
         return Object.freeze(result.challenge);
       }
     } catch (error: unknown) {

@@ -22,6 +22,10 @@ import {
   createAuthenticatedMfaRouter,
   createPreauthenticationMfaRouter,
 } from "./modules/auth/mfa/mfa.routes.js";
+import { createAdministratorRecoveryRouter } from "./modules/auth/recovery/administrator-recovery.routes.js";
+import { createPasswordResetRouter } from "./modules/auth/recovery/password-reset.routes.js";
+import { platformRecoveryScope, tenantRecoveryScope } from "./modules/auth/recovery/recovery-request.controller.js";
+import { createRecoveryRequestRouter } from "./modules/auth/recovery/recovery-request.routes.js";
 import { createSessionRouter } from "./modules/auth/sessions/session.routes.js";
 import {
   createSessionAuthentication,
@@ -95,6 +99,14 @@ export function createApp(options: AppOptions = {}): Express {
       resolveOrigin: platformCsrfOrigin,
       resolveSchoolId: platformSessionSchool,
     }),
+    createRecoveryRequestRouter({
+      resolveOrigin: platformCsrfOrigin,
+      resolveScope: platformRecoveryScope,
+    }),
+    createAdministratorRecoveryRouter({
+      resolveOrigin: platformCsrfOrigin,
+      resolveSchoolId: platformSessionSchool,
+    }),
     createPreauthenticationMfaRouter({
       resolveOrigin: platformCsrfOrigin,
       resolveSchoolId: platformSessionSchool,
@@ -111,6 +123,18 @@ export function createApp(options: AppOptions = {}): Express {
     "/api/v1",
     tenantResolver,
     createLoginRouter({
+      resolveOrigin: tenantCsrfOrigin,
+      resolveSchoolId: tenantSessionSchool,
+    }),
+    createRecoveryRequestRouter({
+      resolveOrigin: tenantCsrfOrigin,
+      resolveScope: tenantRecoveryScope,
+    }),
+    createAdministratorRecoveryRouter({
+      resolveOrigin: tenantCsrfOrigin,
+      resolveSchoolId: tenantSessionSchool,
+    }),
+    createPasswordResetRouter({
       resolveOrigin: tenantCsrfOrigin,
       resolveSchoolId: tenantSessionSchool,
     }),

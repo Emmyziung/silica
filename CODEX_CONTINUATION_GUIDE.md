@@ -125,7 +125,11 @@ The authoritative checklist currently records:
 - Module 3 — registration, activation, approval, and email: complete.
 - Module 4 — sessions, cookies, CSRF, and request identity: complete.
 - Module 5 — passkeys, TOTP, recovery codes, and step-up: complete.
-- Modules 6–8: not started as completed modules.
+- Module 6 — in progress. Recovery requests and email-token password reset
+  for teachers and students pass focused integration tests. Administrator
+  reset requires the email proof and an enrolled passkey, a school TOTP code,
+  or an unused recovery code. The platform operator CLI is `pnpm admin:recover`.
+- Modules 7 and 8 — pending.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
 workspace to confirm which work is local and which checkpoints are committed.
@@ -174,7 +178,7 @@ reported no known vulnerabilities at the checkpoint.
 
 ## Migration state and rules
 
-The authentication and MFA migrations through the current checkpoint are:
+Recent authentication migrations are:
 
 ```text
 20260902010000_add_mfa_and_step_up
@@ -182,10 +186,11 @@ The authentication and MFA migrations through the current checkpoint are:
 20260902030000_fix_mfa_factor_triggers
 20260902040000_allow_scoped_school_auth_lock
 20260902050000_fix_step_up_session_scope
+20260902060000_add_platform_recovery_enrollment_state
 ```
 
-Migration status confirmed all eleven migrations on the current laptop's
-`silica_dev` and `silica_test` databases. A fresh database must apply the entire
+All twelve migrations were applied to the current laptop’s `silica_dev` and
+`silica_test` databases. A fresh database must apply the entire
 history from the repository after its local roles and databases are provisioned.
 
 Never edit an applied migration. If database behavior needs another change,
@@ -204,15 +209,12 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Confirm the Module 3 and 5 checkboxes in the authentication plan and verify
-   the Git state. Complete any remaining checkpoint checks on the current
-   lockfile before marking a module complete or publishing the checkpoint.
-2. Run focused tests while building Module 6. Start with tenant-bound recovery
-   requests and redemption for teachers and students. Then add administrator
-   factor verification and the audited platform recovery command. Keep both
-   recovery paths separate from ordinary login and session issuance.
-3. Implement credential changes and revocation, then prove the Module 6 gate
-   before moving to the authorization and throttling work in Module 7.
+1. Implement authenticated password changes and two-address email changes as
+   specified in Module 6. Reuse the session rotation and audit primitives.
+2. Implement user and school suspension and role-change revocation. Verify
+   that old sessions and authentication proofs are invalidated at each boundary.
+3. Run the Module 6 gate and publish the checkpoint before moving to
+   authorization and throttling in Module 7.
 
 ## Roadmap after Module 5
 
@@ -337,10 +339,10 @@ For each remaining authentication module:
 6. Add adversarial tests: wrong tenant, wrong user, wrong role, replay,
    concurrency, expiry, stale proof, malformed input, suspended state, and
    secret disclosure.
-7. At the module gate, run all prescribed checks.
-8. Inspect the evidence; a green narrow test is not proof of a broad gate.
-9. Update the authority checklist only when the entire module gate is proven.
-10. Commit and push the completed checkpoint.
+7. Commit and push each meaningful slice after its focused verification passes.
+8. At the module gate, run all prescribed checks and verify each requirement.
+9. Update the authority checklist once the entire module gate passes.
+10. Commit and push the module checkpoint.
 
 ## Git handoff rules
 

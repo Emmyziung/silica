@@ -166,11 +166,9 @@ export async function completeMfaFlow(
     },
   });
 
-  // The CLI bootstrap token can outlive its password verification. Finish
-  // enrolling the keys so the admin can sign in with a fresh password proof.
   if (
     flow.purpose === AuthenticationFlowPurpose.PLATFORM_BOOTSTRAP &&
-    !isRecent(flow.passwordAuthenticatedAt.toISOString(), completedAt)
+    (flow.requiresFreshLogin || !isRecent(flow.passwordAuthenticatedAt.toISOString(), completedAt))
   ) {
     return { status: "LOGIN_REQUIRED", recoveryCodes };
   }

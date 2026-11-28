@@ -14,6 +14,7 @@ import { LoginService } from "../login/login.service.js";
 import { MfaFlowRepository } from "../mfa/mfa-flow.repository.js";
 import { passwordAuthenticationService } from "../password/password-authentication.service.js";
 import { hashPassword } from "../password/password.service.js";
+import { administratorRecoveryFor, issueRecoveryEmailProof } from "../recovery/recovery.integration.helpers.js";
 import { inRolledBackTransaction } from "../sessions/session.integration.helpers.js";
 import { sessionService } from "../sessions/session.service.js";
 import { PrismaStepUpRepository } from "../step-up/step-up.repository.js";
@@ -29,7 +30,7 @@ describe("platform passkey ceremonies", () => {
   it.each([
     { ageMinutes: 0, expectedStatus: "AUTHENTICATED" },
     { ageMinutes: 11, expectedStatus: "LOGIN_REQUIRED" },
-  ] as const)("verifies enrollment, signed login, and step-up with $ageMinutes minute old bootstrap proof", async ({ ageMinutes, expectedStatus }) => {
+  ] as const)("verifies enrollment, signed login, step-up, and recovery with $ageMinutes minute old bootstrap proof", async ({ ageMinutes, expectedStatus }) => {
     const password = "a local passkey integration test password";
     const passwordHash = await hashPassword(password);
     await inRolledBackTransaction(async (transaction) => {
@@ -149,6 +150,29 @@ describe("platform passkey ceremonies", () => {
         where: { credentialId: Buffer.from(first.id, "base64url") },
       });
       expect(stored.counter).toBe(3n);
+
+      const recovery = administratorRecoveryFor(transaction);
+      const user = await transaction.user.findUniqueOrThrow({ where: { id: userId } });
+      const emailProof = await issueRecoveryEmailProof(transaction, user);
+      await expect(recovery.passkeyOptions({ ...emailProof, challengeSecret: generateOpaqueToken() }, null, origin))
+        .rejects.toMatchObject({ code: "INVALID_PASSWORD_RESET" });
+      const assertion = await recovery.passkeyOptions(emailProof, null, origin);
+      await expect(transaction.authenticationChallenge.findUniqueOrThrow({ where: { id: emailProof.challengeId } }))
+        .resolves.toMatchObject({ consumedAt: null });
+      const reset = {
+        ...emailProof,
+        password: "a new password from the passkey recovery integration test",
+        factor: {
+          method: "PASSKEY",
+          challengeId: assertion.challengeId,
+          response: first.authenticate(assertion.options.challenge, origin, rpId),
+        },
+      };
+      const sessionCount = await transaction.session.count({ where: { userId } });
+      await recovery.complete(reset, null, origin);
+      await expect(recovery.complete(reset, null, origin)).rejects.toMatchObject({ code: "INVALID_PASSWORD_RESET" });
+      await expect(transaction.session.count({ where: { userId } })).resolves.toBe(sessionCount);
+      await expect(transaction.session.count({ where: { userId, revokedAt: null } })).resolves.toBe(0);
     });
   });
 });

@@ -51,6 +51,7 @@ describe("TOTP persistence", () => {
         sessionId: null,
         purpose: AuthenticationFlowPurpose.MFA_ENROLLMENT,
         passwordAuthenticatedAt: NOW,
+        requiresFreshLogin: false,
         expiresAt: flowRecord.expiresAt,
         userRole: user.role,
         userStatus: user.status,
