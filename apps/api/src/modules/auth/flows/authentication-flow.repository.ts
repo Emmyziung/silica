@@ -2,7 +2,12 @@ import { secureDigestMatches } from "../../../shared/crypto/opaque-token.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { AuthenticationFlowPurpose } from "../../../generated/prisma/enums.js";
 import { managementDatabase } from "../../../infrastructure/database/client.js";
+import { assertAuthenticationCooldown, AUTHENTICATION_COOLDOWN_MS } from "../rate-limits/authentication-cooldown.js";
 import { AUTHENTICATION_FLOW_MAX_ATTEMPTS } from "./authentication-flow.constants.js";
+
+const COOLED_FLOW_PURPOSES = new Set<AuthenticationFlowPurpose>([
+  "MFA_ENROLLMENT", "EMAIL_CHANGE", "SCHOOL_REGISTRATION", "ACCOUNT_ACTIVATION",
+]);
 
 export class AuthenticationFlowSubjectUnavailableError extends Error {
   constructor() {
@@ -86,6 +91,18 @@ export async function replaceAuthenticationFlow(
 
   if (!subject || subject.schoolId !== input.schoolId) {
     throw new AuthenticationFlowSubjectUnavailableError();
+  }
+
+  if (COOLED_FLOW_PURPOSES.has(input.purpose)) {
+    const recent = await transaction.authenticationFlow.findFirst({
+      where: {
+        userId: input.userId, schoolId: input.schoolId, purpose: input.purpose, consumedAt: null,
+        createdAt: { gt: new Date(input.createdAt.getTime() - AUTHENTICATION_COOLDOWN_MS) },
+      },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    });
+    assertAuthenticationCooldown(input.createdAt, recent?.createdAt);
   }
 
   await transaction.$executeRaw`

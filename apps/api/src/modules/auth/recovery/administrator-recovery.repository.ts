@@ -1,6 +1,7 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { AuthenticationMfaMethod } from "../../../generated/prisma/enums.js";
 import { InvalidAuthenticationChallengeError } from "../challenges/authentication-challenge.service.js";
+import { recordMfaFailure } from "../flows/authentication-flow-attempts.js";
 import { runSessionTransaction } from "../sessions/session.repository.scope.js";
 import type { SessionTransactionRunner } from "../sessions/session.repository.js";
 import { lockRecoverySubject, type RecoverySubject } from "./recovery-subject.repository.js";
@@ -31,20 +32,7 @@ export async function recordRecoveryFactorRejection(
   subject: RecoverySubject,
   method: AuthenticationMfaMethod,
 ): Promise<null> {
-  await transaction.$executeRaw`
-    UPDATE "authentication_flows"
-       SET "attempt_count" = "attempt_count" + 1
-     WHERE "id" = ${subject.id}::uuid
-       AND "consumed_at" IS NULL
-       AND "attempt_count" < "max_attempts"
-  `;
-  await transaction.securityEvent.create({ data: {
-    schoolId: subject.schoolId,
-    subjectUserId: subject.userId,
-    eventType: "authentication.recovery_factor_rejected",
-    outcome: "FAILURE",
-    metadata: { method },
-  } });
+  await recordMfaFailure(transaction, { flow: subject, purpose: "ACCOUNT_RECOVERY", method, rejectedAt: new Date() });
   return null;
 }
 

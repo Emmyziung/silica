@@ -74,6 +74,16 @@ export class PayloadTooLargeError extends AppError {
   }
 }
 
+export class RateLimitedError extends AppError {
+  constructor(readonly retryAfterSeconds: number) {
+    super({
+      code: ERROR_CODES.RATE_LIMITED,
+      message: "Too many requests. Try again later.",
+      statusCode: 429,
+    });
+  }
+}
+
 export class UnsupportedMediaTypeError extends AppError {
   constructor(options: HttpErrorOptions = {}) {
     super({
