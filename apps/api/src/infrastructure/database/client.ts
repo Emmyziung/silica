@@ -14,7 +14,7 @@ function createDatabaseClient(connectionString: string): PrismaClient {
   return new PrismaClient({
     adapter,
     errorFormat: env.NODE_ENV === "production" ? "minimal" : "pretty",
-    log: env.NODE_ENV === "production" ? ["error"] : ["warn", "error"],
+    log: [],
   });
 }
 

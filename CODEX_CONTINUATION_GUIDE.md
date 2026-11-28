@@ -160,8 +160,11 @@ The authoritative checklist currently records:
   security and restricted privileges with both runtime accounts. The local
   gate passed 163 unit and API tests, 79 PostgreSQL integration tests, both
   dependency audits, build, typecheck, Prisma validation, and all 16 migrations
-  on both local databases. Shadow replay matched the development schema. The
-  deployed controls and independent test remain open.
+  on both local databases. Shadow replay matched the development schema.
+  Production startup verifies database role separation and forced row security.
+  A loopback smoke test of the compiled API accepted the restricted accounts
+  and rejected swapped accounts before opening its listener. The deployed
+  controls and independent test remain open.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
 workspace to confirm which work is local and which checkpoints are committed.
