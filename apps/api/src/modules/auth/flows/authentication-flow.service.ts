@@ -23,10 +23,11 @@ const PASSWORD_PROTECTED_FLOW_PURPOSES = new Set<AuthenticationFlowPurpose>([
   "STEP_UP",
   "MFA_ENROLLMENT",
   "PLATFORM_BOOTSTRAP",
+  "EMAIL_CHANGE",
 ]);
-const SESSION_OPTIONAL_FLOW_PURPOSES = new Set<AuthenticationFlowPurpose>([
+const SESSION_REQUIRED_FLOW_PURPOSES = new Set<AuthenticationFlowPurpose>([
   "STEP_UP",
-  "MFA_ENROLLMENT",
+  "EMAIL_CHANGE",
 ]);
 
 export class InvalidAuthenticationFlowError extends Error {
@@ -79,10 +80,8 @@ export class AuthenticationFlowService {
       input.purpose,
     );
     const sessionId = input.sessionId ?? null;
-    const sessionBindingIsValid =
-      (input.purpose === "STEP_UP" && sessionId !== null) ||
-      input.purpose === "MFA_ENROLLMENT" ||
-      (!SESSION_OPTIONAL_FLOW_PURPOSES.has(input.purpose) && sessionId === null);
+    const sessionBindingIsValid = input.purpose === "MFA_ENROLLMENT" ||
+      SESSION_REQUIRED_FLOW_PURPOSES.has(input.purpose) === (sessionId !== null);
 
     if (
       (requiresPasswordProof && !input.passwordAuthenticatedAt) ||

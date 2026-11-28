@@ -1,6 +1,8 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { AuthenticationMfaMethod } from "../../../generated/prisma/enums.js";
 import { invalidateAuthenticationProofs } from "../flows/invalidate-authentication-proofs.js";
+import { SESSION_REVOCATION_REASONS } from "../sessions/session.constants.js";
+import { revokeSubjectSessions } from "../sessions/session.repository.write.js";
 
 export async function applyPasswordReset(
   transaction: Prisma.TransactionClient,
@@ -14,13 +16,9 @@ export async function applyPasswordReset(
     where: { id: userId, schoolId },
     data: { passwordHash, passwordChangedAt: resetAt },
   });
-  const revokedSessions = await transaction.$executeRaw`
-    UPDATE "sessions"
-       SET "revoked_at" = GREATEST("created_at", ${resetAt}), "revocation_reason" = 'PASSWORD_RESET'
-     WHERE "user_id" = ${userId}::uuid
-       AND "school_id" IS NOT DISTINCT FROM ${schoolId}::uuid
-       AND "revoked_at" IS NULL
-  `;
+  const revokedSessions = await revokeSubjectSessions(
+    transaction, subject, resetAt, SESSION_REVOCATION_REASONS.PASSWORD_RESET,
+  );
   await invalidateAuthenticationProofs(transaction, subject, resetAt);
   await transaction.securityEvent.create({
     data: {

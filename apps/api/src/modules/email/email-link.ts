@@ -1,6 +1,6 @@
 import { env } from "../../config/env.js";
 
-export type AuthenticationEmailPage = "activate-account" | "verify-email" | "reset-password";
+export type AuthenticationEmailPage = "activate-account" | "verify-email" | "reset-password" | "verify-email-change";
 
 interface AuthenticationLinkSecrets {
   challengeId: string;
@@ -9,7 +9,7 @@ interface AuthenticationLinkSecrets {
   flowToken: string;
 }
 
-function createFragmentLink(
+export function buildAuthenticationEmailLink(
   origin: string,
   page: AuthenticationEmailPage,
   secrets: AuthenticationLinkSecrets,
@@ -31,7 +31,7 @@ export function buildPlatformAuthenticationLink(
   page: AuthenticationEmailPage,
   secrets: AuthenticationLinkSecrets,
 ): string {
-  return createFragmentLink(env.PLATFORM_APP_ORIGIN, page, secrets);
+  return buildAuthenticationEmailLink(env.PLATFORM_APP_ORIGIN, page, secrets);
 }
 
 export function buildTenantAuthenticationLink(
@@ -44,5 +44,5 @@ export function buildTenantAuthenticationLink(
     schoolSlug,
   );
 
-  return createFragmentLink(origin, page, secrets);
+  return buildAuthenticationEmailLink(origin, page, secrets);
 }

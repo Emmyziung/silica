@@ -106,6 +106,21 @@ recordings. Use the token in the platform passkey enrollment flow within 15
 minutes. After enrolling two new passkeys, store the new recovery codes and
 sign in with the new password and one of the passkeys.
 
+### Email change integration
+
+The signed-in email-change routes are `POST /auth/email/change/request` and
+`POST /auth/email/change/confirm` under the tenant or platform API prefix.
+The request takes `currentPassword` and `newEmail`. The same signed-in browser
+uses its CSRF proof to confirm with `newEmail`, `flowId`, `flowToken`,
+`challengeId`, and `code`. The client should read the proof from the
+`/verify-email-change` link fragment and prompt for the new address. A successful
+confirmation clears the cookies and returns `SIGN_IN_REQUIRED`.
+
+In Postmark, `email-change-new` uses `confirmationUrl` and
+`email-change-current` uses `changedAt` and `securityUrl`. The old-address
+notice is queued with the account update, and the new-address link expires in
+ten minutes. Administrator requests also require recent MFA at confirmation.
+
 ## Authentication implementation authority
 
 The production authentication design and module gates are recorded in

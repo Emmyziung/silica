@@ -131,7 +131,10 @@ The authoritative checklist currently records:
   or an unused recovery code. The platform operator CLI is `pnpm admin:recover`.
   Signed-in password changes verify the current password, require recent MFA
   for administrators, rotate the current session, and revoke other sessions
-  and outstanding authentication proofs.
+  and outstanding authentication proofs. Email changes require the initiating
+  session, password proof, administrator step-up, and verified ownership of
+  the new address. Confirmation queues an old-address notice and revokes all
+  sessions and proofs in the same transaction.
 - Modules 7 and 8 — pending.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
@@ -190,9 +193,11 @@ Recent authentication migrations are:
 20260902040000_allow_scoped_school_auth_lock
 20260902050000_fix_step_up_session_scope
 20260902060000_add_platform_recovery_enrollment_state
+20260902070000_bind_email_changes_to_session
+20260902080000_align_email_change_session_binding
 ```
 
-All twelve migrations were applied to the current laptop’s `silica_dev` and
+All fourteen migrations were applied to the current laptop’s `silica_dev` and
 `silica_test` databases. A fresh database must apply the entire
 history from the repository after its local roles and databases are provisioned.
 
@@ -212,11 +217,9 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Implement authenticated email changes with confirmation at the new address
-   and notification at the previous address, as specified in Module 6.
-2. Implement user and school suspension and role-change revocation. Verify
+1. Implement user and school suspension and role-change revocation. Verify
    that old sessions and authentication proofs are invalidated at each boundary.
-3. Run the Module 6 gate and publish the checkpoint before moving to
+2. Run the Module 6 gate and publish the checkpoint before moving to
    authorization and throttling in Module 7.
 
 ## Roadmap after Module 5

@@ -243,3 +243,18 @@ export async function revokeOtherSessionRecords(
 
   return updated.count;
 }
+
+export function revokeSubjectSessions(
+  transaction: Prisma.TransactionClient,
+  { userId, schoolId }: { userId: string; schoolId: string | null },
+  revokedAt: Date,
+  reason: SessionRevocationReason,
+): Promise<number> {
+  return transaction.$executeRaw`
+    UPDATE "sessions"
+       SET "revoked_at" = GREATEST("created_at", ${revokedAt}), "revocation_reason" = ${reason}
+     WHERE "user_id" = ${userId}::uuid
+       AND "school_id" IS NOT DISTINCT FROM ${schoolId}::uuid
+       AND "revoked_at" IS NULL
+  `;
+}

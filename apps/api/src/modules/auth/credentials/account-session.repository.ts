@@ -9,6 +9,7 @@ import type { AuthenticatedRequestContext } from "../sessions/session.types.js";
 
 interface LockedSessionAccount {
   context: AuthenticatedRequestContext;
+  email: string;
   passwordHash: string;
   checkedAt: Date;
 }
@@ -25,8 +26,8 @@ export class AccountSessionRepository {
       if (schoolId !== null && await lockSchoolStatus(transaction, schoolId) !== SchoolStatus.ACTIVE) {
         throw new InvalidSessionError();
       }
-      const [user] = await transaction.$queryRaw<{ passwordHash: string }[]>`
-        SELECT "password_hash" AS "passwordHash"
+      const [user] = await transaction.$queryRaw<{ email: string; passwordHash: string }[]>`
+        SELECT "email", "password_hash" AS "passwordHash"
           FROM "users"
          WHERE "id" = ${userId}::uuid AND "school_id" IS NOT DISTINCT FROM ${schoolId}::uuid
            AND "role" = ${role}::"user_role" AND "status" = 'ACTIVE'

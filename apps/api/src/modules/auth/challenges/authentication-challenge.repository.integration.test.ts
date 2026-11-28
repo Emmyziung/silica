@@ -17,6 +17,8 @@ import { authenticationFlowRepository } from "../flows/authentication-flow.repos
 import {
   AuthenticationFlowService,
 } from "../flows/authentication-flow.service.js";
+import { createActiveTenantUser, inRolledBackTransaction } from "../sessions/session.integration.helpers.js";
+import { sessionService } from "../sessions/session.service.js";
 import {
   AuthenticationChallengeService,
   InvalidAuthenticationChallengeError,
@@ -144,7 +146,6 @@ describe("authentication challenge persistence", () => {
   });
 
   it("verifies a persisted email code after HMAC key rotation", async () => {
-    const { school, user } = await createUser("CodeRotation");
     const oldKey = Buffer.alloc(32, 10).toString("base64url");
     const newKey = Buffer.alloc(32, 11).toString("base64url");
     const flowService = new AuthenticationFlowService();
@@ -164,39 +165,33 @@ describe("authentication challenge persistence", () => {
       generateCode: () => "00000000",
       now: () => new Date(),
     });
-    const flow = await flowService.issue({
-      userId: user.id,
-      schoolId: school.id,
-      purpose: AuthenticationFlowPurpose.EMAIL_CHANGE,
-    });
-    const challenge = await issuer.issueEmailOwnershipCode({
-      flowId: flow.id,
-      flowExpiresAt: flow.expiresAt,
-      userId: user.id,
-      schoolId: school.id,
-      purpose: AuthenticationChallengePurpose.EMAIL_CHANGE_NEW,
-      target: "new-owner@example.test",
-    });
-    const persisted =
-      await managementDatabase.authenticationChallenge.findUniqueOrThrow({
+    await inRolledBackTransaction(async (transaction) => {
+      const { school, user } = await createActiveTenantUser(transaction, "CodeRotation");
+      const subject = { userId: user.id, schoolId: school.id };
+      const passwordAuthenticatedAt = new Date();
+      const session = await sessionService.issue({
+        ...subject, role: user.role, passwordAuthenticatedAt, mfaAuthenticatedAt: null, mfaMethod: null,
+      }, transaction);
+      const binding = { ...subject, sessionId: session.context.sessionId };
+      const flow = await flowService.issue({
+        ...binding, purpose: AuthenticationFlowPurpose.EMAIL_CHANGE, passwordAuthenticatedAt,
+      }, transaction);
+      const challenge = await issuer.issueEmailOwnershipCode({
+        ...binding, flowId: flow.id, flowExpiresAt: flow.expiresAt,
+        purpose: AuthenticationChallengePurpose.EMAIL_CHANGE_NEW,
+        target: "new-owner@example.test",
+      }, transaction);
+      const persisted = await transaction.authenticationChallenge.findUniqueOrThrow({
         where: { id: challenge.id },
       });
 
-    expect(persisted.secretKeyVersion).toBe("v1");
-    expect(Buffer.from(persisted.secretDigest).toString("utf8")).not.toContain(
-      challenge.secret,
-    );
-    await expect(
-      verifier.consumeEmailOwnershipCode({
-        id: challenge.id,
-        flowId: flow.id,
-        flowToken: flow.token,
-        schoolId: school.id,
-        secret: challenge.secret,
-        purpose: AuthenticationChallengePurpose.EMAIL_CHANGE_NEW,
-        target: "new-owner@example.test",
-      }),
-    ).resolves.toMatchObject({ id: challenge.id, userId: user.id });
+      expect(persisted.secretKeyVersion).toBe("v1");
+      expect(Buffer.from(persisted.secretDigest).toString("utf8")).not.toContain(challenge.secret);
+      await expect(verifier.consumeEmailOwnershipCode({
+        ...binding, id: challenge.id, flowId: flow.id, flowToken: flow.token, secret: challenge.secret,
+        purpose: AuthenticationChallengePurpose.EMAIL_CHANGE_NEW, target: "new-owner@example.test",
+      }, transaction)).resolves.toMatchObject({ id: challenge.id, userId: user.id });
+    });
   });
 
   it("rejects a challenge whose user, tenant, and flow scopes disagree", async () => {
