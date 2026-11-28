@@ -1,7 +1,7 @@
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../../shared/errors/http-errors.js";
+import { BadRequestError, ConflictError } from "../../../shared/errors/http-errors.js";
 import type { AcademicPage } from "../academic.schema.js";
-import { writeAcademicRecord } from "../academic-transaction.js";
+import { requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import { AcademicPeriodRepository } from "./academic-period.repository.js";
 import type {
   AcademicPeriodInput, AcademicPeriodUpdate, AcademicTermInput, AcademicTermList,
@@ -31,11 +31,6 @@ function updatedPeriod(record: DateRange & { name: string }, changes: AcademicPe
     startsOn: changes.startsOn ?? current.startsOn,
     endsOn: changes.endsOn ?? current.endsOn,
   });
-}
-
-export function requireAcademicRecord<T>(record: T | null): T {
-  if (!record) throw new NotFoundError();
-  return record;
 }
 
 function requireDatesInSession(term: DateRange, session: DateRange): void {

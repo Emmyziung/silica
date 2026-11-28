@@ -53,6 +53,24 @@ function calendarClient(school: { id: string; slug: string }, role: "SCHOOL_ADMI
     .set("cookie", `${csrfCookieName(env.NODE_ENV)}=${token}`).set("x-csrf-token", token);
 }
 
+async function inTestSchool(operation: (school: { id: string; slug: string }) => Promise<void>) {
+  const school = await temporarySchool();
+  const { withTenantTransaction } = await vi.importActual<typeof import("../../infrastructure/database/tenant-transaction.js")>(
+    "../../infrastructure/database/tenant-transaction.js",
+  );
+  const rollback = new Error("Rollback academic fixtures");
+  try {
+    await expect(withTenantTransaction(school.id, async (transaction) => {
+      testTransactions.set(school.id, transaction);
+      await operation(school);
+      throw rollback;
+    })).rejects.toBe(rollback);
+  } finally {
+    testTransactions.delete(school.id);
+    await managementDatabase.school.delete({ where: { id: school.id } });
+  }
+}
+
 afterAll(disconnectDatabase);
 
 describe("academic periods", () => {
@@ -106,5 +124,27 @@ describe("academic periods", () => {
     } finally {
       await managementDatabase.school.delete({ where: { id: school.id } });
     }
+  });
+});
+
+describe("class and subject catalogs", () => {
+  it("archives classes and subjects while retaining their records", async () => {
+    await inTestSchool(async (school) => {
+      const api = calendarClient(school);
+      const classroom = await api("post", "/classes").send({ name: "JSS 1A" }).expect(201);
+      const subject = await api("post", "/subjects").send({ name: "Mathematics" }).expect(201);
+      for (const [kind, id] of [["classes", classroom.body.data.id], ["subjects", subject.body.data.id]]) {
+        await api("patch", `/${kind}/${id}`).send({ name: "Revised label" }).expect(200);
+        const archived = await api("post", `/${kind}/${id}/archive`).send({}).expect(200);
+        expect(archived.body.data.archivedAt).toEqual(expect.any(String));
+        await api("patch", `/${kind}/${id}`).send({ name: "New label" }).expect(409);
+        const current = await api("get", `/${kind}`).expect(200);
+        expect(current.body.data).toEqual([]);
+        const history = await api("get", `/${kind}?includeArchived=true`).expect(200);
+        expect(history.body.data).toEqual([archived.body.data]);
+        const detail = await api("get", `/${kind}/${id}`).expect(200);
+        expect(detail.body.data).toEqual(archived.body.data);
+      }
+    });
   });
 });

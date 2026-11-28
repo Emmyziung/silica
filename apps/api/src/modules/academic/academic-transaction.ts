@@ -1,8 +1,13 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import { lockSchoolStatus } from "../../infrastructure/database/school-auth-lock.js";
 import { withTenantTransaction, type TenantTransaction } from "../../infrastructure/database/tenant-transaction.js";
-import { ConflictError } from "../../shared/errors/http-errors.js";
+import { ConflictError, NotFoundError } from "../../shared/errors/http-errors.js";
 import { tenantNotFoundError } from "../schools/school.errors.js";
+
+export function requireAcademicRecord<T>(record: T | null): T {
+  if (!record) throw new NotFoundError();
+  return record;
+}
 
 export async function writeAcademicRecord<T>(
   schoolId: string,
