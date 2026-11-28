@@ -1,6 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import { UserRole, UserStatus } from "../../generated/prisma/enums.js";
-import { ConflictError, NotFoundError } from "../../shared/errors/http-errors.js";
+import { ConflictError, ScopedResourceUnavailableError } from "../../shared/errors/http-errors.js";
 import { accountSessionRepository, type AccountSessionRepository } from "../auth/credentials/account-session.repository.js";
 import { invalidateAuthenticationProofs } from "../auth/flows/invalidate-authentication-proofs.js";
 import { SESSION_REVOCATION_REASONS } from "../auth/sessions/session.constants.js";
@@ -46,7 +46,7 @@ export class TenantUserAccessRepository {
            WHERE id = ${userId}::uuid AND school_id = ${schoolId}::uuid AND role <> 'PLATFORM_ADMIN'
            FOR UPDATE
         `;
-        if (!target) throw new NotFoundError({ message: "The user was not found." });
+        if (!target) throw new ScopedResourceUnavailableError({ message: "The user was not found." });
         return operation(target, activeTransaction);
       }, transaction);
     });

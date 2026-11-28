@@ -138,7 +138,8 @@ The authoritative checklist currently records:
   a school retains at least one active administrator. The gate passed 136 unit
   and API tests, 65 PostgreSQL integration tests, Prisma validation, build,
   typecheck, both local migration checks, and both dependency audits.
-- Module 7 — in progress. PostgreSQL throttling now covers login, recovery,
+- Module 7 — authorization, throttling, and security auditing: complete.
+  PostgreSQL throttling covers login, recovery,
   and public registration at the HTTP boundary. IP quotas apply across the
   platform and tenant routes, and account quotas are scoped to the trusted
   school or platform. Production uses a dedicated `RATE_LIMIT_HMAC_KEYS` value.
@@ -146,6 +147,10 @@ The authoritative checklist currently records:
   an audit event. Pending enrollment and email proofs have a rolling one-minute
   replacement cooldown. Public school verification and tenant invitation
   resends replace old proofs and queue the new email transactionally.
+  Tenant-boundary, authorization, and Postmark denials now record sampled audit
+  events with keyed IP digests. The gate passed 151 unit and API tests, 75
+  PostgreSQL integration tests, Prisma validation, build, typecheck, both local
+  migration checks, and both dependency audits.
 - Module 8 — pending.
 
 Use `git status --short --branch` and `git log -5 --oneline` in the current
@@ -229,10 +234,11 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Complete the authorization and audit coverage in the Module 7 gate,
-   including denied tenant context and rejected Postmark requests.
-2. Run the gate and publish Module 7 before starting browser and deployment
-   hardening in Module 8.
+1. Start Module 8 with exact proxy trust and browser response headers.
+2. Review secret exposure and restricted-role queries, then run the automated
+   gate.
+3. Verify the deployed production controls and independent penetration test
+   before declaring authentication production-ready.
 
 ## Roadmap after Module 5
 

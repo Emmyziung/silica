@@ -146,6 +146,33 @@ administrators. Send an empty JSON object and a session-bound CSRF proof.
 School suspension applies to active schools and revokes all sessions and
 outstanding authentication proofs for that school.
 
+### Authentication abuse monitoring
+
+Public registration starts with PostgreSQL limits of three requests per IP
+each hour and ten per day. Public verification resends share those quotas.
+Distributed clients can still reach the endpoint from multiple IPs. Monitor
+registration volume, quota exhaustion, and outbox depth during rollout.
+
+The security audit records the first exhausted registration bucket per window.
+Use this query from the authorized monitoring connection to review the last day
+without reading source IP digests.
+
+```sql
+SELECT date_trunc('hour', created_at) AS observed_hour,
+       metadata ->> 'policy' AS policy,
+       count(*) AS exhausted_buckets
+FROM security_events
+WHERE event_type = 'authentication.rate_limited'
+  AND metadata ->> 'policy' IN ('auth.registration.ip.hour', 'auth.registration.ip.day')
+  AND created_at >= CURRENT_TIMESTAMP - INTERVAL '1 day'
+GROUP BY 1, 2
+ORDER BY 1 DESC;
+```
+
+Tenant-boundary and Postmark denials record a fixed reason and a keyed IP
+digest. Repeated denials for the same reason, scope, source, and authenticated
+actor are sampled once per minute. Audit-store outages preserve the HTTP denial.
+
 ## Authentication implementation authority
 
 The production authentication design and module gates are recorded in

@@ -6,6 +6,7 @@ import { readCookie } from "../../../shared/http/cookies.js";
 import { env } from "../../../config/env.js";
 import { tenantNotFoundError } from "../../schools/school.errors.js";
 import { clearCsrfCookie } from "../csrf/csrf-cookie.js";
+import { auditBoundaryDenial, type BoundaryAuditor } from "../security-audit/boundary-audit.js";
 import { clearSessionCookie } from "./session-cookie.js";
 import { sessionCookieName } from "./session.constants.js";
 import { InvalidSessionError } from "./session.errors.js";
@@ -37,6 +38,7 @@ function clearAuthenticationCookies(response: Response): void {
 export function createSessionAuthentication(
   resolveSchoolId: SessionSchoolResolver,
   service: Pick<SessionService, "resolve"> = sessionService,
+  audit?: BoundaryAuditor,
 ): RequestHandler {
   return async (request, response, next) => {
     try {
@@ -47,7 +49,10 @@ export function createSessionAuthentication(
       );
       const context = await service.resolve(token, schoolId);
 
-      if (!context) {
+      if (!context || context.schoolId !== schoolId) {
+        if (context || (schoolId !== null && token && /^[A-Za-z0-9_-]{43}$/u.test(token))) {
+          await auditBoundaryDenial(audit, request, "tenant_session_rejected", schoolId);
+        }
         clearAuthenticationCookies(response);
         next(new InvalidSessionError());
         return;

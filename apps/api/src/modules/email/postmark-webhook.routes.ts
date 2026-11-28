@@ -1,12 +1,15 @@
-import { Router, type RequestHandler } from "express";
+import { json, Router, type ErrorRequestHandler, type RequestHandler } from "express";
 import { z } from "zod";
 
 import { env } from "../../config/env.js";
 import {
   BadRequestError,
+  PayloadTooLargeError,
   UnauthorizedError,
 } from "../../shared/errors/http-errors.js";
 import { successResponse } from "../../shared/http/api-response.js";
+import { protectAuthenticationResponse } from "../auth/auth-response.js";
+import { auditBoundaryDenial, type BoundaryAuditor } from "../auth/security-audit/boundary-audit.js";
 import {
   InvalidPostmarkWebhookRequestError,
   PostmarkWebhookAuthenticator,
@@ -44,6 +47,7 @@ function configuredDependencies(): PostmarkWebhookRouteDependencies | null {
 export function createPostmarkWebhookRouter(
   dependencies: PostmarkWebhookRouteDependencies | null =
     configuredDependencies(),
+  audit?: BoundaryAuditor,
 ): Router {
   const router = Router();
 
@@ -51,49 +55,42 @@ export function createPostmarkWebhookRouter(
     return router;
   }
 
-  const receivePostmarkWebhook: RequestHandler = async (
-    request,
-    response,
-    next,
-  ) => {
-    try {
-      dependencies.authenticator.authenticate({
-        authorization: request.get("authorization"),
-        clientIp: request.ip ?? request.socket.remoteAddress ?? "",
-        secure: request.secure,
-      });
-      const result = await dependencies.service.process(request.body);
-
-      response.status(200).json(
-        successResponse({
-          received: true,
-          duplicate: result.duplicate,
-        }),
-      );
-    } catch (error: unknown) {
-      if (error instanceof InvalidPostmarkWebhookRequestError) {
-        next(
-          new UnauthorizedError({
-            message: "The webhook request could not be authenticated.",
-          }),
-        );
-        return;
+  const authenticate: RequestHandler = (request, response, next) => {
+    protectAuthenticationResponse(response);
+    dependencies.authenticator.authenticate({
+      authorization: request.get("authorization"),
+      clientIp: request.ip ?? request.socket.remoteAddress ?? "",
+      secure: request.secure,
+    });
+    next();
+  };
+  const parse = json({ limit: "100kb", strict: true });
+  const parsePayload: RequestHandler = (request, response, next) => {
+    parse(request, response, (error?: unknown) => {
+      if (!error) return next();
+      if (error instanceof Error && "type" in error && error.type === "entity.too.large") {
+        return next(new PayloadTooLargeError());
       }
-
-      if (error instanceof z.ZodError) {
-        next(
-          new BadRequestError({
-            message: "The webhook payload is invalid.",
-          }),
-        );
-        return;
-      }
-
-      next(error);
+      return next(new BadRequestError({ message: "The webhook payload is invalid." }));
+    });
+  };
+  const receive: RequestHandler = async (request, response) => {
+    const result = await dependencies.service.process(request.body);
+    response.json(successResponse({ received: true, duplicate: result.duplicate }));
+  };
+  const auditRejection: ErrorRequestHandler = async (error: unknown, request, _response, next) => {
+    if (error instanceof InvalidPostmarkWebhookRequestError) {
+      await auditBoundaryDenial(audit, request, "postmark_authentication_rejected");
+      return next(new UnauthorizedError({ message: "The webhook request could not be authenticated." }));
     }
+    if (error instanceof z.ZodError || error instanceof BadRequestError || error instanceof PayloadTooLargeError) {
+      await auditBoundaryDenial(audit, request, "postmark_payload_rejected");
+      if (error instanceof z.ZodError) return next(new BadRequestError({ message: "The webhook payload is invalid." }));
+    }
+    return next(error);
   };
 
-  router.post("/postmark", receivePostmarkWebhook);
+  router.post("/postmark", authenticate, parsePayload, receive, auditRejection);
 
   return router;
 }

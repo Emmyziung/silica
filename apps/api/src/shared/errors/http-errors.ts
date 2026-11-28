@@ -52,6 +52,8 @@ export class NotFoundError extends AppError {
   }
 }
 
+export class ScopedResourceUnavailableError extends NotFoundError {}
+
 export class ConflictError extends AppError {
   constructor(options: HttpErrorOptions = {}) {
     super({
