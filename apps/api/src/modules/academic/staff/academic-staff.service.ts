@@ -27,7 +27,7 @@ export function getAcademicStaff(schoolId: string, id: string) {
 }
 
 export function listAcademicStaff(schoolId: string, page: AcademicPage) {
-  return withTenantTransaction(schoolId, (db) => new AcademicStaffRepository(db, schoolId).list(page));
+  return withTenantTransaction(schoolId, (db) => new AcademicStaffRepository(db, schoolId).list(page), "RepeatableRead");
 }
 
 export function renameAcademicStaff(schoolId: string, id: string, displayName: string) {

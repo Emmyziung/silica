@@ -202,16 +202,19 @@ Use explicit business actions such as `/submit`, `/approve`, and `/publish`; do 
 
 **Goal:** Make the completed foundation reliable enough to build on.
 
-- [ ] Review every tenant-owned repository/query for tenant scoping.
-- [ ] Add database constraints and tenant-aware unique indexes.
-- [ ] Use transactions for multi-write operations.
-- [ ] Standardize pagination/list responses.
-- [ ] Review validation and error codes.
-- [ ] Add rate limiting to sensitive endpoints where appropriate.
-- [ ] Review CORS, secrets, cookies/tokens, and production error behavior.
-- [ ] Expand integration tests around critical workflows.
+- [x] Review every tenant-owned repository/query for tenant scoping.
+- [x] Verify tenant-aware unique indexes and add database checks for academic writes.
+- [x] Verify transactions for multi-write operations and test rollback.
+- [x] Standardize pagination/list responses.
+- [x] Review validation and error codes.
+- [x] Add rate limiting to sensitive endpoints where appropriate.
+- [x] Review CORS, secrets, cookies/tokens, and production error behavior.
+- [x] Expand integration tests around critical workflows.
+- [x] Run the complete local checkpoint with `pnpm verify:backend`.
 
 **Done when:** The backend's core security, consistency, tenancy, and failure behavior have been deliberately tested.
+
+[Backend hardening guide](docs/backend-hardening.md)
 
 ---
 

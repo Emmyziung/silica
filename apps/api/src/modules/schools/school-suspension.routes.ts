@@ -7,6 +7,7 @@ import { successResponse } from "../../shared/http/api-response.js";
 import { protectAuthenticationResponse } from "../auth/auth-response.js";
 import { authenticatedCsrfBinding } from "../auth/csrf/csrf-origin.js";
 import { createCsrfProtection } from "../auth/csrf/csrf.middleware.js";
+import { enforceProtectedRate } from "../auth/rate-limits/protected-rate-limit.js";
 import { authenticatedContext, requireRoles } from "../auth/sessions/session.middleware.js";
 import { schoolSuspensionService, type SchoolSuspensionService } from "./school-suspension.service.js";
 
@@ -27,7 +28,9 @@ export function createSchoolSuspensionRouter(
     requireRoles(UserRole.PLATFORM_ADMIN),
     async (request, response) => {
       z.strictObject({}).parse(request.body);
-      const result = await service.suspend(request.params.schoolId, authenticatedContext(request));
+      const schoolId = z.uuid().parse(request.params.schoolId);
+      await enforceProtectedRate(request, "PLATFORM_ACTION");
+      const result = await service.suspend(schoolId, authenticatedContext(request));
       response.json(successResponse(result));
     },
   );

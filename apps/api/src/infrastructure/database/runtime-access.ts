@@ -74,20 +74,29 @@ async function verifyRuntimeRole(client: RuntimeClient, expected: RuntimeRole): 
         )
         AND NOT pg_catalog.has_database_privilege(current_database(), 'CREATE')
         AND NOT pg_catalog.has_schema_privilege('public', 'CREATE')
-        AND NOT pg_catalog.has_table_privilege('public._prisma_migrations', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
-        AND NOT pg_catalog.has_table_privilege('public.security_events', 'UPDATE, DELETE, TRUNCATE')
+        AND NOT pg_catalog.has_any_column_privilege('public._prisma_migrations', 'SELECT, INSERT, UPDATE')
+        AND NOT pg_catalog.has_table_privilege('public._prisma_migrations', 'DELETE, TRUNCATE')
+        AND NOT pg_catalog.has_any_column_privilege('public.security_events', 'UPDATE')
+        AND NOT pg_catalog.has_table_privilege('public.security_events', 'DELETE, TRUNCATE')
         AND pg_catalog.has_table_privilege('public.security_events', 'INSERT')
         AND NOT pg_catalog.has_any_column_privilege('public.academic_audit_details', 'UPDATE')
         AND NOT pg_catalog.has_table_privilege('public.academic_audit_details', 'DELETE, TRUNCATE')
         AND pg_catalog.has_table_privilege('public.academic_audit_details', 'INSERT')
         AND pg_catalog.has_any_column_privilege('public.academic_audit_details', 'SELECT') = ${expected === "management"}
+        AND NOT pg_catalog.has_any_column_privilege('public.academic_result_publications', 'UPDATE')
+        AND NOT pg_catalog.has_table_privilege('public.academic_result_publications', 'DELETE, TRUNCATE')
+        AND NOT pg_catalog.has_any_column_privilege('public.academic_offering_grading', 'UPDATE')
+        AND NOT pg_catalog.has_table_privilege('public.academic_offering_grading', 'DELETE, TRUNCATE')
         AND CASE WHEN ${expected === "tenant"}::boolean THEN
-          NOT pg_catalog.has_table_privilege('public.schools', 'INSERT, UPDATE, DELETE, TRUNCATE')
+          NOT pg_catalog.has_any_column_privilege('public.schools', 'INSERT, UPDATE')
+          AND NOT pg_catalog.has_table_privilege('public.schools', 'DELETE, TRUNCATE')
           AND NOT pg_catalog.has_table_privilege('public.email_outbox_messages', 'UPDATE, DELETE, TRUNCATE')
           AND NOT pg_catalog.has_table_privilege('public.email_webhook_events', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
         ELSE
           pg_catalog.has_table_privilege('public.email_outbox_messages', 'UPDATE')
           AND pg_catalog.has_table_privilege('public.email_webhook_events', 'INSERT')
+          AND NOT pg_catalog.has_any_column_privilege('public.academic_results', 'SELECT, INSERT, UPDATE')
+          AND NOT pg_catalog.has_any_column_privilege('public.academic_result_publications', 'SELECT, INSERT')
         END
         AND (
           SELECT count(*) = ${tenantScopedTables.length}

@@ -14,6 +14,7 @@ interface RateLimitCharge {
   observedAt: Date;
   ipDigest: Buffer;
   buckets: readonly RateLimitBucketCharge[];
+  protectedActorId?: string;
 }
 
 export type RateLimitDecision = { delayMs: number } | { retryAfterSeconds: number };
@@ -28,10 +29,12 @@ export class RateLimitRepository {
         const [bucket] = await transaction.$queryRaw<{ attemptCount: number }[]>`
           INSERT INTO public.rate_limit_buckets AS bucket
             (school_id, policy, key_digest, window_started_at, attempt_count, updated_at)
-          VALUES (${input.schoolId}::uuid, ${policy.name}, ${keyDigest}, ${windowStart}, 1, ${input.observedAt})
+          VALUES (${input.schoolId}::uuid, ${policy.name}, ${keyDigest}, ${windowStart.toISOString()}::timestamptz,
+            1, ${input.observedAt.toISOString()}::timestamptz)
           ON CONFLICT (policy, key_digest, window_started_at) DO UPDATE SET
             attempt_count = bucket.attempt_count + 1,
-            blocked_until = CASE WHEN bucket.attempt_count >= ${policy.limit} THEN ${windowEnd}::timestamptz ELSE NULL END,
+            blocked_until = CASE WHEN bucket.attempt_count >= ${policy.limit}
+              THEN ${windowEnd.toISOString()}::timestamptz ELSE NULL END,
             updated_at = GREATEST(bucket.updated_at, EXCLUDED.updated_at)
           WHERE bucket.attempt_count <= ${policy.limit}
           RETURNING attempt_count AS "attemptCount"
@@ -42,7 +45,8 @@ export class RateLimitRepository {
             await transaction.securityEvent.create({ data: {
               schoolId: input.schoolId,
               ipDigest: Uint8Array.from(input.ipDigest),
-              eventType: "authentication.rate_limited",
+              actorUserId: input.protectedActorId ?? null,
+              eventType: input.protectedActorId ? "sensitive_operation.rate_limited" : "authentication.rate_limited",
               outcome: "FAILURE",
               metadata: { policy: policy.name },
               createdAt: input.observedAt,

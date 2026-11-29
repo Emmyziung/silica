@@ -62,7 +62,7 @@ export function listAcademicSessions(schoolId: string, page: AcademicPage) {
   return withTenantTransaction(schoolId, async (db) => {
     const { records, total } = await new AcademicPeriodRepository(db, schoolId).listSessions(page);
     return { records: records.map(calendarPeriod), total };
-  });
+  }, "RepeatableRead");
 }
 
 export function editAcademicSession(schoolId: string, id: string, input: AcademicPeriodUpdate) {
@@ -99,7 +99,7 @@ export function listAcademicTerms(schoolId: string, page: AcademicTermList) {
     if (page.academicSessionId) requireAcademicRecord(await repository.session(page.academicSessionId));
     const { records, total } = await repository.listTerms(page);
     return { records: records.map(calendarPeriod), total };
-  });
+  }, "RepeatableRead");
 }
 
 export function editAcademicTerm(schoolId: string, id: string, input: AcademicPeriodUpdate) {

@@ -284,13 +284,9 @@ Error responses use one safe, traceable envelope:
 
 ```sh
 nvm use
-pnpm typecheck
-pnpm build
-pnpm test:api
-pnpm test:integration:api
-pnpm security:audit
-pnpm security:audit:prod
+pnpm verify:backend
 ```
 
-The integration test connects to the local `silica_test` database and confirms
-that the API uses its restricted runtime role.
+Run this from the repository root with your local PostgreSQL server running.
+It checks migration state, builds the API, runs the test suites, and audits the
+dependencies. [Backend hardening guide](docs/backend-hardening.md)

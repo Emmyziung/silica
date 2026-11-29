@@ -75,5 +75,5 @@ export function listAcademicAuditEvents(schoolId: string, query: AcademicAuditQu
     const [count] = await db.$queryRaw<{ total: bigint }[]>`${source} SELECT count(*) AS total FROM events ${filters}`;
     return { records: events.map(({ occurredAtMs, ...event }) => ({ ...event, occurredAt: new Date(occurredAtMs) })),
       total: Number(count?.total ?? 0) };
-  });
+  }, "RepeatableRead");
 }

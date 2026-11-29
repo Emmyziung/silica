@@ -22,7 +22,7 @@ export function getCatalogEntry(schoolId: string, kind: CatalogKind, id: string)
 }
 
 export function listCatalogEntries(schoolId: string, kind: CatalogKind, query: CatalogList) {
-  return withTenantTransaction(schoolId, (db) => new AcademicCatalogRepository(db, schoolId, kind).list(query));
+  return withTenantTransaction(schoolId, (db) => new AcademicCatalogRepository(db, schoolId, kind).list(query), "RepeatableRead");
 }
 
 export function renameCatalogEntry(schoolId: string, kind: CatalogKind, id: string, name: string) {

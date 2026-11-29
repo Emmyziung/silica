@@ -1,4 +1,4 @@
-import { Prisma } from "../../generated/prisma/client.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { database } from "./client.js";
 
 export type TenantTransaction = Prisma.TransactionClient;
@@ -10,6 +10,7 @@ export type TenantTransaction = Prisma.TransactionClient;
 export async function withTenantTransaction<T>(
   tenantId: string,
   operation: (transaction: TenantTransaction) => Promise<T>,
+  isolationLevel?: Prisma.TransactionIsolationLevel,
 ): Promise<T> {
   return database.$transaction(async (transaction) => {
     await transaction.$queryRaw`
@@ -17,5 +18,5 @@ export async function withTenantTransaction<T>(
     `;
 
     return operation(transaction);
-  });
+  }, isolationLevel ? { isolationLevel } : undefined);
 }

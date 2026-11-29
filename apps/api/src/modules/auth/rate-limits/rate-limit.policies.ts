@@ -17,3 +17,24 @@ export const authRatePolicies = {
   registrationHour: { name: "auth.registration.ip.hour", limit: 3, windowMs: HOUR },
   registrationDay: { name: "auth.registration.ip.day", limit: 10, windowMs: DAY },
 } satisfies Record<string, RateLimitPolicy>;
+
+export const protectedRatePolicies = {
+  RESULT_WRITE: [
+    { name: "protected.results.actor", limit: 120, windowMs: MINUTE },
+    { name: "protected.results.school", limit: 1_200, windowMs: MINUTE },
+  ],
+  AUDIT_READ: [
+    { name: "protected.audit.actor", limit: 60, windowMs: MINUTE },
+    { name: "protected.audit.school", limit: 600, windowMs: MINUTE },
+  ],
+  INVITATION: [
+    { name: "protected.invitations.actor", limit: 30, windowMs: HOUR },
+    { name: "protected.invitations.school", limit: 150, windowMs: HOUR },
+  ],
+  PLATFORM_ACTION: [
+    { name: "protected.platform.actor", limit: 30, windowMs: MINUTE },
+    { name: "protected.platform.total", limit: 120, windowMs: MINUTE },
+  ],
+} satisfies Record<string, [RateLimitPolicy, RateLimitPolicy]>;
+
+export type ProtectedOperation = keyof typeof protectedRatePolicies;

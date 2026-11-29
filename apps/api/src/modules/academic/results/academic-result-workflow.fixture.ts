@@ -98,12 +98,13 @@ export async function createLifecycleFixture() {
     const classId: string = (await api("post", "/classes").send({ name: label }).expect(201)).body.data.id;
     const staffId: string = (await api("post", "/staff").send({ userId: teacherId, displayName: label }).expect(201)).body.data.id;
     const offering = await api("post", termPath + "/subject-offerings").send({ classId, staffId, subjectId }).expect(201);
-    const offeringPath = `${entry}/offerings/${offering.body.data.id}`;
+    const offeringId: string = offering.body.data.id;
+    const offeringPath = `${entry}/offerings/${offeringId}`;
     const studentId: string = (await api("post", "/students").send({
       admissionNumber: label, firstName: "Fixture", lastName: "Student",
     }).expect(201)).body.data.id;
     const enrollmentId: string = (await api("post", termPath + "/enrollments").send({ studentId, classId }).expect(201)).body.data.id;
-    return { classId, enrollmentId, studentId, offeringPath, path: `${offeringPath}/results/${enrollmentId}` };
+    return { classId, enrollmentId, studentId, offeringId, offeringPath, path: `${offeringPath}/results/${enrollmentId}` };
   }
 
   const first = await placement("JSS 1A", subjectTeacher.userId);
@@ -117,5 +118,6 @@ export async function createLifecycleFixture() {
   for (const { studentId } of [first, late]) await api("put", `${termPath}/credits/students/${studentId}`).send({}).expect(200);
   await api("post", termPath + "/activate").send({}).expect(200);
   return { school, admin: api, teacher: subjectTeacher.api, classTeacher: classTeacher.api, outsider: outsider.api, platform,
-    outsiderSchool, termId, termPath, entry, first, late, academicSessionId, nextYear };
+    outsiderSchool, termId, termPath, entry, first, late, academicSessionId, nextYear,
+    adminUserId: admin.userId, teacherUserId: subjectTeacher.userId };
 }

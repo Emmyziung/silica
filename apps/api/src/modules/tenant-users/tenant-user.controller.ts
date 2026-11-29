@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import { z } from "zod";
 
 import { ERROR_CODES } from "../../shared/errors/error-codes.js";
 import {
@@ -16,12 +17,14 @@ import { protectAuthenticationResponse } from "../auth/auth-response.js";
 import { verifiedCsrfProof } from "../auth/csrf/csrf.middleware.js";
 import { PasswordScreeningUnavailableError } from "../auth/password/compromised-password.service.js";
 import { CompromisedPasswordError } from "../auth/password/password.service.js";
+import { enforceProtectedRate, type ProtectedRateCheck } from "../auth/rate-limits/protected-rate-limit.js";
 import {
   InvalidAccountActivationError,
   TenantUserInvitationDeniedError,
   TenantUserInvitationUnavailableError,
 } from "./tenant-user.errors.js";
 import { tenantUserService, type TenantUserService } from "./tenant-user.service.js";
+import { createTenantUserSchema } from "./tenant-user.schema.js";
 
 function tenantUserHttpError(error: unknown): unknown {
   if (error instanceof InvalidAccountActivationError) {
@@ -79,11 +82,14 @@ export function createAccountActivationController(
 
 export function createTenantUserInvitationController(
   service: Pick<TenantUserService, "invite"> = tenantUserService,
+  checkRate: ProtectedRateCheck = enforceProtectedRate,
 ): RequestHandler {
   return async (request, response, next) => {
     try {
       const context = authenticatedContext(request);
-      const result = await service.invite(request.body, {
+      const body = createTenantUserSchema.parse(request.body);
+      await checkRate(request, "INVITATION");
+      const result = await service.invite(body, {
         actorUserId: context.userId,
         schoolId: context.schoolId,
         sessionId: context.sessionId,
@@ -99,11 +105,14 @@ export function createTenantUserInvitationController(
 
 export function createTenantUserActivationResendController(
   service: Pick<TenantUserService, "resendActivation"> = tenantUserService,
+  checkRate: ProtectedRateCheck = enforceProtectedRate,
 ): RequestHandler {
   return async (request, response, next) => {
     try {
       const { userId, schoolId, sessionId } = authenticatedContext(request);
-      const result = await service.resendActivation(request.params.userId, { actorUserId: userId, schoolId, sessionId });
+      const targetUserId = z.uuid().parse(request.params.userId);
+      await checkRate(request, "INVITATION");
+      const result = await service.resendActivation(targetUserId, { actorUserId: userId, schoolId, sessionId });
       response.status(202).json(successResponse(result));
     } catch (error: unknown) {
       next(tenantUserHttpError(error));

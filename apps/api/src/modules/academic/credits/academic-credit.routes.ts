@@ -4,6 +4,7 @@ import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { listResponse, successResponse } from "../../../shared/http/api-response.js";
 import { createCsrfProtection } from "../../auth/csrf/csrf.middleware.js";
 import { authenticatedCsrfBinding, platformCsrfOrigin } from "../../auth/csrf/csrf-origin.js";
+import { enforceProtectedRate } from "../../auth/rate-limits/protected-rate-limit.js";
 import { authenticatedContext, requireRoles } from "../../auth/sessions/session.middleware.js";
 import { academicActor } from "../academic-context.js";
 import { academicIdSchema, emptyActionSchema, pageSchema } from "../academic.schema.js";
@@ -16,9 +17,12 @@ export function createPlatformAcademicCreditRouter(authenticate: RequestHandler)
   const router = Router();
   router.post("/schools/:schoolId/terms/:termId/credit-grants", authenticate, requireRoles("PLATFORM_ADMIN"),
     createCsrfProtection(authenticatedCsrfBinding(platformCsrfOrigin)), requireJsonContentType, async (request, response) => {
+      const schoolId = academicIdSchema.parse(request.params.schoolId);
+      const termId = academicIdSchema.parse(request.params.termId);
+      const input = academicCreditGrantSchema.parse(request.body);
+      await enforceProtectedRate(request, "PLATFORM_ACTION");
       const { grant, created } = await recordAcademicCreditGrant(authenticatedContext(request),
-        academicIdSchema.parse(request.params.schoolId), academicIdSchema.parse(request.params.termId),
-        academicCreditGrantSchema.parse(request.body), typeof request.id === "string" ? request.id : undefined);
+        schoolId, termId, input, typeof request.id === "string" ? request.id : undefined);
       response.status(created ? 201 : 200).json(successResponse(grant));
     });
   return router;

@@ -26,7 +26,7 @@ export function getStudentProfile(schoolId: string, id: string) {
 }
 
 export function listStudentProfiles(schoolId: string, page: AcademicArchiveList) {
-  return withTenantTransaction(schoolId, (db) => new AcademicStudentRepository(db, schoolId).list(page));
+  return withTenantTransaction(schoolId, (db) => new AcademicStudentRepository(db, schoolId).list(page), "RepeatableRead");
 }
 
 export function editStudentProfile(schoolId: string, id: string, input: StudentProfileUpdate) {

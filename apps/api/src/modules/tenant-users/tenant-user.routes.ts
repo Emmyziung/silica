@@ -9,6 +9,7 @@ import { protectAuthenticationResponse } from "../auth/auth-response.js";
 import { authenticatedCsrfBinding } from "../auth/csrf/csrf-origin.js";
 import { createCsrfProtection } from "../auth/csrf/csrf.middleware.js";
 import { csrfBindingForOrigin } from "../auth/login/login.controller.js";
+import type { ProtectedRateCheck } from "../auth/rate-limits/protected-rate-limit.js";
 import {
   authenticatedContext,
   requireRoles,
@@ -44,6 +45,7 @@ export function createTenantUserRouter(
   service: Pick<TenantUserService, "invite"> = tenantUserService,
   access: Pick<TenantUserAccessService, "suspend" | "changeRole"> = tenantUserAccessService,
   resend: Pick<TenantUserService, "resendActivation"> = tenantUserService,
+  checkRate?: ProtectedRateCheck,
 ): Router {
   const router = Router();
   const csrf = createCsrfProtection(authenticatedCsrfBinding(resolveOrigin));
@@ -55,7 +57,7 @@ export function createTenantUserRouter(
     csrf,
     requireJsonContentType,
     administrators,
-    createTenantUserInvitationController(service),
+    createTenantUserInvitationController(service, checkRate),
   );
 
   const sensitiveChange: RequestHandler[] = [
@@ -68,7 +70,7 @@ export function createTenantUserRouter(
   router.post("/users/:userId/resend-activation", ...sensitiveChange, (request, _response, next) => {
     z.strictObject({}).parse(request.body);
     next();
-  }, createTenantUserActivationResendController(resend));
+  }, createTenantUserActivationResendController(resend, checkRate));
   router.post("/users/:userId/suspend", ...sensitiveChange, async (request, response) => {
     z.strictObject({}).parse(request.body);
     const result = await access.suspend(request.params.userId, authenticatedContext(request));

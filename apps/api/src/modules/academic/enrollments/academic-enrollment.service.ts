@@ -79,5 +79,5 @@ export function listAcademicEnrollments(schoolId: string, termId: string, query:
     if (query.classId) requireAcademicRecord(await new AcademicCatalogRepository(db, schoolId, "classes").entry(query.classId));
     if (query.studentId) requireAcademicRecord(await new AcademicStudentRepository(db, schoolId).student(query.studentId));
     return new AcademicEnrollmentRepository(db, schoolId, termId).list(query);
-  });
+  }, "RepeatableRead");
 }

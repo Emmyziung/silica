@@ -64,7 +64,7 @@ export function listAcademicGrading(schoolId: string, termId: string, page: Acad
   return withTenantTransaction(schoolId, async (db) => {
     requireAcademicRecord(await new AcademicPeriodRepository(db, schoolId).term(termId));
     return new AcademicGradingRepository(db, schoolId, termId).list(page);
-  });
+  }, "RepeatableRead");
 }
 
 export async function resolveAcademicGrading(db: TenantTransaction, schoolId: string, termId: string, offering: GradingOffering) {

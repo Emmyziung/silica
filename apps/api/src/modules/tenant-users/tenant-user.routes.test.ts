@@ -89,6 +89,7 @@ describe("tenant-user HTTP boundaries", () => {
       status: "INVITED",
     });
     const app = express();
+    const checkRate = vi.fn(async () => {});
     const body = {
       email: "teacher@example.test",
       role: UserRole.TEACHER,
@@ -98,7 +99,7 @@ describe("tenant-user HTTP boundaries", () => {
     app.use(
       createTenantUserRouter(() => ORIGIN, authenticate, {
         invite: invite as unknown as TenantUserService["invite"],
-      }),
+      }, undefined, undefined, checkRate),
     );
     app.use(errorHandler);
 
@@ -110,5 +111,6 @@ describe("tenant-user HTTP boundaries", () => {
       schoolId: SCHOOL_ID,
       sessionId: SESSION_ID,
     });
+    expect(checkRate).toHaveBeenCalledExactlyOnceWith(expect.anything(), "INVITATION");
   });
 });
