@@ -63,3 +63,59 @@ export async function publish(admin: ReturnType<typeof client>, kind: "assessmen
   await admin("post", `/${kind}-schemes/${id}/publish`).send({}).expect(200);
   return id;
 }
+
+export async function createLifecycleFixture() {
+  const school = await schoolFixture();
+  const outsiderSchool = await schoolFixture();
+  async function member(role: "SCHOOL_ADMIN" | "TEACHER", email: string, tenant = school) {
+    const { userId, issued } = await issueSession({ schoolId: tenant.id, role, email: `${email}@example.test` });
+    return { userId, api: client(issued, tenant.slug) };
+  }
+  const admin = await member("SCHOOL_ADMIN", "admin");
+  const subjectTeacher = await member("TEACHER", "subject");
+  const classTeacher = await member("TEACHER", "class");
+  const outsider = await member("SCHOOL_ADMIN", "admin", outsiderSchool);
+  const platform = client((await issueSession({ schoolId: null, role: "PLATFORM_ADMIN", email: `${school.slug}@example.test` })).issued);
+  const api = admin.api;
+  const year = new Date().getUTCFullYear();
+  const nextYear = year + 1;
+  const session = await api("post", "/sessions").send({
+    name: "Lifecycle session", startsOn: `${year}-09-01`, endsOn: `${nextYear}-07-30`,
+  }).expect(201);
+  const academicSessionId: string = session.body.data.id;
+  const term = await api("post", "/terms").send({
+    name: "First Term", startsOn: `${year}-09-01`, endsOn: `${year}-12-15`, academicSessionId,
+  }).expect(201);
+  const termId: string = term.body.data.id;
+  const termPath = `/terms/${termId}`;
+  const entry = "/result-entry" + termPath;
+  const subjectId: string = (await api("post", "/subjects").send({ name: "English" }).expect(201)).body.data.id;
+  const classStaffId: string = (await api("post", "/staff").send({
+    userId: classTeacher.userId, displayName: "Class Teacher",
+  }).expect(201)).body.data.id;
+
+  async function placement(label: string, teacherId: string) {
+    const classId: string = (await api("post", "/classes").send({ name: label }).expect(201)).body.data.id;
+    const staffId: string = (await api("post", "/staff").send({ userId: teacherId, displayName: label }).expect(201)).body.data.id;
+    const offering = await api("post", termPath + "/subject-offerings").send({ classId, staffId, subjectId }).expect(201);
+    const offeringPath = `${entry}/offerings/${offering.body.data.id}`;
+    const studentId: string = (await api("post", "/students").send({
+      admissionNumber: label, firstName: "Fixture", lastName: "Student",
+    }).expect(201)).body.data.id;
+    const enrollmentId: string = (await api("post", termPath + "/enrollments").send({ studentId, classId }).expect(201)).body.data.id;
+    return { classId, enrollmentId, studentId, offeringPath, path: `${offeringPath}/results/${enrollmentId}` };
+  }
+
+  const first = await placement("JSS 1A", subjectTeacher.userId);
+  const late = await placement("JSS 1B", admin.userId);
+  await api("post", termPath + "/class-teachers").send({ classId: first.classId, staffId: classStaffId }).expect(201);
+  const assessmentSchemeId = await publish(api, "assessment", { name: "Exam", components: [{ key: "exam", name: "Exam", maximum: 100 }] });
+  const gradingSchemeId = await publish(api, "grading", { name: "Pass marks", passMark: 50,
+    bands: [{ label: "Pass", minimum: 50 }, { label: "Fail", minimum: 0 }] });
+  await api("put", termPath + "/grading-configuration").send({ assessmentSchemeId, gradingSchemeId }).expect(200);
+  await platform("post", `/schools/${school.id}${termPath}/credit-grants`).send({ paymentReference: randomUUID(), quantity: 2 }).expect(201);
+  for (const { studentId } of [first, late]) await api("put", `${termPath}/credits/students/${studentId}`).send({}).expect(200);
+  await api("post", termPath + "/activate").send({}).expect(200);
+  return { school, admin: api, teacher: subjectTeacher.api, classTeacher: classTeacher.api, outsider: outsider.api, platform,
+    outsiderSchool, termId, termPath, entry, first, late, academicSessionId, nextYear };
+}

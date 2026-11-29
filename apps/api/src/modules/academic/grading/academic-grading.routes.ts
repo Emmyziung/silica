@@ -15,7 +15,7 @@ export function createAcademicGradingRouter(): Router {
   for (const [kind, schema] of [["assessment", assessmentSchemeSchema], ["grading", gradingSchemeSchema]] as const) {
     const path = `/${kind}-schemes`;
     router.post(path, requireJsonContentType, async (request, response) => {
-      const scheme = await createAcademicScheme(academicActor(request).schoolId, kind, schema.parse(request.body));
+      const scheme = await createAcademicScheme(academicActor(request), kind, schema.parse(request.body));
       response.status(201).json(successResponse(scheme));
     });
     router.get(path, async (request, response) => {
@@ -28,20 +28,20 @@ export function createAcademicGradingRouter(): Router {
       response.json(successResponse(scheme));
     });
     router.put(`${path}/:id`, requireJsonContentType, async (request, response) => {
-      const scheme = await editAcademicScheme(academicActor(request).schoolId, kind,
+      const scheme = await editAcademicScheme(academicActor(request), kind,
         academicIdSchema.parse(request.params.id), schema.parse(request.body));
       response.json(successResponse(scheme));
     });
     router.post(`${path}/:id/publish`, requireJsonContentType, async (request, response) => {
       emptyActionSchema.parse(request.body);
-      const scheme = await publishAcademicScheme(academicActor(request).schoolId, kind, academicIdSchema.parse(request.params.id));
+      const scheme = await publishAcademicScheme(academicActor(request), kind, academicIdSchema.parse(request.params.id));
       response.json(successResponse(scheme));
     });
   }
 
   const configurations = "/terms/:termId/grading-configuration";
   router.put(configurations, requireJsonContentType, async (request, response) => {
-    const configuration = await configureAcademicGrading(academicActor(request).schoolId,
+    const configuration = await configureAcademicGrading(academicActor(request),
       academicIdSchema.parse(request.params.termId), gradingConfigurationSchema.parse(request.body));
     response.json(successResponse(configuration));
   });

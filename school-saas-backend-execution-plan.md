@@ -185,14 +185,16 @@ Use explicit business actions such as `/submit`, `/approve`, and `/publish`; do 
 
 **Goal:** Make important academic mutations traceable.
 
-- [ ] Audit result creation/change/submission/approval/publication.
-- [ ] Audit important grading configuration changes.
-- [ ] Audit teacher assignment changes.
-- [ ] Store actor, tenant, entity, action, timestamps, and relevant before/after data.
-- [ ] Ensure audit records are generated server-side.
-- [ ] Establish soft-delete/archive conventions for historical academic records.
+- [x] Audit result creation, score changes, review, publication, corrections, and transfers.
+- [x] Audit grading versions, term rules, and teaching assignment changes.
+- [x] Record actor, school, resource, action, timestamps, and private before-and-after values.
+- [x] Write append-only audit records on the server in the business transaction.
+- [x] Provide tenant-scoped summaries to school admins.
+- [x] Support student withdrawal and archival while retaining academic history.
 
 **Done when:** Sensitive operations can be traced without clients being able to forge trusted audit history.
+
+[Academic audit and archives guide](docs/academic-audit-and-archives.md)
 
 ---
 

@@ -4,8 +4,13 @@ import { env } from "../../config/env.js";
 import { PrismaClient } from "../../generated/prisma/client.js";
 
 function createDatabaseClient(connectionString: string): PrismaClient {
+  const connection = new URL(connectionString);
+  const existingOptions = connection.searchParams.get("options") ?? process.env.PGOPTIONS;
+
+  // Prisma's PostgreSQL adapter interprets timestamps returned by PostgreSQL as UTC.
+  connection.searchParams.set("options", [existingOptions, "-c timezone=UTC"].filter(Boolean).join(" "));
   const adapter = new PrismaPg({
-    connectionString,
+    connectionString: connection.toString(),
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 300_000,
     max: env.DATABASE_POOL_MAX,

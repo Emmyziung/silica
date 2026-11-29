@@ -35,7 +35,8 @@ export async function recordAcademicCreditGrant(
       }
       const grant = await repository.recordGrant(input);
       await auditAcademicAction(db, { schoolId, userId: context.userId, sessionId: context.sessionId,
-        ...(requestId ? { requestId } : {}) }, "academic.credit_granted", { termId: term.id, grantId: grant.id, quantity: grant.quantity });
+        ...(requestId ? { requestId } : {}) }, "academic.credit_granted", "CREDIT_GRANT", grant.id,
+        { termId: term.id, before: null, after: { quantity: grant.quantity } });
       return { grant, created: true };
     });
   } catch (error: unknown) {
@@ -75,14 +76,16 @@ export function changeAcademicCreditActivation(actor: AcademicAuditActor, termId
       const { available } = await credits.balance();
       if (available <= 0) throw new ConflictError({ message: "There are no available student credits for this term." });
       const activation = await credits.activate(studentId);
-      await auditAcademicAction(db, actor, "academic.credit_activated", { termId, studentId });
+      await auditAcademicAction(db, actor, "academic.credit_activated", "STUDENT", studentId,
+        { termId, before: null, after: { activatedAt: activation.createdAt.toISOString() } });
       return activation;
     }
 
     if (!current) return null;
     if (current.usedAt) throw new ConflictError({ message: "This student's credit has already been used for score entry." });
     await credits.releaseUnused(studentId);
-    await auditAcademicAction(db, actor, "academic.credit_released", { termId, studentId });
+    await auditAcademicAction(db, actor, "academic.credit_released", "STUDENT", studentId,
+      { termId, before: { activatedAt: current.createdAt.toISOString() }, after: null });
     return null;
   });
 }

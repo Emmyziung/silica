@@ -1,4 +1,4 @@
-import type { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma/client.js";
 import type { TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { pageWindow, type AcademicPage } from "../academic.schema.js";
 import type { AcademicSchemeInput } from "./academic-grading.schema.js";
@@ -15,6 +15,13 @@ export class AcademicSchemeRepository {
   scheme(id: string) {
     const args = { where: { schoolId_id: { schoolId: this.schoolId, id } }, select: schemeFields };
     return this.kind === "assessment" ? this.db.academicAssessmentScheme.findUnique(args) : this.db.academicGradingScheme.findUnique(args);
+  }
+
+  async lockScheme(id: string) {
+    const table = this.kind === "assessment"
+      ? Prisma.sql`public.academic_assessment_schemes` : Prisma.sql`public.academic_grading_schemes`;
+    await this.db.$queryRaw`SELECT id FROM ${table} WHERE school_id = ${this.schoolId}::uuid AND id = ${id}::uuid FOR UPDATE`;
+    return this.scheme(id);
   }
 
   create({ name, ...definition }: AcademicSchemeInput) {

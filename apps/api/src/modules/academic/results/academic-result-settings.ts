@@ -30,7 +30,9 @@ export function configureAcademicReviewPolicy(actor: AcademicAuditActor, require
         create: { schoolId: actor.schoolId, classReviewRequired: required },
         update: { classReviewRequired: required },
       });
-      await auditAcademicAction(db, actor, "academic.result_review_policy_changed", { previous, classReviewRequired: required });
+      await auditAcademicAction(db, actor, "academic.result_review_policy_changed", "SCHOOL", actor.schoolId, {
+        before: { classReviewRequired: previous }, after: { classReviewRequired: required },
+      });
     }
     return { classReviewRequired: required };
   });
@@ -54,10 +56,13 @@ export function configureAcademicResultCutoff(actor: AcademicAuditActor, termId:
       (term.teacherEntryClosesAt && term.teacherEntryClosesAt <= now) || cutoff <= now) {
       throw new ConflictError({ message: "Set a future cutoff before the teacher entry window closes." });
     }
-    await periods.updateTerm(termId, { teacherEntryClosesAt: cutoff });
-    await auditAcademicAction(db, actor, "academic.result_cutoff_changed", {
-      termId, from: term.teacherEntryClosesAt?.toISOString() ?? null, to: cutoff.toISOString(),
-    });
+    if (term.teacherEntryClosesAt?.getTime() !== cutoff.getTime()) {
+      await periods.updateTerm(termId, { teacherEntryClosesAt: cutoff });
+      await auditAcademicAction(db, actor, "academic.result_cutoff_changed", "TERM", term.id, {
+        before: { teacherEntryClosesAt: term.teacherEntryClosesAt?.toISOString() ?? null },
+        after: { teacherEntryClosesAt: cutoff.toISOString() },
+      });
+    }
     return { teacherEntryClosesAt: cutoff, resultCorrectionsCloseAt: term.resultCorrectionsCloseAt };
   });
 }

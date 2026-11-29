@@ -33,6 +33,13 @@ enum AcademicResultStatus {
   @@map("academic_result_status")
 }
 
+enum AcademicEnrollmentEndReason {
+  TRANSFER
+  WITHDRAWAL
+
+  @@map("academic_enrollment_end_reason")
+}
+
 enum UserRole {
   PLATFORM_ADMIN
   SCHOOL_ADMIN
@@ -357,6 +364,7 @@ model AcademicStudent {
   admissionNumber String  @map("admission_number") @db.VarChar(64)
   firstName       String  @map("first_name") @db.VarChar(100)
   lastName        String  @map("last_name") @db.VarChar(100)
+  archivedAt      DateTime? @map("archived_at") @db.Timestamptz(3)
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   user User? @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
@@ -379,6 +387,7 @@ model AcademicEnrollment {
   startedById String    @map("started_by_id") @db.Uuid
   endedAt     DateTime? @map("ended_at") @db.Timestamptz(3)
   endedById   String?   @map("ended_by_id") @db.Uuid
+  endReason   AcademicEnrollmentEndReason? @map("end_reason")
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   term AcademicTerm @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
@@ -769,16 +778,32 @@ model SecurityEvent {
   requestId     String?  @map("request_id") @db.VarChar(128)
   ipDigest      Bytes?   @map("ip_digest") @db.ByteA
   metadata      Json?
+  entityType    String?   @map("entity_type") @db.VarChar(32)
+  entityId      String?   @map("entity_id") @db.Uuid
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   school      School?  @relation(fields: [schoolId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   actorUser   User?    @relation("SecurityEventActor", fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   subjectUser User?    @relation("SecurityEventSubject", fields: [subjectUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   session     Session? @relation(fields: [sessionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  academicDetail AcademicAuditDetail?
 
+  @@unique([schoolId, id])
   @@index([schoolId, createdAt])
+  @@index([schoolId, entityId, createdAt])
   @@index([actorUserId, createdAt])
   @@index([subjectUserId, createdAt])
   @@index([eventType, createdAt])
   @@map("security_events")
+}
+
+model AcademicAuditDetail {
+  schoolId String @map("school_id") @db.Uuid
+  eventId  String @map("event_id") @db.Uuid
+  details  Json   @db.JsonB
+
+  event SecurityEvent @relation(fields: [schoolId, eventId], references: [schoolId, id], onDelete: Restrict)
+
+  @@id([schoolId, eventId])
+  @@map("academic_audit_details")
 }

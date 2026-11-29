@@ -1,11 +1,9 @@
 import { z } from "zod";
 
-import { academicNameSchema, pageSchema } from "../academic.schema.js";
+import { academicNameSchema, archiveListSchema, type AcademicArchiveList } from "../academic.schema.js";
 
 export const catalogEntrySchema = z.strictObject({ name: academicNameSchema });
 
-export const catalogListSchema = pageSchema.extend({
-  includeArchived: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
-});
+export const catalogListSchema = archiveListSchema;
 
-export type CatalogList = z.infer<typeof catalogListSchema>;
+export type CatalogList = AcademicArchiveList;

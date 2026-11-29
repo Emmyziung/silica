@@ -12,7 +12,7 @@ import { AcademicResultLifecycleRepository } from "./academic-result-lifecycle.r
 import { requireResultEntryWindow, requireResultRevision } from "./academic-result-policy.js";
 import { AcademicResultRepository } from "./academic-result.repository.js";
 import type { AcademicResultWrite } from "./academic-result.schema.js";
-import { academicResultView, calculateDraftValues, changedAcademicComponents, resultCorrectionView } from "./academic-result-values.js";
+import { academicResultView, calculateDraftValues, changedAcademicScores, resultCorrectionView } from "./academic-result-values.js";
 
 export async function readableOffering(db: TenantTransaction, actor: ResultActor, termId: string, offeringId: string) {
   const repository = new AcademicResultRepository(db, actor.schoolId, termId);
@@ -89,22 +89,23 @@ export function saveAcademicResult(actor: ResultActor, target: ResultTarget, inp
 
     const rules = await resolveAcademicGrading(db, actor.schoolId, term.id, offering);
     const values = calculateDraftValues(rules, input.scores);
-    const components = changedAcademicComponents(current ? academicScoresSchema.parse(current.scores) : [], input.scores);
+    const marks = changedAcademicScores(current ? academicScoresSchema.parse(current.scores) : [], input.scores);
     const correctionView = resultCorrectionView(correction, scope.published ? term.resultCorrectionsCloseAt : null, now);
     const inReview = current !== null && current.status !== "DRAFT";
     if (inReview && values.totalHundredths === null) {
       throw new BadRequestError({ message: "A result under review must keep all required scores." });
     }
-    if (inReview && components.length === 0) return { ...academicResultView(current), correction: correctionView };
+    if (current && marks.length === 0) return { ...academicResultView(current), correction: correctionView };
 
     await repository.pinRules(offering.classId, rules);
     await credits.markUsed(enrollment.studentId);
     const result = current
       ? await repository.edit(offering.id, enrollment.id, values, inReview)
       : await repository.create(offering.id, enrollment, values);
-    await auditAcademicAction(db, actor, "academic.result_saved", {
-      termId: term.id, offeringId: offering.id, enrollmentId: enrollment.id, studentId: enrollment.studentId, resultId: result.id,
-      from: current?.status ?? null, to: result.status, revision: result.revision, components,
+    await auditAcademicAction(db, actor, "academic.result_saved", "RESULT", result.id, {
+      termId: term.id, offeringId: offering.id, enrollmentId: enrollment.id, studentId: enrollment.studentId,
+      before: current ? { status: current.status, revision: current.revision } : null,
+      after: { status: result.status, revision: result.revision }, marks,
     });
     return { ...academicResultView(result), correction: correctionView };
   });

@@ -39,6 +39,13 @@ describe("database connection", () => {
     });
   });
 
+  it.each(runtimeConnections)("uses UTC timestamps on the $role connection", async ({ client }) => {
+    const [settings] = await client.$queryRaw<{ timezone: string }[]>`
+      SELECT current_setting('TimeZone') AS timezone
+    `;
+    expect(settings?.timezone).toBe("UTC");
+  });
+
   it("uses the restricted test runtime account", async () => {
     const [connection] = await database.$queryRaw<ConnectionDetails[]>`
       SELECT

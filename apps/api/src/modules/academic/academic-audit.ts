@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import type { TenantTransaction } from "../../infrastructure/database/tenant-transaction.js";
+import type { AcademicAuditAction, AcademicAuditEntityType } from "./audit/academic-audit.types.js";
 
 export interface AcademicAuditActor {
   schoolId: string;
@@ -8,14 +9,16 @@ export interface AcademicAuditActor {
   requestId?: string;
 }
 
-export function auditAcademicAction(
-  db: TenantTransaction, actor: AcademicAuditActor, eventType: string, metadata: Prisma.InputJsonObject,
+export async function auditAcademicAction(
+  db: TenantTransaction, actor: AcademicAuditActor, eventType: AcademicAuditAction,
+  entityType: AcademicAuditEntityType, entityId: string, details: Prisma.InputJsonObject,
 ) {
-  return db.securityEvent.create({
+  const { id: eventId } = await db.securityEvent.create({
     data: {
       schoolId: actor.schoolId, actorUserId: actor.userId, sessionId: actor.sessionId ?? null,
-      requestId: actor.requestId ?? null, eventType, outcome: "SUCCESS", metadata,
+      requestId: actor.requestId ?? null, eventType, entityType, entityId, outcome: "SUCCESS",
     },
     select: { id: true },
   });
+  await db.academicAuditDetail.createMany({ data: { schoolId: actor.schoolId, eventId, details } });
 }

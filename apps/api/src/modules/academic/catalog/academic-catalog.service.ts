@@ -1,5 +1,6 @@
 import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { ConflictError } from "../../../shared/errors/http-errors.js";
+import { auditAcademicAction, type AcademicAuditActor } from "../academic-audit.js";
 import { requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import { AcademicCatalogRepository, type CatalogKind } from "./academic-catalog.repository.js";
 import type { CatalogList } from "./academic-catalog.schema.js";
@@ -33,10 +34,16 @@ export function renameCatalogEntry(schoolId: string, kind: CatalogKind, id: stri
   });
 }
 
-export function archiveCatalogEntry(schoolId: string, kind: CatalogKind, id: string) {
-  return writeAcademicRecord(schoolId, async (db) => {
-    const repository = new AcademicCatalogRepository(db, schoolId, kind);
+export function archiveCatalogEntry(actor: AcademicAuditActor, kind: CatalogKind, id: string) {
+  return writeAcademicRecord(actor.schoolId, async (db) => {
+    const repository = new AcademicCatalogRepository(db, actor.schoolId, kind);
     const entry = requireAcademicRecord(await repository.lockEntry(id));
-    return entry.archivedAt ? entry : repository.update(id, { archivedAt: new Date() });
+    if (entry.archivedAt) return entry;
+    const archivedAt = new Date();
+    const archived = await repository.update(id, { archivedAt });
+    await auditAcademicAction(db, actor, "academic.record_archived", kind === "classes" ? "CLASS" : "SUBJECT", archived.id, {
+      before: { archivedAt: null }, after: { archivedAt: archivedAt.toISOString() },
+    });
+    return archived;
   });
 }

@@ -1,0 +1,17 @@
+export const academicAuditActions = [
+  "academic.result_saved", "academic.result_transferred", "academic.result_submitted", "academic.result_signed_off",
+  "academic.result_approved", "academic.result_published", "academic.result_correction_requested",
+  "academic.result_review_policy_changed", "academic.result_cutoff_changed",
+  "academic.credit_granted", "academic.credit_activated", "academic.credit_released",
+  "academic.scheme_created", "academic.scheme_changed", "academic.scheme_published", "academic.grading_configured",
+  "academic.teacher_assigned", "academic.teacher_replaced", "academic.enrollment_transferred",
+  "academic.enrollment_withdrawn", "academic.record_archived",
+] as const;
+
+export const academicAuditEntityTypes = [
+  "RESULT", "ENROLLMENT", "TERM", "SCHOOL", "CREDIT_GRANT", "STUDENT",
+  "ASSESSMENT_SCHEME", "GRADING_SCHEME", "GRADING_CONFIGURATION", "TEACHING_ASSIGNMENT", "CLASS", "SUBJECT",
+] as const;
+
+export type AcademicAuditAction = (typeof academicAuditActions)[number];
+export type AcademicAuditEntityType = (typeof academicAuditEntityTypes)[number];

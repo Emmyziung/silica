@@ -3,9 +3,9 @@ import { Router } from "express";
 import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { listResponse, successResponse } from "../../../shared/http/api-response.js";
 import { academicActor } from "../academic-context.js";
-import { academicIdSchema } from "../academic.schema.js";
+import { academicIdSchema, emptyActionSchema } from "../academic.schema.js";
 import { createEnrollmentSchema, enrollmentListSchema, transferEnrollmentSchema } from "./academic-enrollment.schema.js";
-import { createAcademicEnrollment, getAcademicEnrollment, listAcademicEnrollments, transferAcademicEnrollment } from "./academic-enrollment.service.js";
+import { createAcademicEnrollment, getAcademicEnrollment, listAcademicEnrollments, transferAcademicEnrollment, withdrawAcademicEnrollment } from "./academic-enrollment.service.js";
 
 export function createAcademicEnrollmentRouter(): Router {
   const router = Router();
@@ -29,6 +29,11 @@ export function createAcademicEnrollmentRouter(): Router {
     const { classId } = transferEnrollmentSchema.parse(request.body);
     const enrollment = await transferAcademicEnrollment(scope, academicIdSchema.parse(request.params.id), classId);
     response.json(successResponse(enrollment));
+  });
+  router.post("/terms/:termId/enrollments/:id/withdraw", requireJsonContentType, async (request, response) => {
+    emptyActionSchema.parse(request.body);
+    const scope = { ...academicActor(request), termId: academicIdSchema.parse(request.params.termId) };
+    response.json(successResponse(await withdrawAcademicEnrollment(scope, academicIdSchema.parse(request.params.id))));
   });
   return router;
 }

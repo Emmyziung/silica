@@ -31,9 +31,10 @@ export function calculateDraftValues(rules: Awaited<ReturnType<typeof resolveAca
   }
 }
 
-export function changedAcademicComponents(before: Scores, after: Scores) {
+export function changedAcademicScores(before: Scores, after: Scores) {
   const previous = new Map(before.map(({ componentKey, score }) => [componentKey, score]));
   const current = new Map(after.map(({ componentKey, score }) => [componentKey, score]));
   return [...new Set([...previous.keys(), ...current.keys()])]
-    .filter((key) => previous.get(key) !== current.get(key)).sort();
+    .filter((key) => previous.get(key) !== current.get(key)).sort()
+    .map((componentKey) => ({ componentKey, before: previous.get(componentKey) ?? null, after: current.get(componentKey) ?? null }));
 }
