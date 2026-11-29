@@ -41,7 +41,7 @@ async function temporarySchool() {
 }
 
 function calendarClient(
-  school: { id: string; slug: string }, role: "SCHOOL_ADMIN" | "TEACHER" = "SCHOOL_ADMIN",
+  school: { id: string; slug: string }, role: "SCHOOL_ADMIN" | "TEACHER" | "STUDENT" = "SCHOOL_ADMIN",
   userId: string = randomUUID(), issued?: IssuedSession,
 ) {
   const sessionId = issued?.context.sessionId ?? randomUUID();
@@ -116,9 +116,14 @@ describe("academic periods", () => {
         const termId = term.body.data.id;
         expect(term.body.data).toMatchObject({ status: "DRAFT", startsOn: firstTerm.startsOn });
         await api("post", `/terms/${termId}/close`).send({}).expect(409);
+        const teacher = calendarClient(school, "TEACHER");
+        await teacher("get", "/terms/active").expect(200, { data: null });
         await api("post", `/terms/${termId}/activate`).send({}).expect(200);
+        const active = await teacher("get", "/terms/active").expect(200);
+        expect(active.body.data).toMatchObject({ id: termId, status: "ACTIVE", startsOn: firstTerm.startsOn });
         await api("patch", `/terms/${termId}`).send({ name: "New name" }).expect(409);
         await api("post", `/terms/${termId}/close`).send({}).expect(200);
+        await teacher("get", "/terms/active").expect(200, { data: null });
         await api("post", `/terms/${termId}/activate`).send({}).expect(409);
         const history = await api("get", `/terms?academicSessionId=${academicSessionId}`).expect(200);
         expect(history.body.data).toMatchObject([{ id: termId, status: "CLOSED" }]);
@@ -144,7 +149,10 @@ describe("academic periods", () => {
     try {
       await request(createApp({ allowDevelopmentTenantHeader: true }))
         .get("/api/v1/academic/sessions").set("x-school-slug", school.slug).expect(401);
+      await request(createApp({ allowDevelopmentTenantHeader: true }))
+        .get("/api/v1/academic/terms/active").set("x-school-slug", school.slug).expect(401);
       await calendarClient(school, "TEACHER")("get", "/sessions").expect(403);
+      await calendarClient(school, "STUDENT")("get", "/terms/active").expect(403);
     } finally {
       await managementDatabase.school.delete({ where: { id: school.id } });
     }

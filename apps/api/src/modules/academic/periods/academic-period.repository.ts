@@ -29,6 +29,12 @@ export class AcademicPeriodRepository {
     });
   }
 
+  activeTerm() {
+    return this.db.academicTerm.findFirst({
+      where: { schoolId: this.schoolId, status: "ACTIVE" }, select: termFields,
+    });
+  }
+
   async lockSession(id: string) {
     await this.db.$queryRaw`
       SELECT id FROM public.academic_sessions

@@ -93,6 +93,13 @@ export function getAcademicTerm(schoolId: string, id: string) {
   );
 }
 
+export function getActiveAcademicTerm(schoolId: string) {
+  return withTenantTransaction(schoolId, async (db) => {
+    const term = await new AcademicPeriodRepository(db, schoolId).activeTerm();
+    return term ? calendarPeriod(term) : null;
+  });
+}
+
 export function listAcademicTerms(schoolId: string, page: AcademicTermList) {
   return withTenantTransaction(schoolId, async (db) => {
     const repository = new AcademicPeriodRepository(db, schoolId);

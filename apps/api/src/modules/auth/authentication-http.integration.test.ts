@@ -162,6 +162,11 @@ describe("complete password-only browser session flow", () => {
       expect(String(loginResponse.headers["set-cookie"])).toContain("HttpOnly");
       expect(loginResponse.text).not.toContain(sessionToken);
 
+      await request(app).get("/auth/me").expect(401);
+      await request(app).get("/auth/me").set("cookie", authenticatedCookies)
+        .expect(200, { data: { userId: user.id, schoolId: school.id, role: "TEACHER" } })
+        .expect("cache-control", "no-store");
+
       const sessionsResponse = await request(app)
         .get("/auth/sessions")
         .set("cookie", authenticatedCookies)
@@ -200,7 +205,7 @@ describe("complete password-only browser session flow", () => {
         .set("x-csrf-token", change.body.data.csrfToken as string)
         .expect(200);
       await request(app)
-        .get("/auth/sessions")
+        .get("/auth/me")
         .set("cookie", newCookies)
         .expect(401);
 
