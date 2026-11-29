@@ -7,15 +7,20 @@ import { authenticatedCsrfBinding, tenantCsrfOrigin } from "../../auth/csrf/csrf
 import { requireRoles } from "../../auth/sessions/session.middleware.js";
 import { academicActor } from "../academic-context.js";
 import { academicIdSchema, pageSchema } from "../academic.schema.js";
+import {
+  createAcademicResultLifecycleRouter, resultEntryOfferingPath, resultEntryPath, resultEntryResultPath, resultEntryTermPath,
+} from "./academic-result-lifecycle.routes.js";
+import { academicResultTargetSchema } from "./academic-result-lifecycle.schema.js";
 import { academicResultWriteSchema } from "./academic-result.schema.js";
 import { academicResultRoster, academicResultRules, getAcademicResult, listAcademicResultOfferings, saveAcademicResult } from "./academic-result.service.js";
 
 export function createAcademicResultRouter(authenticate: RequestHandler): Router {
   const router = Router();
-  const offerings = "/academic/result-entry/terms/:termId/offerings";
-  const offering = offerings + "/:offeringId";
-  const result = offering + "/results/:enrollmentId";
-  router.use("/academic/result-entry", authenticate, requireRoles("TEACHER", "SCHOOL_ADMIN"));
+  const offerings = resultEntryTermPath + "/offerings";
+  const offering = resultEntryOfferingPath;
+  const result = resultEntryResultPath;
+  router.use(resultEntryPath, authenticate, requireRoles("TEACHER", "SCHOOL_ADMIN"));
+  router.use(createAcademicResultLifecycleRouter());
 
   router.get(offerings, async (request, response) => {
     const page = pageSchema.parse(request.query);
@@ -37,8 +42,7 @@ export function createAcademicResultRouter(authenticate: RequestHandler): Router
       academicIdSchema.parse(request.params.offeringId), academicIdSchema.parse(request.params.enrollmentId))));
   });
   router.put(result, createCsrfProtection(authenticatedCsrfBinding(tenantCsrfOrigin)), requireJsonContentType, async (request, response) => {
-    const draft = await saveAcademicResult(academicActor(request), academicIdSchema.parse(request.params.termId),
-      academicIdSchema.parse(request.params.offeringId), academicIdSchema.parse(request.params.enrollmentId),
+    const draft = await saveAcademicResult(academicActor(request), academicResultTargetSchema.parse(request.params),
       academicResultWriteSchema.parse(request.body));
     response.status(draft.revision === 1 ? 201 : 200).json(successResponse(draft));
   });

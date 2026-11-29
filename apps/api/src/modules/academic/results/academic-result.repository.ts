@@ -6,6 +6,15 @@ import type { resolveAcademicGrading } from "../grading/academic-grading.service
 export const academicResultFields = {
   id: true, offeringId: true, enrollmentId: true, studentId: true, scores: true,
   totalHundredths: true, grade: true, passed: true, revision: true, updatedAt: true,
+  status: true, classReviewRequired: true, classSignedOffAt: true,
+  publications: {
+    orderBy: { version: "desc" }, take: 1,
+    select: { version: true, resultRevision: true, publishedAt: true },
+  },
+} as const;
+
+const latestPublishedScores = {
+  orderBy: { version: "desc" }, take: 1, select: { scores: true },
 } as const;
 
 const offeringFields = {
@@ -30,18 +39,22 @@ export class AcademicResultRepository {
   }
 
   async listOfferings(page: AcademicPage, userId: string, schoolAdmin: boolean) {
+    const where = this.visibleOfferings(userId, schoolAdmin);
+    const records = await this.db.academicSubjectOffering.findMany({ where, ...pageWindow(page),
+      orderBy: [{ classroom: { name: "asc" } }, { subject: { name: "asc" } }, { id: "asc" }], select: offeringFields,
+    });
+    return { records, total: await this.db.academicSubjectOffering.count({ where }) };
+  }
+
+  visibleOfferings(userId: string, schoolAdmin: boolean): Prisma.AcademicSubjectOfferingWhereInput {
     const current = { schoolId: this.schoolId, termId: this.termId, endedAt: null, staff: { userId } };
-    const where: Prisma.AcademicSubjectOfferingWhereInput = {
+    return {
       schoolId: this.schoolId, termId: this.termId,
       ...(schoolAdmin ? {} : { OR: [
         { assignments: { some: current } },
         { classroom: { teachingAssignments: { some: { ...current, subjectOfferingId: null } } } },
       ] }),
     };
-    const records = await this.db.academicSubjectOffering.findMany({ where, ...pageWindow(page),
-      orderBy: [{ classroom: { name: "asc" } }, { subject: { name: "asc" } }, { id: "asc" }], select: offeringFields,
-    });
-    return { records, total: await this.db.academicSubjectOffering.count({ where }) };
   }
 
   subjectAssignment(userId: string, offeringId: string) {
@@ -78,8 +91,12 @@ export class AcademicResultRepository {
 
   result(offeringId: string, enrollmentId: string) {
     return this.db.academicResult.findUnique({
-      where: { schoolId_offeringId_enrollmentId: { schoolId: this.schoolId, offeringId, enrollmentId } }, select: academicResultFields,
+      where: this.resultKey(offeringId, enrollmentId), select: academicResultFields,
     });
+  }
+
+  private resultKey(offeringId: string, enrollmentId: string) {
+    return { schoolId_offeringId_enrollmentId: { schoolId: this.schoolId, offeringId, enrollmentId } };
   }
 
   async pinRules(classId: string, rules: Awaited<ReturnType<typeof resolveAcademicGrading>>) {
@@ -105,9 +122,23 @@ export class AcademicResultRepository {
     });
   }
 
-  edit(offeringId: string, enrollmentId: string, values: ResultValues) {
+  edit(offeringId: string, enrollmentId: string, values: ResultValues, returnToReview: boolean) {
     return this.db.academicResult.update({
-      where: { schoolId_offeringId_enrollmentId: { schoolId: this.schoolId, offeringId, enrollmentId } },
+      where: this.resultKey(offeringId, enrollmentId),
+      data: {
+        ...values, revision: { increment: 1 },
+        ...(returnToReview ? { status: "SUBMITTED", classSignedOffAt: null } : {}),
+      },
+      select: academicResultFields,
+    });
+  }
+
+  transition(
+    offeringId: string, enrollmentId: string,
+    values: Pick<Prisma.AcademicResultUncheckedUpdateInput, "status" | "classReviewRequired" | "classSignedOffAt">,
+  ) {
+    return this.db.academicResult.update({
+      where: this.resultKey(offeringId, enrollmentId),
       data: { ...values, revision: { increment: 1 } }, select: academicResultFields,
     });
   }
@@ -115,7 +146,8 @@ export class AcademicResultRepository {
   previousResults(enrollmentId: string) {
     return this.db.academicResult.findMany({ where: { schoolId: this.schoolId, termId: this.termId, enrollmentId },
       orderBy: { offeringId: "asc" }, select: {
-      id: true, scores: true, rules: { select: { offering: { select: { subjectId: true } }, assessment: { select: { definition: true } } } },
+      id: true, scores: true, publications: latestPublishedScores,
+      rules: { select: { offering: { select: { subjectId: true } }, assessment: { select: { definition: true } } } },
     } });
   }
 }

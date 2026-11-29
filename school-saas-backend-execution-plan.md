@@ -164,18 +164,20 @@ Implement controlled transitions:
 DRAFT → SUBMITTED → APPROVED → PUBLISHED
 ```
 
-- [ ] Draft editing rules.
-- [ ] Submit action.
-- [ ] Approval action and permissions.
-- [ ] Publish action and permissions.
-- [ ] Result locking rules.
-- [ ] Define controlled reopening/correction behavior.
-- [ ] Reject invalid state transitions.
-- [ ] Add lifecycle tests.
+- [x] Draft editing and cutoff rules.
+- [x] Submit action.
+- [x] Class-teacher sign-off by default, with a school-wide direct approval option.
+- [x] Approval and publish actions with scoped permissions.
+- [x] Result locking and immutable publication history.
+- [x] Targeted correction cases before publication and through the first week of the next term.
+- [x] Reject invalid state transitions and stale revisions.
+- [x] Add lifecycle tests.
 
 Use explicit business actions such as `/submit`, `/approve`, and `/publish`; do not let clients arbitrarily write status values.
 
 **Done when:** Result state transitions are controlled, authorized, and tested.
+
+[Result lifecycle and API guide](docs/result-lifecycle.md)
 
 ---
 
