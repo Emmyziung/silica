@@ -1,6 +1,8 @@
 import type { Request, RequestHandler } from "express";
 import { Router } from "express";
 
+import { successResponse } from "../../../shared/http/api-response.js";
+import { protectAuthenticationResponse } from "../auth-response.js";
 import { createCsrfTokenController } from "../csrf/csrf.controller.js";
 import { authenticatedCsrfBinding } from "../csrf/csrf-origin.js";
 import { createCsrfProtection } from "../csrf/csrf.middleware.js";
@@ -10,6 +12,7 @@ import {
   createLogoutController,
   createRevokeSessionController,
 } from "./session.controller.js";
+import { authenticatedContext } from "./session.middleware.js";
 import { sessionService, type SessionService } from "./session.service.js";
 
 export function createSessionRouter(
@@ -24,6 +27,11 @@ export function createSessionRouter(
   const csrfBinding = authenticatedCsrfBinding(resolveOrigin);
   const csrf = createCsrfProtection(csrfBinding);
 
+  router.get("/auth/me", authenticate, (request, response) => {
+    const { userId, schoolId, role } = authenticatedContext(request);
+    protectAuthenticationResponse(response);
+    response.json(successResponse({ userId, schoolId, role }));
+  });
   router.get(
     "/auth/session/csrf-token",
     authenticate,

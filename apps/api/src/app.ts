@@ -15,6 +15,7 @@ import { createTenantResolver } from "./middleware/resolve-tenant.js";
 import { createProxyTrust, validateForwardedHeaders } from "./middleware/trusted-proxy.js";
 import { createAcademicRouter } from "./modules/academic/academic.routes.js";
 import { createPlatformAcademicCreditRouter } from "./modules/academic/credits/academic-credit.routes.js";
+import { createActiveAcademicTermRouter } from "./modules/academic/periods/academic-period.routes.js";
 import { createAcademicResultRouter } from "./modules/academic/results/academic-result.routes.js";
 import { createPostmarkWebhookRouter } from "./modules/email/postmark-webhook.routes.js";
 import { createCsrfTokenController } from "./modules/auth/csrf/csrf.controller.js";
@@ -188,6 +189,7 @@ export function createApp(options: AppOptions = {}): Express {
     }),
     createTenantUserRouter(tenantCsrfOrigin, tenantAuthentication),
     createAcademicResultRouter(tenantAuthentication),
+    createActiveAcademicTermRouter(tenantAuthentication),
     createAcademicRouter(tenantAuthentication),
     createSchoolRouter(tenantAuthentication),
   );

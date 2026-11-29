@@ -23,6 +23,7 @@
   "scripts": {
     "admin:create": "pnpm --filter @school-saas/api admin:create",
     "admin:recover": "pnpm --filter @school-saas/api admin:recover",
+    "demo:staff": "pnpm --filter @school-saas/api demo:staff",
     "db:migrate:deploy": "pnpm --filter @school-saas/api db:migrate:deploy",
     "db:migrate:dev": "pnpm --filter @school-saas/api db:migrate:dev",
     "db:migrate:status": "pnpm --filter @school-saas/api db:migrate:status",

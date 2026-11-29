@@ -1,7 +1,8 @@
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 
 import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { listResponse, successResponse } from "../../../shared/http/api-response.js";
+import { requireRoles } from "../../auth/sessions/session.middleware.js";
 import { academicActor } from "../academic-context.js";
 import { academicIdSchema, emptyActionSchema, pageSchema } from "../academic.schema.js";
 import {
@@ -9,8 +10,17 @@ import {
 } from "./academic-period.schema.js";
 import {
   createAcademicSession, createAcademicTerm, editAcademicSession, editAcademicTerm,
-  getAcademicSession, getAcademicTerm, listAcademicSessions, listAcademicTerms, transitionAcademicTerm,
+  getAcademicSession, getAcademicTerm, getActiveAcademicTerm, listAcademicSessions, listAcademicTerms, transitionAcademicTerm,
 } from "./academic-period.service.js";
+
+export function createActiveAcademicTermRouter(authenticate: RequestHandler): Router {
+  const router = Router();
+  router.get("/academic/terms/active", authenticate, requireRoles("SCHOOL_ADMIN", "TEACHER"), async (request, response) => {
+    const term = await getActiveAcademicTerm(academicActor(request).schoolId);
+    response.json(successResponse(term));
+  });
+  return router;
+}
 
 export function createAcademicPeriodRouter(): Router {
   const router = Router();
