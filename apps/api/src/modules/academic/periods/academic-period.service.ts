@@ -125,6 +125,9 @@ export function transitionAcademicTerm(schoolId: string, id: string, status: "AC
     if (term.status !== priorStatus) {
       throw new ConflictError({ message: "The term is not in the required state for this action." });
     }
+    if (status === "CLOSED" && await repository.pendingFirstPublication(id)) {
+      throw new ConflictError({ message: "Resolve results awaiting their first approval or publication before closing the term." });
+    }
     return calendarPeriod(await repository.updateTerm(id, { status }));
   });
 }

@@ -1,20 +1,20 @@
 import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { BadRequestError, ConflictError, ForbiddenError } from "../../../shared/errors/http-errors.js";
-import type { AuthenticatedRequestContext } from "../../auth/sessions/session.types.js";
-import { auditAcademicAction, type AcademicAuditActor } from "../academic-audit.js";
+import { auditAcademicAction } from "../academic-audit.js";
 import type { AcademicPage } from "../academic.schema.js";
-import { lockAcademicAccount, requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
+import { requireAcademicRecord } from "../academic-transaction.js";
 import { AcademicCreditRepository } from "../credits/academic-credit.repository.js";
 import { academicScoresSchema } from "../grading/academic-grading.schema.js";
 import { resolveAcademicGrading } from "../grading/academic-grading.service.js";
 import { AcademicPeriodRepository } from "../periods/academic-period.repository.js";
+import { requireSubjectTeacher, withResultMutation, type ResultActor, type ResultTarget } from "./academic-result-context.js";
+import { AcademicResultLifecycleRepository } from "./academic-result-lifecycle.repository.js";
+import { requireResultEntryWindow, requireResultRevision } from "./academic-result-policy.js";
 import { AcademicResultRepository } from "./academic-result.repository.js";
 import type { AcademicResultWrite } from "./academic-result.schema.js";
-import { academicResultView, calculateDraftValues, changedAcademicComponents } from "./academic-result-values.js";
+import { academicResultView, calculateDraftValues, changedAcademicComponents, resultCorrectionView } from "./academic-result-values.js";
 
-type ResultActor = AcademicAuditActor & Pick<AuthenticatedRequestContext, "role">;
-
-async function readableOffering(db: TenantTransaction, actor: ResultActor, termId: string, offeringId: string) {
+export async function readableOffering(db: TenantTransaction, actor: ResultActor, termId: string, offeringId: string) {
   const repository = new AcademicResultRepository(db, actor.schoolId, termId);
   const offering = requireAcademicRecord(await repository.offering(offeringId));
   if (actor.role !== "SCHOOL_ADMIN" &&
@@ -36,11 +36,18 @@ export function academicResultRoster(actor: ResultActor, termId: string, offerin
   return withTenantTransaction(actor.schoolId, async (db) => {
     const { repository, offering } = await readableOffering(db, actor, termId, offeringId);
     const { records, total } = await repository.roster(offeringId, offering.classId, page);
+    const term = requireAcademicRecord(await new AcademicPeriodRepository(db, actor.schoolId).term(termId));
+    const lifecycle = new AcademicResultLifecycleRepository(db, actor.schoolId, termId);
+    const cases = await lifecycle.correctionsFor(records.map(({ id }) => ({ offeringId, enrollmentId: id })));
+    const byEnrollment = new Map(cases.map((correction) => [correction.enrollmentId, correction]));
+    const now = new Date();
     return {
       total, records: records.map(({ id, student, results: [result] }) => {
         const { creditActivations, ...studentDetails } = student;
         return { enrollmentId: id, student: studentDetails, creditCovered: creditActivations.length > 0,
-          result: result ? academicResultView(result) : null };
+          result: result ? academicResultView(result) : null,
+          correction: resultCorrectionView(byEnrollment.get(id) ?? null, result?.publications.length ? term.resultCorrectionsCloseAt : null, now),
+        };
       }),
     };
   });
@@ -57,48 +64,48 @@ export function getAcademicResult(actor: ResultActor, termId: string, offeringId
   return withTenantTransaction(actor.schoolId, async (db) => {
     const { repository, offering } = await readableOffering(db, actor, termId, offeringId);
     requireAcademicRecord(await repository.enrollment(offering.classId, enrollmentId));
-    return academicResultView(requireAcademicRecord(await repository.result(offeringId, enrollmentId)));
+    const result = requireAcademicRecord(await repository.result(offeringId, enrollmentId));
+    const term = requireAcademicRecord(await new AcademicPeriodRepository(db, actor.schoolId).term(termId));
+    const correction = await new AcademicResultLifecycleRepository(db, actor.schoolId, termId).correction(offeringId, enrollmentId);
+    return { ...academicResultView(result), correction: resultCorrectionView(correction,
+      result.publications.length ? term.resultCorrectionsCloseAt : null, new Date()) };
   });
 }
 
-export function saveAcademicResult(actor: ResultActor, termId: string, offeringId: string, enrollmentId: string, input: AcademicResultWrite) {
-  return writeAcademicRecord(actor.schoolId, async (db) => {
-    const term = requireAcademicRecord(await new AcademicPeriodRepository(db, actor.schoolId).lockTerm(termId));
-    const repository = new AcademicResultRepository(db, actor.schoolId, termId);
-    const offering = requireAcademicRecord(await repository.offering(offeringId));
-    const account = await lockAcademicAccount(db, actor.schoolId, actor.userId);
-    if (!account || account.status !== "ACTIVE" || account.role !== actor.role ||
-      !await repository.subjectAssignment(actor.userId, offeringId)) {
-      throw new ForbiddenError({ message: "Only the currently assigned subject teacher can enter scores." });
-    }
-
-    const enrollment = requireAcademicRecord(await repository.enrollment(offering.classId, enrollmentId));
-    if (term.status !== "ACTIVE") throw new ConflictError({ message: "Score entry requires an active term." });
-    if (enrollment.endedAt) throw new ConflictError({ message: "This enrollment has ended." });
-    const credits = new AcademicCreditRepository(db, actor.schoolId, termId);
+export function saveAcademicResult(actor: ResultActor, target: ResultTarget, input: AcademicResultWrite) {
+  return withResultMutation(actor, target, async (context) => {
+    const { db, term, repository, offering, enrollment, current, scope, correction, now } = context;
+    await requireSubjectTeacher(actor, context);
+    requireResultEntryWindow(term, scope, current?.status ?? "DRAFT", now);
+    const credits = new AcademicCreditRepository(db, actor.schoolId, term.id);
     if (!await credits.activation(enrollment.studentId)) {
       throw new ConflictError({ code: "ACADEMIC_CREDIT_REQUIRED", message: "Activate a student credit for this term before entering scores." });
     }
 
-    const current = await repository.result(offeringId, enrollmentId);
-    if ((current?.revision ?? 0) !== input.revision) {
-      throw new ConflictError({ code: "RESULT_REVISION_CONFLICT", message: "The result changed. Reload it before saving scores." });
-    }
+    requireResultRevision(current, input.revision);
     if (!current && input.scores.length === 0) {
       throw new BadRequestError({ message: "Enter at least one score to create a result." });
     }
 
-    const rules = await resolveAcademicGrading(db, actor.schoolId, termId, offering);
+    const rules = await resolveAcademicGrading(db, actor.schoolId, term.id, offering);
     const values = calculateDraftValues(rules, input.scores);
+    const components = changedAcademicComponents(current ? academicScoresSchema.parse(current.scores) : [], input.scores);
+    const correctionView = resultCorrectionView(correction, scope.published ? term.resultCorrectionsCloseAt : null, now);
+    const inReview = current !== null && current.status !== "DRAFT";
+    if (inReview && values.totalHundredths === null) {
+      throw new BadRequestError({ message: "A result under review must keep all required scores." });
+    }
+    if (inReview && components.length === 0) return { ...academicResultView(current), correction: correctionView };
+
     await repository.pinRules(offering.classId, rules);
     await credits.markUsed(enrollment.studentId);
     const result = current
-      ? await repository.edit(offeringId, enrollmentId, values)
-      : await repository.create(offeringId, enrollment, values);
+      ? await repository.edit(offering.id, enrollment.id, values, inReview)
+      : await repository.create(offering.id, enrollment, values);
     await auditAcademicAction(db, actor, "academic.result_saved", {
-      termId, offeringId, enrollmentId, studentId: enrollment.studentId, resultId: result.id, revision: result.revision,
-      components: changedAcademicComponents(current ? academicScoresSchema.parse(current.scores) : [], input.scores),
+      termId: term.id, offeringId: offering.id, enrollmentId: enrollment.id, studentId: enrollment.studentId, resultId: result.id,
+      from: current?.status ?? null, to: result.status, revision: result.revision, components,
     });
-    return academicResultView(result);
+    return { ...academicResultView(result), correction: correctionView };
   });
 }

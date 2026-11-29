@@ -4,7 +4,9 @@ import { pageWindow, type AcademicPage } from "../academic.schema.js";
 import type { AcademicTermList } from "./academic-period.schema.js";
 
 const sessionFields = { id: true, name: true, startsOn: true, endsOn: true } as const;
-const termFields = { ...sessionFields, academicSessionId: true, status: true } as const;
+const termFields = {
+  ...sessionFields, academicSessionId: true, status: true, teacherEntryClosesAt: true, resultCorrectionsCloseAt: true,
+} as const;
 
 interface PeriodValues {
   name: string;
@@ -59,10 +61,31 @@ export class AcademicPeriodRepository {
     });
   }
 
-  updateTerm(id: string, data: PeriodValues | { status: AcademicTermStatus }) {
+  updateTerm(id: string, data: PeriodValues | { status: AcademicTermStatus } |
+    { teacherEntryClosesAt: Date } | { resultCorrectionsCloseAt: Date }) {
     return this.db.academicTerm.update({
       where: { schoolId_id: { schoolId: this.schoolId, id } }, data, select: termFields,
     });
+  }
+
+  pendingFirstPublication(termId: string) {
+    return this.db.academicResult.findFirst({
+      where: {
+        schoolId: this.schoolId, termId, status: { in: ["SUBMITTED", "APPROVED"] },
+        enrollment: { endedAt: null }, publications: { none: {} },
+      },
+      select: { id: true },
+    });
+  }
+
+  async nextTermCorrectionDeadline(endsOn: Date) {
+    const [row] = await this.db.$queryRaw<{ milliseconds: number }[]>`
+      SELECT (extract(epoch FROM timezone(s.timezone, (t.starts_on + 7)::timestamp)) * 1000)::double precision AS milliseconds
+      FROM public.academic_terms t JOIN public.schools s ON s.id = t.school_id
+      WHERE t.school_id = ${this.schoolId}::uuid AND t.starts_on > ${endsOn.toISOString().slice(0, 10)}::date
+      ORDER BY t.starts_on, t.id LIMIT 1
+    `;
+    return row ? new Date(row.milliseconds) : null;
   }
 
   termOutsideSession(academicSessionId: string, { startsOn, endsOn }: PeriodValues) {

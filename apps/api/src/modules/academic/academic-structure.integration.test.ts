@@ -327,6 +327,9 @@ describe("term staffing", () => {
       const scores = { revision: 0, scores: [{ componentKey: "exam", score: 20 }] };
       await api("put", resultPath).send(scores).expect(409);
       await api("post", `${termPath}/activate`).send({}).expect(200);
+      await api("put", `/result-entry${termPath}/lifecycle`).send({
+        teacherEntryClosesAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+      }).expect(200);
       const unpaid = await api("put", resultPath).send(scores).expect(409);
       expect(unpaid.body.error.code).toBe("ACADEMIC_CREDIT_REQUIRED");
       const roster = await api("get", `${offeringPath}/roster`).expect(200);

@@ -31,7 +31,7 @@ export async function transferAcademicResults(
   const transfers: ResultTransfer[] = [];
   for (const source of await repository.previousResults(previousEnrollmentId)) {
     const { subjectId } = source.rules.offering;
-    const scores = academicScoresSchema.parse(source.scores);
+    const scores = academicScoresSchema.parse(source.publications[0]?.scores ?? source.scores);
     const outcome: ResultTransfer = { subjectId, sourceResultId: source.id, destinationResultId: null,
       copiedComponents: [], historyComponents: scores.map(({ componentKey }) => componentKey) };
     transfers.push(outcome);

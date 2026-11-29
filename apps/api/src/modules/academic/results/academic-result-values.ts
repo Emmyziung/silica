@@ -8,12 +8,17 @@ import type { AcademicResultWrite } from "./academic-result.schema.js";
 type ResultRecord = NonNullable<Awaited<ReturnType<AcademicResultRepository["result"]>>>;
 type Scores = AcademicResultWrite["scores"];
 
-export function academicResultView({ totalHundredths, scores, ...result }: ResultRecord) {
+export function academicResultView({ totalHundredths, scores, publications: [officialPublication], ...result }: ResultRecord) {
   return {
-    ...result, scores: academicScoresSchema.parse(scores), status: "DRAFT",
+    ...result, scores: academicScoresSchema.parse(scores), officialPublication: officialPublication ?? null,
     calculationStatus: totalHundredths === null ? "INCOMPLETE" : "COMPLETE",
     total: totalHundredths === null ? null : totalHundredths / 100,
   };
+}
+
+export function resultCorrectionView(correction: { reason: string; openedAt: Date } | null, expiresAt: Date | null, now: Date) {
+  return correction ? { reason: correction.reason, openedAt: correction.openedAt, expiresAt,
+    expired: expiresAt !== null && now >= expiresAt } : null;
 }
 
 export function calculateDraftValues(rules: Awaited<ReturnType<typeof resolveAcademicGrading>>, scores: Scores) {

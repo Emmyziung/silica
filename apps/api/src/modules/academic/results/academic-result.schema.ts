@@ -1,9 +1,9 @@
-import { z } from "zod";
+import type { z } from "zod";
 
 import { academicScoresSchema } from "../grading/academic-grading.schema.js";
+import { academicResultActionSchema } from "./academic-result-lifecycle.schema.js";
 
-export const academicResultWriteSchema = z.strictObject({
-  revision: z.number().int().min(0).max(2_147_483_646),
+export const academicResultWriteSchema = academicResultActionSchema.extend({
   scores: academicScoresSchema,
 });
 
