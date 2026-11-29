@@ -1,5 +1,6 @@
 import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { ConflictError } from "../../../shared/errors/http-errors.js";
+import { auditAcademicAction, type AcademicAuditActor } from "../academic-audit.js";
 import { lockAcademicAccount, requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import { AcademicCatalogRepository } from "../catalog/academic-catalog.repository.js";
 import { lockUsableCatalogEntry } from "../catalog/academic-catalog.service.js";
@@ -10,10 +11,8 @@ import { requireEligibleTeachingAccount } from "../staff/academic-staff.service.
 import { AcademicAssignmentRepository } from "./academic-assignment.repository.js";
 import type { AcademicAssignmentList, ClassTeacherInput, SubjectOfferingInput } from "./academic-assignment.schema.js";
 
-interface AssignmentScope {
-  schoolId: string;
+interface AssignmentScope extends AcademicAuditActor {
   termId: string;
-  userId: string;
 }
 
 async function requireAssignableStaff(db: TenantTransaction, schoolId: string, staffId: string) {
@@ -22,16 +21,22 @@ async function requireAssignableStaff(db: TenantTransaction, schoolId: string, s
   requireEligibleTeachingAccount(requireAcademicRecord(await lockAcademicAccount(db, schoolId, staff.userId)));
 }
 
-export function createClassTeacher({ schoolId, termId, userId }: AssignmentScope, input: ClassTeacherInput) {
+export function createClassTeacher(scope: AssignmentScope, input: ClassTeacherInput) {
+  const { schoolId, termId, userId } = scope;
   return writeAcademicRecord(schoolId, async (db) => {
     await lockEditableTerm(db, schoolId, termId);
     await lockUsableCatalogEntry(db, schoolId, "classes", input.classId);
     await requireAssignableStaff(db, schoolId, input.staffId);
-    return new AcademicAssignmentRepository(db, schoolId, termId).createAssignment({ ...input, startedById: userId });
+    const assignment = await new AcademicAssignmentRepository(db, schoolId, termId).createAssignment({ ...input, startedById: userId });
+    await auditAcademicAction(db, scope, "academic.teacher_assigned", "TEACHING_ASSIGNMENT", assignment.id, {
+      termId, classId: input.classId, subjectOfferingId: null, before: null, after: { staffId: input.staffId },
+    });
+    return assignment;
   });
 }
 
-export function createSubjectOffering({ schoolId, termId, userId }: AssignmentScope, input: SubjectOfferingInput) {
+export function createSubjectOffering(scope: AssignmentScope, input: SubjectOfferingInput) {
+  const { schoolId, termId, userId } = scope;
   return writeAcademicRecord(schoolId, async (db) => {
     await lockEditableTerm(db, schoolId, termId);
     await lockUsableCatalogEntry(db, schoolId, "classes", input.classId);
@@ -42,11 +47,15 @@ export function createSubjectOffering({ schoolId, termId, userId }: AssignmentSc
     const assignment = await repository.createAssignment({
       classId: input.classId, staffId: input.staffId, subjectOfferingId: offering.id, startedById: userId,
     });
+    await auditAcademicAction(db, scope, "academic.teacher_assigned", "TEACHING_ASSIGNMENT", assignment.id, {
+      termId, classId: input.classId, subjectOfferingId: offering.id, before: null, after: { staffId: input.staffId },
+    });
     return { ...offering, assignment };
   });
 }
 
-export function replaceTeachingAssignment({ schoolId, termId, userId }: AssignmentScope, id: string, staffId: string) {
+export function replaceTeachingAssignment(scope: AssignmentScope, id: string, staffId: string) {
+  const { schoolId, termId, userId } = scope;
   return writeAcademicRecord(schoolId, async (db) => {
     await lockEditableTerm(db, schoolId, termId);
     const repository = new AcademicAssignmentRepository(db, schoolId, termId);
@@ -56,10 +65,16 @@ export function replaceTeachingAssignment({ schoolId, termId, userId }: Assignme
     if (previous.staffId === staffId) return previous;
     const changedAt = new Date(Math.max(Date.now(), previous.startedAt.getTime()));
     await repository.endAssignment(previous.id, changedAt, userId);
-    return repository.createAssignment({
+    const replacement = await repository.createAssignment({
       classId: previous.classId, subjectOfferingId: previous.subjectOfferingId, staffId,
       startedById: userId, startedAt: changedAt,
     });
+    await auditAcademicAction(db, scope, "academic.teacher_replaced", "TEACHING_ASSIGNMENT", replacement.id, {
+      termId, classId: previous.classId, subjectOfferingId: previous.subjectOfferingId,
+      before: { assignmentId: previous.id, staffId: previous.staffId },
+      after: { assignmentId: replacement.id, staffId, changedAt: changedAt.toISOString() },
+    });
+    return replacement;
   });
 }
 

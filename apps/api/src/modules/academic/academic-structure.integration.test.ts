@@ -60,6 +60,23 @@ function calendarClient(
     .set("cookie", cookies.join("; ")).set("x-csrf-token", token);
 }
 
+async function auditedCalendarClient(school: { id: string; slug: string }, transaction: TenantTransaction) {
+  const now = new Date();
+  const administrator = await transaction.user.create({ data: {
+    schoolId: school.id, role: "SCHOOL_ADMIN", status: "ACTIVE", email: "audit-admin@example.test",
+    normalizedEmail: "audit-admin@example.test", emailVerifiedAt: now, passwordHash: "academic-test-fixture",
+  } });
+  await transaction.passkeyCredential.create({ data: {
+    schoolId: school.id, userId: administrator.id, name: "Test passkey",
+    publicKey: randomBytes(32), credentialId: randomBytes(32),
+  } });
+  const issued = await sessionService.issue({
+    schoolId: school.id, userId: administrator.id, role: "SCHOOL_ADMIN",
+    passwordAuthenticatedAt: now, mfaAuthenticatedAt: now, mfaMethod: "PASSKEY",
+  }, transaction);
+  return { api: calendarClient(school, "SCHOOL_ADMIN", administrator.id, issued), administrator };
+}
+
 async function inTestSchool(operation: (school: { id: string; slug: string }, transaction: TenantTransaction) => Promise<void>) {
   const school = await temporarySchool();
   const { withTenantTransaction } = await vi.importActual<typeof import("../../infrastructure/database/tenant-transaction.js")>(
@@ -166,7 +183,7 @@ describe("assessment and grading configuration", () => {
   it("resolves each rule independently through class, subject, and offering overrides", async () => {
     await inTestSchool(async (school, transaction) => {
       const { termId, classId, subjectId } = await gradingOfferingFixture(school.id, transaction);
-      const api = calendarClient(school);
+      const { api } = await auditedCalendarClient(school, transaction);
       const path = `/terms/${termId}/grading-configuration`;
       const preview = (submitted = scores) => api("post", `/terms/${termId}/grading-preview`).send({ classId, subjectId, scores: submitted });
       await preview().expect(409);
@@ -225,7 +242,7 @@ describe("assessment and grading configuration", () => {
     const otherSchool = await temporarySchool();
     try {
       await inTestSchool(async (school, transaction) => {
-        const firstApi = calendarClient(school);
+        const { api: firstApi } = await auditedCalendarClient(school, transaction);
         const first = await gradingOfferingFixture(school.id, transaction);
         const firstGrading = await publish(firstApi, "grading", grading);
         const firstAssessment = await publish(firstApi, "assessment", assessment);
@@ -238,7 +255,7 @@ describe("assessment and grading configuration", () => {
         // Use the same transaction so uncommitted records from both schools are visible to RLS.
         await transaction.$queryRaw`SELECT set_config('app.current_tenant_id', ${otherSchool.id}, true)`;
         testTransactions.set(otherSchool.id, transaction);
-        const secondApi = calendarClient(otherSchool);
+        const { api: secondApi } = await auditedCalendarClient(otherSchool, transaction);
         const second = await gradingOfferingFixture(otherSchool.id, transaction);
         const secondGrading = await publish(secondApi, "grading", { ...grading, bands: [
           { label: "A", minimum: 80 }, { label: "B", minimum: 0 },
@@ -262,8 +279,8 @@ describe("assessment and grading configuration", () => {
 
 describe("class and subject catalogs", () => {
   it("archives classes and subjects while retaining their records", async () => {
-    await inTestSchool(async (school) => {
-      const api = calendarClient(school);
+    await inTestSchool(async (school, transaction) => {
+      const { api } = await auditedCalendarClient(school, transaction);
       const classroom = await api("post", "/classes").send({ name: "JSS 1A" }).expect(201);
       const subject = await api("post", "/subjects").send({ name: "Mathematics" }).expect(201);
       for (const [kind, id] of [["classes", classroom.body.data.id], ["subjects", subject.body.data.id]]) {
@@ -359,14 +376,11 @@ describe("term staffing", () => {
 describe("student enrollment history", () => {
   it("keeps the old placement after a mid-term transfer and allows a login to be linked later", async () => {
     await inTestSchool(async (school, transaction) => {
-      const administrator = await transaction.user.create({ data: {
-        schoolId: school.id, role: "SCHOOL_ADMIN", email: "admin@example.test", normalizedEmail: "admin@example.test",
-      } });
+      const { api, administrator } = await auditedCalendarClient(school, transaction);
       const account = await transaction.user.create({ data: {
         schoolId: school.id, role: "STUDENT", email: "student@example.test", normalizedEmail: "student@example.test",
         username: "student-1", normalizedUsername: "student-1",
       } });
-      const api = calendarClient(school, "SCHOOL_ADMIN", administrator.id);
       const session = await api("post", "/sessions").send(period).expect(201);
       const term = await api("post", "/terms").send({ ...firstTerm, academicSessionId: session.body.data.id }).expect(201);
       const termPath = `/terms/${term.body.data.id}`;

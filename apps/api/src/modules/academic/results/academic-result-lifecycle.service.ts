@@ -61,11 +61,13 @@ export function transitionAcademicResult(actor: ResultActor, target: ResultTarge
         break;
       }
     }
-    const event = { submit: "submitted", "sign-off": "signed_off", approve: "approved", publish: "published" }[action];
-    await auditAcademicAction(db, actor, `academic.result_${event}`, {
-      termId: term.id, offeringId: offering.id, enrollmentId: enrollment.id, resultId: updated.id,
-      from: current.status, to: updated.status, revision: updated.revision,
-      ...(publicationVersion === null ? {} : { publicationVersion }),
+    const event = ({ submit: "submitted", "sign-off": "signed_off", approve: "approved", publish: "published" } as const)[action];
+    await auditAcademicAction(db, actor, `academic.result_${event}`, "RESULT", updated.id, {
+      termId: term.id, offeringId: offering.id, enrollmentId: enrollment.id,
+      before: { status: current.status, revision: current.revision, classReviewRequired: current.classReviewRequired,
+        classSignedOffAt: current.classSignedOffAt?.toISOString() ?? null, publicationVersion: current.publications[0]?.version ?? null },
+      after: { status: updated.status, revision: updated.revision, classReviewRequired: updated.classReviewRequired,
+        classSignedOffAt: updated.classSignedOffAt?.toISOString() ?? null, publicationVersion: publicationVersion ?? updated.publications[0]?.version ?? null },
     });
     return { ...academicResultView(updated), correction: action === "publish" ? null : resultCorrectionView(correction, scope.published ? deadline : null, now) };
   });
@@ -86,9 +88,11 @@ export function requestAcademicResultCorrection(actor: ResultActor, target: Resu
     const updated = current
       ? await repository.transition(offering.id, enrollment.id, { status: "DRAFT", classReviewRequired: null, classSignedOffAt: null })
       : null;
-    await auditAcademicAction(db, actor, "academic.result_correction_requested", {
+    await auditAcademicAction(db, actor, "academic.result_correction_requested",
+      updated ? "RESULT" : "ENROLLMENT", updated?.id ?? enrollment.id, {
       termId: term.id, offeringId: offering.id, enrollmentId: enrollment.id, studentId: enrollment.studentId,
-      resultId: updated?.id ?? null, from: current?.status ?? null, to: "DRAFT", revision: updated?.revision ?? 0, reason,
+      before: current ? { status: current.status, revision: current.revision } : null,
+      after: { status: "DRAFT", revision: updated?.revision ?? 0, openedAt: correction.openedAt.toISOString() }, reason,
     });
     return {
       offeringId: offering.id, enrollmentId: enrollment.id, revision: updated?.revision ?? 0,

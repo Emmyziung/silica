@@ -1,5 +1,6 @@
 import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { BadRequestError, ConflictError } from "../../../shared/errors/http-errors.js";
+import { auditAcademicAction, type AcademicAuditActor } from "../academic-audit.js";
 import { requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import type { AcademicPage } from "../academic.schema.js";
 import { AcademicCatalogRepository } from "../catalog/academic-catalog.repository.js";
@@ -33,7 +34,8 @@ function requirePublished(scheme: SchemeRecord | null): void {
   }
 }
 
-export function configureAcademicGrading(schoolId: string, termId: string, input: GradingConfigurationInput) {
+export function configureAcademicGrading(actor: AcademicAuditActor, termId: string, input: GradingConfigurationInput) {
+  const { schoolId } = actor;
   return writeAcademicRecord(schoolId, async (db) => {
     await lockEditableTerm(db, schoolId, termId);
     const repository = new AcademicGradingRepository(db, schoolId, termId);
@@ -46,7 +48,15 @@ export function configureAcademicGrading(schoolId: string, termId: string, input
     }
     if (assessmentSchemeId) requirePublished(await new AcademicSchemeRepository(db, schoolId, "assessment").scheme(assessmentSchemeId));
     if (gradingSchemeId) requirePublished(await new AcademicSchemeRepository(db, schoolId, "grading").scheme(gradingSchemeId));
-    return repository.configure(input);
+    const before = await repository.configuration({ classId, subjectId });
+    if ((before?.assessmentSchemeId ?? null) === assessmentSchemeId && (before?.gradingSchemeId ?? null) === gradingSchemeId) {
+      return before;
+    }
+    const after = await repository.configure(input, before?.id);
+    const entity = requireAcademicRecord(after ?? before);
+    await auditAcademicAction(db, actor, "academic.grading_configured", "GRADING_CONFIGURATION", entity.id,
+      { termId, classId, subjectId, before, after });
+    return after;
   });
 }
 

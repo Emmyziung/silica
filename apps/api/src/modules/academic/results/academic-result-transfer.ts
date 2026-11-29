@@ -4,7 +4,7 @@ import { academicScoresSchema, assessmentDefinitionSchema, markInHundredths, typ
 import { AcademicGradingUnavailableError, resolveAcademicGrading } from "../grading/academic-grading.service.js";
 import { AcademicResultRepository } from "./academic-result.repository.js";
 import type { AcademicResultWrite } from "./academic-result.schema.js";
-import { calculateDraftValues } from "./academic-result-values.js";
+import { calculateDraftValues, changedAcademicScores } from "./academic-result-values.js";
 
 interface ResultTransfer {
   subjectId: string;
@@ -64,10 +64,10 @@ export async function transferAcademicResults(
     outcome.destinationResultId = draft.id;
     outcome.copiedComponents = copied.map(({ componentKey }) => componentKey);
     outcome.historyComponents = outcome.historyComponents.filter((key) => !outcome.copiedComponents.includes(key));
-    await auditAcademicAction(db, actor, "academic.result_transferred", {
+    await auditAcademicAction(db, actor, "academic.result_transferred", "RESULT", draft.id, {
       termId, offeringId: offering.id, enrollmentId: destination.id, studentId: destination.studentId,
-      previousEnrollmentId, sourceResultId: source.id, resultId: draft.id, revision: draft.revision,
-      components: outcome.copiedComponents,
+      previousEnrollmentId, sourceResultId: source.id, before: null, after: { status: draft.status, revision: draft.revision },
+      marks: changedAcademicScores([], copied),
     });
   }
   return transfers;

@@ -21,17 +21,22 @@ export class AcademicGradingRepository {
     });
   }
 
-  async configure({ classId, subjectId, assessmentSchemeId, gradingSchemeId }: GradingConfigurationInput) {
+  configuration({ classId, subjectId }: Pick<GradingConfigurationInput, "classId" | "subjectId">) {
+    return this.db.academicTermGrading.findFirst({
+      where: { schoolId: this.schoolId, termId: this.termId, classId, subjectId }, select: configurationFields,
+    });
+  }
+
+  async configure({ classId, subjectId, assessmentSchemeId, gradingSchemeId }: GradingConfigurationInput, currentId?: string) {
     const scope = { schoolId: this.schoolId, termId: this.termId, classId, subjectId };
     if (!assessmentSchemeId && !gradingSchemeId) {
       await this.db.academicTermGrading.deleteMany({ where: scope });
       return null;
     }
-    const current = await this.db.academicTermGrading.findFirst({ where: scope, select: { id: true } });
     const values = { assessmentSchemeId, gradingSchemeId };
-    if (!current) return this.db.academicTermGrading.create({ data: { ...scope, ...values }, select: configurationFields });
+    if (!currentId) return this.db.academicTermGrading.create({ data: { ...scope, ...values }, select: configurationFields });
     return this.db.academicTermGrading.update({
-      where: { id: current.id, schoolId: this.schoolId }, data: values, select: configurationFields,
+      where: { id: currentId, schoolId: this.schoolId }, data: values, select: configurationFields,
     });
   }
 

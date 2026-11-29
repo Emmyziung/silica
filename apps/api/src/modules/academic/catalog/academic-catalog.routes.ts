@@ -33,7 +33,7 @@ export function createAcademicCatalogRouter(): Router {
     });
     router.post(`/${kind}/:id/archive`, requireJsonContentType, async (request, response) => {
       emptyActionSchema.parse(request.body);
-      const entry = await archiveCatalogEntry(academicActor(request).schoolId, kind, academicIdSchema.parse(request.params.id));
+      const entry = await archiveCatalogEntry(academicActor(request), kind, academicIdSchema.parse(request.params.id));
       response.json(successResponse(entry));
     });
   }

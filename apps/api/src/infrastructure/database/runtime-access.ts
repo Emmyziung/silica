@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from "../../generated/prisma/client.js";
 
 export const tenantScopedTables = [
   "academic_assessment_schemes",
+  "academic_audit_details",
   "academic_classes",
   "academic_credit_activations",
   "academic_credit_grants",
@@ -76,6 +77,10 @@ async function verifyRuntimeRole(client: RuntimeClient, expected: RuntimeRole): 
         AND NOT pg_catalog.has_table_privilege('public._prisma_migrations', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
         AND NOT pg_catalog.has_table_privilege('public.security_events', 'UPDATE, DELETE, TRUNCATE')
         AND pg_catalog.has_table_privilege('public.security_events', 'INSERT')
+        AND NOT pg_catalog.has_any_column_privilege('public.academic_audit_details', 'UPDATE')
+        AND NOT pg_catalog.has_table_privilege('public.academic_audit_details', 'DELETE, TRUNCATE')
+        AND pg_catalog.has_table_privilege('public.academic_audit_details', 'INSERT')
+        AND pg_catalog.has_any_column_privilege('public.academic_audit_details', 'SELECT') = ${expected === "management"}
         AND CASE WHEN ${expected === "tenant"}::boolean THEN
           NOT pg_catalog.has_table_privilege('public.schools', 'INSERT, UPDATE, DELETE, TRUNCATE')
           AND NOT pg_catalog.has_table_privilege('public.email_outbox_messages', 'UPDATE, DELETE, TRUNCATE')

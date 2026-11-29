@@ -9,6 +9,12 @@ export const pageSchema = z.strictObject({
 
 export type AcademicPage = z.infer<typeof pageSchema>;
 
+export const archiveListSchema = pageSchema.extend({
+  includeArchived: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
+});
+
+export type AcademicArchiveList = z.infer<typeof archiveListSchema>;
+
 export function pageWindow({ page, pageSize }: AcademicPage) {
   return { skip: (page - 1) * pageSize, take: pageSize };
 }
