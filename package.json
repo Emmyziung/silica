@@ -35,6 +35,7 @@
     "test:api": "pnpm --filter @school-saas/api test",
     "test:integration:api": "pnpm --filter @school-saas/api test:integration",
     "typecheck": "pnpm --recursive run typecheck",
+    "verify:backend": "bash scripts/verify-backend.sh",
     "worker:email": "pnpm --filter @school-saas/api worker:email"
   }
 }

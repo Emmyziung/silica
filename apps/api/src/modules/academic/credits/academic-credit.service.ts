@@ -58,7 +58,7 @@ export function listAcademicCreditActivations(schoolId: string, termId: string, 
   return withTenantTransaction(schoolId, async (db) => {
     requireAcademicRecord(await new AcademicPeriodRepository(db, schoolId).term(termId));
     return new AcademicCreditRepository(db, schoolId, termId).listActivations(page);
-  });
+  }, "RepeatableRead");
 }
 
 export function changeAcademicCreditActivation(actor: AcademicAuditActor, termId: string, studentId: string, activate: boolean) {

@@ -4,6 +4,7 @@ import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { listResponse, successResponse } from "../../../shared/http/api-response.js";
 import { createCsrfProtection } from "../../auth/csrf/csrf.middleware.js";
 import { authenticatedCsrfBinding, tenantCsrfOrigin } from "../../auth/csrf/csrf-origin.js";
+import { enforceProtectedRate } from "../../auth/rate-limits/protected-rate-limit.js";
 import { requireRoles } from "../../auth/sessions/session.middleware.js";
 import { academicActor } from "../academic-context.js";
 import { academicIdSchema, pageSchema } from "../academic.schema.js";
@@ -46,15 +47,22 @@ export function createAcademicResultLifecycleRouter() {
   });
 
   for (const action of resultLifecycleActions) {
-    router.post(resultEntryResultPath + "/" + action, csrf, requireJsonContentType, async (request, response) => {
+    const authorization = action === "approve" || action === "publish" ? [adminOnly] : [];
+    router.post(resultEntryResultPath + "/" + action, ...authorization, csrf, requireJsonContentType, async (request, response) => {
       const { revision } = academicResultActionSchema.parse(request.body);
-      const result = await transitionAcademicResult(academicActor(request), academicResultTargetSchema.parse(request.params), action, revision);
+      const actor = academicActor(request);
+      const target = academicResultTargetSchema.parse(request.params);
+      await enforceProtectedRate(request, "RESULT_WRITE");
+      const result = await transitionAcademicResult(actor, target, action, revision);
       response.json(successResponse(result));
     });
   }
   router.post(resultEntryResultPath + "/request-correction", adminOnly, csrf, requireJsonContentType, async (request, response) => {
     const { revision, reason } = academicResultCorrectionSchema.parse(request.body);
-    const correction = await requestAcademicResultCorrection(academicActor(request), academicResultTargetSchema.parse(request.params), revision, reason);
+    const actor = academicActor(request);
+    const target = academicResultTargetSchema.parse(request.params);
+    await enforceProtectedRate(request, "RESULT_WRITE");
+    const correction = await requestAcademicResultCorrection(actor, target, revision, reason);
     response.json(successResponse(correction));
   });
   router.get(resultEntryResultPath + "/publications", async (request, response) => {

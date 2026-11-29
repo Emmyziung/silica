@@ -24,6 +24,21 @@ const validDatabaseEnvironment = {
     "postgresql://management_user:management_password@127.0.0.1:5432/silica_test",
 };
 
+const productionEnvironment = {
+  ...validDatabaseEnvironment,
+  NODE_ENV: "production",
+  TENANT_BASE_DOMAIN: "Schools.Example.COM",
+  PLATFORM_APP_ORIGIN: "https://app.example.com",
+  TENANT_APP_ORIGIN_TEMPLATE: "https://{schoolSlug}.schools.example.com",
+  DATABASE_URL: validDatabaseEnvironment.DATABASE_URL + "?sslmode=verify-full",
+  MANAGEMENT_DATABASE_URL: validDatabaseEnvironment.MANAGEMENT_DATABASE_URL + "?sslmode=verify-full",
+  POSTMARK_SERVER_TOKEN: "postmark-server-token-placeholder",
+  POSTMARK_FROM_EMAIL: "auth@example.com",
+  POSTMARK_WEBHOOK_USERNAME: "postmark-webhook-user",
+  POSTMARK_WEBHOOK_PASSWORD: "postmark-webhook-password-placeholder",
+  POSTMARK_WEBHOOK_ALLOWED_IPS: "3.134.147.250, 50.31.156.6",
+};
+
 describe("environment configuration", () => {
   it("accepts complete PostgreSQL connection URLs", () => {
     const environment = parseEnvironment(validDatabaseEnvironment);
@@ -108,25 +123,24 @@ describe("environment configuration", () => {
       }),
     ).toThrow(/TENANT_BASE_DOMAIN/);
 
-    const environment = parseEnvironment({
-        ...validDatabaseEnvironment,
-        NODE_ENV: "production",
-        TENANT_BASE_DOMAIN: "Schools.Example.COM",
-        PLATFORM_APP_ORIGIN: "https://app.example.com",
-        TENANT_APP_ORIGIN_TEMPLATE:
-          "https://{schoolSlug}.schools.example.com",
-        POSTMARK_SERVER_TOKEN: "postmark-server-token-placeholder",
-        POSTMARK_FROM_EMAIL: "auth@example.com",
-        POSTMARK_WEBHOOK_USERNAME: "postmark-webhook-user",
-        POSTMARK_WEBHOOK_PASSWORD: "postmark-webhook-password-placeholder",
-        POSTMARK_WEBHOOK_ALLOWED_IPS: "3.134.147.250, 50.31.156.6",
-      });
+    const environment = parseEnvironment(productionEnvironment);
 
     expect(environment.TENANT_BASE_DOMAIN).toBe("schools.example.com");
     expect(environment.POSTMARK_WEBHOOK_ALLOWED_IPS).toEqual([
       "3.134.147.250",
       "50.31.156.6",
     ]);
+  });
+
+  it("requires certificate and hostname verification for both production database roles", () => {
+    const insecure = {
+      ...productionEnvironment,
+      DATABASE_URL: validDatabaseEnvironment.DATABASE_URL + "?sslmode=require",
+      MANAGEMENT_DATABASE_URL: productionEnvironment.MANAGEMENT_DATABASE_URL + "&sslmode=disable",
+    };
+    expect(() => parseEnvironment(insecure)).toThrow(/DATABASE_URL.*sslmode=verify-full.*MANAGEMENT_DATABASE_URL.*sslmode=verify-full/u);
+    expect(() => parseEnvironment({ ...productionEnvironment, NODE_TLS_REJECT_UNAUTHORIZED: "0" }))
+      .toThrow(/NODE_TLS_REJECT_UNAUTHORIZED/u);
   });
 
   it("requires trusted HTTPS origins and Postmark controls in production", () => {

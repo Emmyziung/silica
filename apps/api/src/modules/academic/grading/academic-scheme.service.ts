@@ -33,7 +33,7 @@ export function listAcademicSchemes(schoolId: string, kind: SchemeKind, page: Ac
   return withTenantTransaction(schoolId, async (db) => {
     const { records, total } = await new AcademicSchemeRepository(db, schoolId, kind).list(page);
     return { records: records.map((record) => schemeResponse(kind, record)), total };
-  });
+  }, "RepeatableRead");
 }
 
 export function getAcademicScheme(schoolId: string, kind: SchemeKind, id: string) {

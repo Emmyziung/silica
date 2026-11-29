@@ -29,7 +29,7 @@ export function listAcademicResultOfferings(actor: ResultActor, termId: string, 
   return withTenantTransaction(actor.schoolId, async (db) => {
     requireAcademicRecord(await new AcademicPeriodRepository(db, actor.schoolId).term(termId));
     return new AcademicResultRepository(db, actor.schoolId, termId).listOfferings(page, actor.userId, actor.role === "SCHOOL_ADMIN");
-  });
+  }, "RepeatableRead");
 }
 
 export function academicResultRoster(actor: ResultActor, termId: string, offeringId: string, page: AcademicPage) {
@@ -50,7 +50,7 @@ export function academicResultRoster(actor: ResultActor, termId: string, offerin
         };
       }),
     };
-  });
+  }, "RepeatableRead");
 }
 
 export function academicResultRules(actor: ResultActor, termId: string, offeringId: string) {

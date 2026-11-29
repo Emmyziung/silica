@@ -4,6 +4,7 @@ import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { listResponse, successResponse } from "../../../shared/http/api-response.js";
 import { createCsrfProtection } from "../../auth/csrf/csrf.middleware.js";
 import { authenticatedCsrfBinding, tenantCsrfOrigin } from "../../auth/csrf/csrf-origin.js";
+import { enforceProtectedRate } from "../../auth/rate-limits/protected-rate-limit.js";
 import { requireRoles } from "../../auth/sessions/session.middleware.js";
 import { academicActor } from "../academic-context.js";
 import { academicIdSchema, pageSchema } from "../academic.schema.js";
@@ -42,8 +43,11 @@ export function createAcademicResultRouter(authenticate: RequestHandler): Router
       academicIdSchema.parse(request.params.offeringId), academicIdSchema.parse(request.params.enrollmentId))));
   });
   router.put(result, createCsrfProtection(authenticatedCsrfBinding(tenantCsrfOrigin)), requireJsonContentType, async (request, response) => {
-    const draft = await saveAcademicResult(academicActor(request), academicResultTargetSchema.parse(request.params),
-      academicResultWriteSchema.parse(request.body));
+    const actor = academicActor(request);
+    const target = academicResultTargetSchema.parse(request.params);
+    const input = academicResultWriteSchema.parse(request.body);
+    await enforceProtectedRate(request, "RESULT_WRITE");
+    const draft = await saveAcademicResult(actor, target, input);
     response.status(draft.revision === 1 ? 201 : 200).json(successResponse(draft));
   });
   return router;

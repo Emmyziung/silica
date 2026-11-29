@@ -25,7 +25,7 @@ export function listAcademicResultQueue(actor: ResultActor, termId: string, page
       ...academicResultView(result), correction: resultCorrectionView(byTarget.get(targetKey(result)) ?? null,
         result.publications.length ? term.resultCorrectionsCloseAt : null, now),
     })) };
-  });
+  }, "RepeatableRead");
 }
 
 export function listAcademicCorrectionQueue(actor: ResultActor, termId: string, page: AcademicPage) {
@@ -43,7 +43,7 @@ export function listAcademicCorrectionQueue(actor: ResultActor, termId: string, 
         correction: resultCorrectionView(correction, result?.publications.length ? term.resultCorrectionsCloseAt : null, now),
       };
     }) };
-  });
+  }, "RepeatableRead");
 }
 
 export function listAcademicResultPublications(actor: ResultActor, { termId, offeringId, enrollmentId }: ResultTarget, page: AcademicPage) {
@@ -55,5 +55,5 @@ export function listAcademicResultPublications(actor: ResultActor, { termId, off
     return { total, records: records.map(({ scores, totalHundredths, ...version }) => ({
       ...version, scores: academicScoresSchema.parse(scores), total: totalHundredths / 100,
     })) };
-  });
+  }, "RepeatableRead");
 }

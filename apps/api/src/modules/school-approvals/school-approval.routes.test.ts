@@ -19,6 +19,7 @@ const OTHER_SESSION_ID = "b127b058-8885-449e-9667-a39483390d98";
 function buildApp(role: UserRole) {
   const app = express();
   const approve = vi.fn().mockResolvedValue({ schoolId: SCHOOL_ID });
+  const checkRate = vi.fn(async () => {});
   const authenticate: RequestHandler = (incoming, _res, next) => {
     Object.defineProperty(incoming, "auth", {
       value: { sessionId: SESSION_ID, userId: USER_ID, role },
@@ -26,9 +27,9 @@ function buildApp(role: UserRole) {
     next();
   };
   app.use(requestLogger, express.json());
-  app.use(createSchoolApprovalRouter(() => ORIGIN, authenticate, { approve }));
+  app.use(createSchoolApprovalRouter(() => ORIGIN, authenticate, { approve }, checkRate));
   app.use(errorHandler);
-  return { app, approve };
+  return { app, approve, checkRate };
 }
 
 function approvalRequest(app: express.Express, sessionId = SESSION_ID, origin = ORIGIN) {
@@ -48,6 +49,7 @@ describe("school approval HTTP boundaries", () => {
     await approvalRequest(platform.app, SESSION_ID, "https://other.example.test")
       .send({}).expect(403);
     expect(platform.approve).not.toHaveBeenCalled();
+    expect(platform.checkRate).not.toHaveBeenCalled();
 
     const tenant = buildApp(UserRole.SCHOOL_ADMIN);
     await approvalRequest(tenant.app).send({}).expect(403);
@@ -55,7 +57,7 @@ describe("school approval HTTP boundaries", () => {
   });
 
   it("uses the authenticated actor and route school for a JSON approval request", async () => {
-    const { app, approve } = buildApp(UserRole.PLATFORM_ADMIN);
+    const { app, approve, checkRate } = buildApp(UserRole.PLATFORM_ADMIN);
     await approvalRequest(app).type("text/plain").send("approve").expect(415);
     expect(approve).not.toHaveBeenCalled();
 
@@ -69,5 +71,6 @@ describe("school approval HTTP boundaries", () => {
       sessionId: SESSION_ID,
       schoolId: SCHOOL_ID,
     });
+    expect(checkRate).toHaveBeenCalledExactlyOnceWith(expect.anything(), "PLATFORM_ACTION");
   });
 });

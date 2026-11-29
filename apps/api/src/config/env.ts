@@ -36,6 +36,13 @@ const postgresConnectionUrlSchema = z
     },
   );
 
+function verifiesDatabaseCertificate(connectionString: string) {
+  if (!URL.canParse(connectionString)) return false;
+  const url = new URL(connectionString);
+  const modes = url.searchParams.getAll("sslmode");
+  return modes.length === 1 && modes[0] === "verify-full";
+}
+
 const tenantBaseDomainSchema = z
   .string()
   .trim()
@@ -171,6 +178,7 @@ const environmentSchema = z
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
+    NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
     HOST: z.string().trim().min(1).default("0.0.0.0"),
     PORT: z.coerce.number().int().min(1).max(65_535).default(3_000),
     LOG_LEVEL: z
@@ -225,6 +233,14 @@ const environmentSchema = z
     }
 
     if (environment.NODE_ENV === "production") {
+      for (const name of ["DATABASE_URL", "MANAGEMENT_DATABASE_URL"] as const) {
+        if (!verifiesDatabaseCertificate(environment[name])) {
+          context.addIssue({ code: "custom", path: [name], message: "must require certificate and hostname verification (sslmode=verify-full)" });
+        }
+      }
+      if (environment.NODE_TLS_REJECT_UNAUTHORIZED === "0") {
+        context.addIssue({ code: "custom", path: ["NODE_TLS_REJECT_UNAUTHORIZED"], message: "must allow TLS certificate verification" });
+      }
       if (!environment.TRUSTED_PROXY_IPS) {
         context.addIssue({
           code: "custom",

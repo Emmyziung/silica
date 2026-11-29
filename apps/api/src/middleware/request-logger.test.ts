@@ -47,7 +47,8 @@ describe("production operational logging", () => {
       .set("authorization", "Basic fixture-authorization")
       .set("cookie", "silica.session=fixture-cookie")
       .set("x-csrf-token", "fixture-csrf")
-      .send({ password: "fixture-password" })
+      .send({ password: "fixture-password", scores: [{ componentKey: "fixture-private-mark", score: 75 }],
+        reason: "fixture-private-correction" })
       .expect(500);
 
     const requestId = response.headers["x-request-id"];

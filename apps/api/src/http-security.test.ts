@@ -5,6 +5,7 @@ import { createApp } from "./app.js";
 import { env } from "./config/env.js";
 import { csrfCookieName } from "./modules/auth/csrf/csrf.constants.js";
 import { csrfTokenService } from "./modules/auth/csrf/csrf-token.js";
+import { rateLimitService } from "./modules/auth/rate-limits/rate-limit.service.js";
 
 vi.mock("./config/env.js", async (importOriginal) => {
   const configuration = await importOriginal<typeof import("./config/env.js")>();
@@ -121,5 +122,27 @@ describe("production HTTP security", () => {
       .set("authorization", basic).set("Content-Type", "application/json").send('{"invalid":');
     await webhook("203.0.113.10, 198.51.100.20").expect(401);
     await webhook("203.0.113.10, 192.0.2.10").expect(400).expect("cache-control", "no-store");
+  });
+
+  it("denies cross-origin academic writes before charging a request budget", async () => {
+    const check = vi.spyOn(rateLimitService, "checkProtected");
+    const sessionId = "14673458-eb67-4cb4-a840-cd133bc17770";
+    const app = application({
+      schoolRepository: { findActiveBySlug: async () => school },
+      tenantAuthentication: (incoming, _response, next) => {
+        Object.defineProperty(incoming, "auth", { value: { sessionId, userId: sessionId, schoolId: school.id, role: "TEACHER" } });
+        next();
+      },
+    });
+    const token = csrfTokenService.issue({ audience: "https://greenfield.schools.example.test", sessionId });
+    const path = `/api/v1/academic/result-entry/terms/${school.id}/offerings/${school.id}/results/${school.id}`;
+    const denied = await request(app).put(path).set("x-forwarded-proto", "https")
+      .set("x-forwarded-host", "greenfield.schools.example.test").set("origin", "https://other.example.test")
+      .set("sec-fetch-site", "cross-site").set("x-csrf-token", token)
+      .set("cookie", `${csrfCookieName(env.NODE_ENV)}=${token}`).send({ revision: 0, scores: [] })
+      .expect(403).expect("cache-control", "no-store");
+    expect(denied.body.error).toMatchObject({ code: "CSRF_VALIDATION_FAILED" });
+    expect(denied.headers["access-control-allow-origin"]).toBeUndefined();
+    expect(check).not.toHaveBeenCalled();
   });
 });

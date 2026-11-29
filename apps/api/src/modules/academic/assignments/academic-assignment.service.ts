@@ -84,7 +84,7 @@ async function listTermRecords(schoolId: string, termId: string, query: Academic
     if (query.classId) requireAcademicRecord(await new AcademicCatalogRepository(db, schoolId, "classes").entry(query.classId));
     const repository = new AcademicAssignmentRepository(db, schoolId, termId);
     return kind === "offerings" ? repository.listOfferings(query) : repository.listAssignments(query);
-  });
+  }, "RepeatableRead");
 }
 
 export function listSubjectOfferings(schoolId: string, termId: string, query: AcademicAssignmentList) {
