@@ -15,7 +15,7 @@ interface AssignmentScope extends AcademicAuditActor {
   termId: string;
 }
 
-async function requireAssignableStaff(db: TenantTransaction, schoolId: string, staffId: string) {
+export async function requireAssignableStaff(db: TenantTransaction, schoolId: string, staffId: string) {
   const repository = new AcademicStaffRepository(db, schoolId);
   const staff = requireAcademicRecord(await repository.staff(staffId));
   requireEligibleTeachingAccount(requireAcademicRecord(await lockAcademicAccount(db, schoolId, staff.userId)));

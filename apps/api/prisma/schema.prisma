@@ -45,6 +45,7 @@ enum UserRole {
   SCHOOL_ADMIN
   TEACHER
   STUDENT
+  GUARDIAN
 
   @@map("user_role")
 }
@@ -215,6 +216,7 @@ model AcademicClass {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   schoolId   String    @map("school_id") @db.Uuid
   name       String    @db.VarChar(100)
+  parallelGroup String? @map("parallel_group") @db.VarChar(100)
   archivedAt DateTime? @map("archived_at") @db.Timestamptz(3)
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
@@ -264,6 +266,7 @@ model AcademicSubjectOffering {
   termId    String @map("term_id") @db.Uuid
   classId   String @map("class_id") @db.Uuid
   subjectId String @map("subject_id") @db.Uuid
+  optional  Boolean @default(false)
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   term AcademicTerm @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
@@ -273,6 +276,7 @@ model AcademicSubjectOffering {
   gradingConfigurations AcademicTermGrading[]
   pinnedGrading AcademicOfferingGrading?
   resultCorrections AcademicResultCorrection[]
+  exclusions AcademicOfferingExclusion[]
 
   @@unique([schoolId, termId, classId, subjectId], map: "academic_offerings_class_subject_key")
   @@unique([schoolId, termId, classId, id], map: "academic_offerings_scope_id_key")
@@ -363,18 +367,36 @@ model AcademicStudent {
   userId          String? @map("user_id") @db.Uuid
   admissionNumber String  @map("admission_number") @db.VarChar(64)
   firstName       String  @map("first_name") @db.VarChar(100)
+  middleName      String? @map("middle_name") @db.VarChar(100)
   lastName        String  @map("last_name") @db.VarChar(100)
+  parentEmail     String? @map("parent_email") @db.VarChar(320)
+  importKey       String? @map("import_key") @db.Uuid
   archivedAt      DateTime? @map("archived_at") @db.Timestamptz(3)
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
   user User? @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Restrict)
   enrollments AcademicEnrollment[]
   creditActivations AcademicCreditActivation[]
+  guardianLink AcademicGuardianLink?
 
   @@unique([schoolId, id])
   @@unique([schoolId, userId])
   @@unique([schoolId, admissionNumber])
+  @@unique([schoolId, importKey])
   @@map("academic_students")
+}
+
+model AcademicGuardianLink {
+  schoolId String @map("school_id") @db.Uuid
+  studentId String @map("student_id") @db.Uuid
+  guardianUserId String @map("guardian_user_id") @db.Uuid
+
+  student AcademicStudent @relation(fields: [schoolId, studentId], references: [schoolId, id], onDelete: Restrict, map: "academic_guardian_link_student_fkey")
+  guardian User @relation(fields: [schoolId, guardianUserId], references: [schoolId, id], onDelete: Restrict, map: "academic_guardian_link_user_fkey")
+
+  @@id([schoolId, studentId])
+  @@index([schoolId, guardianUserId])
+  @@map("academic_guardian_links")
 }
 
 model AcademicEnrollment {
@@ -397,12 +419,29 @@ model AcademicEnrollment {
   endedBy User? @relation("AcademicEnrollmentEndedBy", fields: [schoolId, endedById], references: [schoolId, id], onDelete: Restrict)
   results AcademicResult[]
   resultCorrections AcademicResultCorrection[]
+  offeringExclusions AcademicOfferingExclusion[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, termId, classId, studentId, id], map: "academic_enrollment_result_scope_key")
   @@index([schoolId, termId, classId])
   @@index([schoolId, studentId, termId])
   @@map("academic_enrollments")
+}
+
+model AcademicOfferingExclusion {
+  schoolId     String @map("school_id") @db.Uuid
+  termId       String @map("term_id") @db.Uuid
+  classId      String @map("class_id") @db.Uuid
+  offeringId   String @map("offering_id") @db.Uuid
+  studentId    String @map("student_id") @db.Uuid
+  enrollmentId String @map("enrollment_id") @db.Uuid
+
+  offering AcademicSubjectOffering @relation(fields: [schoolId, termId, classId, offeringId], references: [schoolId, termId, classId, id], onDelete: Restrict, map: "academic_exclusion_offering_fkey")
+  enrollment AcademicEnrollment @relation(fields: [schoolId, termId, classId, studentId, enrollmentId], references: [schoolId, termId, classId, studentId, id], onDelete: Restrict, map: "academic_exclusion_enrollment_fkey")
+
+  @@id([schoolId, offeringId, enrollmentId])
+  @@index([schoolId, enrollmentId])
+  @@map("academic_offering_exclusions")
 }
 
 model AcademicCreditGrant {
@@ -553,6 +592,7 @@ model User {
   academicAssignmentsStarted AcademicTeachingAssignment[] @relation("AcademicAssignmentStartedBy")
   academicAssignmentsEnded   AcademicTeachingAssignment[] @relation("AcademicAssignmentEndedBy")
   academicStudents            AcademicStudent[]
+  guardianStudentLinks        AcademicGuardianLink[]
   academicEnrollmentsStarted  AcademicEnrollment[] @relation("AcademicEnrollmentStartedBy")
   academicEnrollmentsEnded    AcademicEnrollment[] @relation("AcademicEnrollmentEndedBy")
 

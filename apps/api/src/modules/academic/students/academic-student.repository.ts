@@ -2,7 +2,8 @@ import type { TenantTransaction } from "../../../infrastructure/database/tenant-
 import { pageWindow, type AcademicArchiveList } from "../academic.schema.js";
 import type { StudentProfileInput, StudentProfileUpdate } from "./academic-student.schema.js";
 
-const profileFields = { id: true, admissionNumber: true, firstName: true, lastName: true, userId: true, archivedAt: true } as const;
+const profileFields = { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true,
+  parentEmail: true, userId: true, archivedAt: true, guardianLink: { select: { guardian: { select: { status: true } } } } } as const;
 
 export class AcademicStudentRepository {
   constructor(private readonly db: TenantTransaction, private readonly schoolId: string) {}
@@ -34,20 +35,23 @@ export class AcademicStudentRepository {
     });
   }
 
-  create(data: StudentProfileInput) {
+  create({ parentEmail, middleName, userId, ...data }: StudentProfileInput, importKey?: string) {
     return this.db.academicStudent.create({
-      data: { ...data, schoolId: this.schoolId, userId: data.userId ?? null }, select: profileFields,
+      data: { ...data, schoolId: this.schoolId, userId: userId ?? null, middleName: middleName ?? null, parentEmail: parentEmail ?? null,
+        ...(importKey ? { importKey } : {}) }, select: profileFields,
     });
   }
 
-  update(id: string, { admissionNumber, firstName, lastName, userId }: StudentProfileUpdate) {
+  update(id: string, { admissionNumber, firstName, middleName, lastName, parentEmail, userId }: StudentProfileUpdate) {
     return this.db.academicStudent.update({
       where: { schoolId_id: { schoolId: this.schoolId, id } },
       data: {
-        ...(admissionNumber === undefined ? {} : { admissionNumber }),
-        ...(firstName === undefined ? {} : { firstName }),
-        ...(lastName === undefined ? {} : { lastName }),
-        ...(userId === undefined ? {} : { userId }),
+        ...(admissionNumber !== undefined ? { admissionNumber } : {}),
+        ...(firstName !== undefined ? { firstName } : {}),
+        ...(middleName !== undefined ? { middleName } : {}),
+        ...(lastName !== undefined ? { lastName } : {}),
+        ...(parentEmail !== undefined ? { parentEmail } : {}),
+        ...(userId !== undefined ? { userId } : {}),
       },
       select: profileFields,
     });

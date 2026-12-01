@@ -39,7 +39,7 @@ export class RecoveryRequestRepository {
            AND actor."password_hash" IS NOT NULL
            AND (
              (${scope.schoolId}::uuid IS NULL AND actor."role" = 'PLATFORM_ADMIN')
-             OR (${scope.schoolId}::uuid IS NOT NULL AND actor."role" IN ('SCHOOL_ADMIN', 'TEACHER', 'STUDENT'))
+             OR (${scope.schoolId}::uuid IS NOT NULL AND actor."role" IN ('SCHOOL_ADMIN', 'TEACHER', 'STUDENT', 'GUARDIAN'))
            )
          FOR UPDATE OF actor
       `;

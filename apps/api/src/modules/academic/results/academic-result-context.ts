@@ -1,5 +1,5 @@
 import type { TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
-import { ForbiddenError } from "../../../shared/errors/http-errors.js";
+import { ConflictError, ForbiddenError } from "../../../shared/errors/http-errors.js";
 import type { academicActor } from "../academic-context.js";
 import { lockAcademicAccount, requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import { AcademicPeriodRepository } from "../periods/academic-period.repository.js";
@@ -37,8 +37,21 @@ async function loadResultMutation(db: TenantTransaction, actor: ResultActor, { t
 
 type ResultMutation = Awaited<ReturnType<typeof loadResultMutation>>;
 
-export function withResultMutation<T>(actor: ResultActor, target: ResultTarget, operation: (context: ResultMutation) => Promise<T>) {
-  return writeAcademicRecord(actor.schoolId, async (db) => operation(await loadResultMutation(db, actor, target)));
+export function withResultMutation<T>(actor: ResultActor, target: ResultTarget, operation: (context: ResultMutation) => Promise<T>, allowExcluded = false) {
+  return writeAcademicRecord(actor.schoolId, async (db) => {
+    const context = await loadResultMutation(db, actor, target);
+    if (!allowExcluded && context.offering.optional && await db.academicOfferingExclusion.findUnique({
+      where: { schoolId_offeringId_enrollmentId: { schoolId: actor.schoolId, offeringId: target.offeringId, enrollmentId: target.enrollmentId } },
+      select: { enrollmentId: true },
+    })) {
+      if (actor.role !== "SCHOOL_ADMIN" && !await context.repository.subjectAssignment(actor.userId, target.offeringId) &&
+        !await context.repository.classAssignment(actor.userId, context.offering.classId)) {
+        throw new ForbiddenError({ message: "You are not assigned to this offering or class." });
+      }
+      throw new ConflictError({ message: "Add this student back to the optional subject before recording a result." });
+    }
+    return operation(context);
+  });
 }
 
 export async function requireSubjectTeacher(actor: ResultActor, { repository, offering }: ResultMutation) {

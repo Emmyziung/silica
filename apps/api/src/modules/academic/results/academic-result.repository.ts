@@ -18,9 +18,16 @@ const latestPublishedScores = {
 } as const;
 
 const offeringFields = {
-  id: true, termId: true, classId: true, subjectId: true,
+  id: true, termId: true, classId: true, subjectId: true, optional: true,
   classroom: { select: { name: true } }, subject: { select: { name: true } },
 } as const;
+
+function assignmentView(offering: Omit<Prisma.AcademicSubjectOfferingGetPayload<{
+  select: typeof offeringFields;
+}>, "classroom"> & { assignments: { id: string }[]; classroom: { name: string; teachingAssignments: { id: string }[] } }) {
+  const { assignments, classroom: { teachingAssignments, ...classroom }, ...fields } = offering;
+  return { ...fields, classroom, assignments: { subjectTeacher: assignments.length > 0, classTeacher: teachingAssignments.length > 0 } };
+}
 
 interface ResultValues {
   scores: Prisma.InputJsonValue;
@@ -41,9 +48,27 @@ export class AcademicResultRepository {
   async listOfferings(page: AcademicPage, userId: string, schoolAdmin: boolean) {
     const where = this.visibleOfferings(userId, schoolAdmin);
     const records = await this.db.academicSubjectOffering.findMany({ where, ...pageWindow(page),
-      orderBy: [{ classroom: { name: "asc" } }, { subject: { name: "asc" } }, { id: "asc" }], select: offeringFields,
+      orderBy: [{ classroom: { name: "asc" } }, { subject: { name: "asc" } }, { id: "asc" }], select: this.offeringSelection(userId),
     });
-    return { records, total: await this.db.academicSubjectOffering.count({ where }) };
+    return { records: records.map(assignmentView), total: await this.db.academicSubjectOffering.count({ where }) };
+  }
+
+  async assignedOffering(id: string, userId: string) {
+    const record = await this.db.academicSubjectOffering.findFirst({
+      where: { schoolId: this.schoolId, termId: this.termId, id }, select: this.offeringSelection(userId),
+    });
+    return record && assignmentView(record);
+  }
+
+  private offeringSelection(userId: string) {
+    const current = { schoolId: this.schoolId, termId: this.termId, endedAt: null, staff: { userId } };
+    return {
+      ...offeringFields,
+      assignments: { where: current, select: { id: true }, take: 1 },
+      classroom: { select: { name: true, teachingAssignments: {
+        where: { ...current, subjectOfferingId: null }, select: { id: true }, take: 1,
+      } } },
+    } as const;
   }
 
   visibleOfferings(userId: string, schoolAdmin: boolean): Prisma.AcademicSubjectOfferingWhereInput {
@@ -75,12 +100,14 @@ export class AcademicResultRepository {
     });
   }
 
-  async roster(offeringId: string, classId: string, page: AcademicPage) {
-    const where = { schoolId: this.schoolId, termId: this.termId, classId, endedAt: null };
+  async roster(offeringId: string, classId: string, page: AcademicPage, enrollmentId?: string, excluded = false) {
+    const participation = { offeringId, schoolId: this.schoolId };
+    const where = { schoolId: this.schoolId, termId: this.termId, classId, endedAt: null,
+      ...(enrollmentId ? { id: enrollmentId } : {}), offeringExclusions: excluded ? { some: participation } : { none: participation } };
     const records = await this.db.academicEnrollment.findMany({ where, ...pageWindow(page),
       orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }, { id: "asc" }], select: {
         id: true,
-        student: { select: { id: true, firstName: true, lastName: true, admissionNumber: true,
+        student: { select: { id: true, firstName: true, middleName: true, lastName: true, admissionNumber: true,
           creditActivations: { where: { schoolId: this.schoolId, termId: this.termId }, select: { studentId: true } },
         } },
         results: { where: { schoolId: this.schoolId, offeringId }, select: academicResultFields },

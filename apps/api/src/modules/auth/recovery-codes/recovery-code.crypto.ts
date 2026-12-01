@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
+import { entropyToMnemonic } from "@scure/bip39";
+import { wordlist } from "@scure/bip39/wordlists/english.js";
 
 import { env } from "../../../config/env.js";
 import { VersionedHmacKeyRing } from "../../../shared/crypto/versioned-hmac.js";
 import { secureDigestMatches } from "../../../shared/crypto/opaque-token.js";
 import { RECOVERY_CODES_PER_SET } from "../mfa/mfa.constants.js";
-
-const RECOVERY_CODE_PATTERN = /^(?:[A-F0-9]{8}-){4}[A-F0-9]{8}$/u;
+import { recoveryCodeSchema } from "./recovery-code.schema.js";
 
 export interface ProtectedRecoveryCode {
   code: string;
@@ -31,27 +32,21 @@ function recoveryCodeMessage(
 export function generateRecoveryCode(
   generateBytes: (size: number) => Buffer = randomBytes,
 ): string {
-  const encoded = generateBytes(20).toString("hex").toUpperCase();
-
-  if (encoded.length !== 40) {
+  const entropy = generateBytes(20);
+  if (entropy.length !== 20) {
     throw new Error("Recovery-code entropy generation failed.");
   }
 
-  return encoded.match(/.{8}/gu)?.join("-") ?? "";
+  return entropyToMnemonic(Uint8Array.from(entropy), wordlist);
 }
 
 export function parseRecoveryCode(candidate: unknown): string {
-  if (typeof candidate !== "string") {
+  const result = recoveryCodeSchema.safeParse(candidate);
+  if (!result.success) {
     throw new Error("The recovery code is malformed.");
   }
 
-  const normalized = candidate.trim().toUpperCase();
-
-  if (!RECOVERY_CODE_PATTERN.test(normalized)) {
-    throw new Error("The recovery code is malformed.");
-  }
-
-  return normalized;
+  return result.data;
 }
 
 export function protectRecoveryCode(

@@ -6,6 +6,7 @@ export const academicAuditActions = [
   "academic.scheme_created", "academic.scheme_changed", "academic.scheme_published", "academic.grading_configured",
   "academic.teacher_assigned", "academic.teacher_replaced", "academic.enrollment_transferred",
   "academic.enrollment_withdrawn", "academic.record_archived",
+  "academic.parent_email_changed", "academic.guardian_linked", "academic.guardian_unlinked", "academic.elective_participation_changed",
 ] as const;
 
 export const academicAuditEntityTypes = [

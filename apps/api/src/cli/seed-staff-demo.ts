@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { z } from "zod";
 
 import { env } from "../config/env.js";
@@ -7,11 +7,11 @@ import { disconnectDatabase } from "../infrastructure/database/lifecycle.js";
 import { withTenantTransaction } from "../infrastructure/database/tenant-transaction.js";
 import { serializeOperationalError } from "../infrastructure/logging/operational-error.js";
 import { hashPassword, verifyPassword } from "../modules/auth/password/password.service.js";
-import { seedStaffDemo, staffDemoAccounts, staffDemoSlug } from "./staff-demo-data.js";
+import { seedStaffDemo, staffDemos } from "./staff-demo-data.js";
 
 const credentialsFile = new URL("../../.staff-demo-credentials.json", import.meta.url);
 const password = z.string().min(15).max(128);
-const passwordSchema = z.tuple([password, password, password]);
+const savedAccounts = z.array(z.object({ email: z.string(), name: z.string().optional(), password }));
 
 function requireLocalDevelopment(): void {
   if (env.NODE_ENV !== "development") throw new Error("This command requires NODE_ENV=development.");
@@ -25,35 +25,49 @@ function requireLocalDevelopment(): void {
 }
 
 async function demoPasswords() {
+  let saved: z.infer<typeof savedAccounts> = [];
   try {
-    const saved = z.array(z.object({ email: z.string(), password: z.string() })).parse(
-      JSON.parse(await readFile(credentialsFile, "utf8")),
-    );
-    return passwordSchema.parse(staffDemoAccounts.map(({ email }) => saved.find((account) => account.email === email)?.password));
+    saved = savedAccounts.parse(JSON.parse(await readFile(credentialsFile, "utf8")));
   } catch (error) {
     if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
-    const accounts = staffDemoAccounts.map(({ email, name }) => ({ email, name, password: randomBytes(24).toString("base64url") }));
-    await writeFile(credentialsFile, `${JSON.stringify(accounts, null, 2)}\n`, { mode: 0o600, flag: "wx" });
-    return passwordSchema.parse(accounts.map(({ password }) => password));
   }
+  const byEmail = new Map(saved.map((account) => [account.email, account]));
+  if (byEmail.size !== saved.length) throw new Error("The demo credentials file has duplicate accounts.");
+  for (const { accounts } of staffDemos) {
+    for (const { email, name } of accounts) {
+      if (!byEmail.has(email)) byEmail.set(email, { email, name, password: randomBytes(24).toString("base64url") });
+    }
+  }
+  if (byEmail.size !== saved.length) {
+    const temporary = new URL(`.staff-demo-credentials.json.${randomBytes(8).toString("hex")}.tmp`, credentialsFile);
+    await writeFile(temporary, `${JSON.stringify([...byEmail.values()], null, 2)}\n`, { mode: 0o600, flag: "wx" });
+    await rename(temporary, credentialsFile);
+  }
+  return byEmail;
 }
 
 async function main() {
   requireLocalDevelopment();
   const passwords = await demoPasswords();
-  const [admin, subjectTeacher, classTeacher] = passwords;
-  const schoolId = await seedStaffDemo(await Promise.all([hashPassword(admin), hashPassword(subjectTeacher), hashPassword(classTeacher)]));
-  const listedAccounts = await withTenantTransaction(schoolId, (db) => db.user.findMany({
-    where: { schoolId, normalizedEmail: { in: staffDemoAccounts.map(({ email }) => email) } },
-    select: { normalizedEmail: true, passwordHash: true },
-  }));
-  const matches = await Promise.all(staffDemoAccounts.map(({ email }, index) => {
-    const stored = listedAccounts.find((account) => account.normalizedEmail === email)?.passwordHash;
-    const candidate = passwords[index];
-    return stored && candidate ? verifyPassword(stored, candidate) : false;
-  }));
-  if (matches.some((match) => !match)) console.warn("One or more demo passwords were changed after setup. Existing passwords were preserved.");
-  console.info(`Staff demo ready for ${staffDemoSlug}. Open apps/api/.staff-demo-credentials.json for the local sign-ins.`);
+  for (const demo of staffDemos) {
+    const { schoolId, accounts } = demo;
+    const candidate = (email: string) => password.parse(passwords.get(email)?.password);
+    await seedStaffDemo(demo, await Promise.all([
+      hashPassword(candidate(accounts[0].email)), hashPassword(candidate(accounts[1].email)), hashPassword(candidate(accounts[2].email)),
+    ]));
+    const listedAccounts = await withTenantTransaction(schoolId, (db) => db.user.findMany({
+      where: { schoolId, normalizedEmail: { in: accounts.map(({ email }) => email) }, status: "ACTIVE" },
+      select: { normalizedEmail: true, passwordHash: true },
+    }));
+    const matches = await Promise.all(accounts.map(({ email }) => {
+      const stored = listedAccounts.find((account) => account.normalizedEmail === email)?.passwordHash;
+      return stored ? verifyPassword(stored, candidate(email)) : false;
+    }));
+    if (matches.some((match) => !match)) {
+      throw new Error(`A stored sign-in no longer matches an active account in ${demo.slug}. Existing accounts were preserved.`);
+    }
+    console.info(`Staff demo ready for ${demo.slug}. Open apps/api/.staff-demo-credentials.json for the local sign-ins.`);
+  }
 }
 
 main().catch((error: unknown) => {

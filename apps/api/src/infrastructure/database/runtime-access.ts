@@ -8,6 +8,8 @@ export const tenantScopedTables = [
   "academic_credit_grants",
   "academic_enrollments",
   "academic_grading_schemes",
+  "academic_guardian_links",
+  "academic_offering_exclusions",
   "academic_offering_grading",
   "academic_result_corrections",
   "academic_result_publications",

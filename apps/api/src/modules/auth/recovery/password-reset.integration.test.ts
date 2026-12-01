@@ -58,7 +58,7 @@ async function readResetProof(transaction: Prisma.TransactionClient, userId: str
 }
 
 describe("tenant password reset", () => {
-  it.each([UserRole.TEACHER, UserRole.STUDENT])("resets a %s password once and revokes existing authentication", async (role) => {
+  it.each([UserRole.TEACHER, UserRole.STUDENT, UserRole.GUARDIAN])("resets a %s password once and revokes existing authentication", async (role) => {
     await inRolledBackTransaction(async (transaction) => {
       const { school, user } = await createActiveTenantUser(transaction, "ResetOwn", role);
       const other = await createActiveTenantUser(transaction, "ResetOther", role);

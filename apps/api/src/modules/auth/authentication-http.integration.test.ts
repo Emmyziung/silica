@@ -167,6 +167,10 @@ describe("complete password-only browser session flow", () => {
         .expect(200, { data: { userId: user.id, schoolId: school.id, role: "TEACHER" } })
         .expect("cache-control", "no-store");
 
+      const csrfResponses = await Promise.all([1, 2].map(() => request(app).get("/auth/session/csrf-token")
+        .set("cookie", authenticatedCookies).expect(200).expect("cache-control", "no-store")));
+      for (const response of csrfResponses) expect(response.body.data.csrfToken).toBe(authenticatedCsrfToken);
+
       const sessionsResponse = await request(app)
         .get("/auth/sessions")
         .set("cookie", authenticatedCookies)

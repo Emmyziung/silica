@@ -35,7 +35,7 @@ export function createSessionRouter(
   router.get(
     "/auth/session/csrf-token",
     authenticate,
-    createCsrfTokenController(csrfBinding),
+    createCsrfTokenController(csrfBinding, true),
   );
   router.get(
     "/auth/sessions",
