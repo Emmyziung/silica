@@ -32,10 +32,21 @@ export function listAcademicResultOfferings(actor: ResultActor, termId: string, 
   }, "RepeatableRead");
 }
 
-export function academicResultRoster(actor: ResultActor, termId: string, offeringId: string, page: AcademicPage) {
+export function getAcademicResultOffering(actor: ResultActor, termId: string, offeringId: string) {
+  return withTenantTransaction(actor.schoolId, async (db) => {
+    const repository = new AcademicResultRepository(db, actor.schoolId, termId);
+    const offering = requireAcademicRecord(await repository.assignedOffering(offeringId, actor.userId));
+    if (actor.role !== "SCHOOL_ADMIN" && !offering.assignments.subjectTeacher && !offering.assignments.classTeacher) {
+      throw new ForbiddenError({ message: "You are not assigned to this offering or class." });
+    }
+    return offering;
+  });
+}
+
+export function academicResultRoster(actor: ResultActor, termId: string, offeringId: string, page: AcademicPage, enrollmentId?: string, excluded = false) {
   return withTenantTransaction(actor.schoolId, async (db) => {
     const { repository, offering } = await readableOffering(db, actor, termId, offeringId);
-    const { records, total } = await repository.roster(offeringId, offering.classId, page);
+    const { records, total } = await repository.roster(offeringId, offering.classId, page, enrollmentId, excluded);
     const term = requireAcademicRecord(await new AcademicPeriodRepository(db, actor.schoolId).term(termId));
     const lifecycle = new AcademicResultLifecycleRepository(db, actor.schoolId, termId);
     const cases = await lifecycle.correctionsFor(records.map(({ id }) => ({ offeringId, enrollmentId: id })));

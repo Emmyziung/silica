@@ -35,7 +35,7 @@ export async function lockRecoverySubject(
              CASE WHEN ${input.schoolId}::uuid IS NULL
                   THEN actor."role" = 'PLATFORM_ADMIN'
                   ELSE actor."role" = 'SCHOOL_ADMIN' END
-           ELSE ${input.schoolId}::uuid IS NOT NULL AND actor."role" IN ('TEACHER', 'STUDENT') END
+           ELSE ${input.schoolId}::uuid IS NOT NULL AND actor."role" IN ('TEACHER', 'STUDENT', 'GUARDIAN') END
      FOR UPDATE OF actor
   `;
 

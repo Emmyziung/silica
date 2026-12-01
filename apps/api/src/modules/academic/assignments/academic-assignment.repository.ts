@@ -7,7 +7,7 @@ const assignmentFields = {
   startedAt: true, startedById: true, endedAt: true, endedById: true,
 } as const;
 
-const offeringFields = { id: true, termId: true, classId: true, subjectId: true } as const;
+const offeringFields = { id: true, termId: true, classId: true, subjectId: true, optional: true } as const;
 
 interface NewAssignment {
   classId: string;

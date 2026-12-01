@@ -38,6 +38,8 @@ export const createTenantUserSchema = z
     }
   });
 
+export const guardianInvitationSchema = z.strictObject({ email: userEmailSchema, role: z.literal(UserRole.GUARDIAN) });
+
 export const tenantAdministratorContextSchema = z
   .object({
     actorUserId: z.uuid(),

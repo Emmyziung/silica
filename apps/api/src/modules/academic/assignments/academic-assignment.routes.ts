@@ -6,9 +6,19 @@ import { academicActor } from "../academic-context.js";
 import { academicIdSchema } from "../academic.schema.js";
 import { academicAssignmentListSchema, classTeacherSchema, replacementStaffSchema, subjectOfferingSchema } from "./academic-assignment.schema.js";
 import { createClassTeacher, createSubjectOffering, listSubjectOfferings, listTeachingAssignments, replaceTeachingAssignment } from "./academic-assignment.service.js";
+import { assignTeacherSubjects, classSubjectsSchema, configureClassSubjects, teacherSubjectsSchema } from "./class-subjects.service.js";
 
 export function createAcademicAssignmentRouter(): Router {
   const router = Router();
+  router.put("/terms/:termId/classes/:classId/subjects", requireJsonContentType, async (request, response) => {
+    const subjects = await configureClassSubjects(academicActor(request), academicIdSchema.parse(request.params.termId),
+      academicIdSchema.parse(request.params.classId), classSubjectsSchema.parse(request.body));
+    response.json(successResponse(subjects));
+  });
+  router.put("/terms/:termId/teacher-subjects", requireJsonContentType, async (request, response) => {
+    const assignment = await assignTeacherSubjects(academicActor(request), academicIdSchema.parse(request.params.termId), teacherSubjectsSchema.parse(request.body));
+    response.json(successResponse(assignment));
+  });
   router.post("/terms/:termId/class-teachers", requireJsonContentType, async (request, response) => {
     const scope = { ...academicActor(request), termId: academicIdSchema.parse(request.params.termId) };
     const assignment = await createClassTeacher(scope, classTeacherSchema.parse(request.body));

@@ -1,6 +1,9 @@
 import type { UserRole, UserStatus } from "../../../generated/prisma/enums.js";
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
-import { ConflictError } from "../../../shared/errors/http-errors.js";
+import { ConflictError, ForbiddenError } from "../../../shared/errors/http-errors.js";
+import { TenantUserInvitationDeniedError, TenantUserInvitationUnavailableError } from "../../tenant-users/tenant-user.errors.js";
+import { tenantUserService } from "../../tenant-users/tenant-user.service.js";
+import type { AcademicAuditActor } from "../academic-audit.js";
 import { lockAcademicAccount, requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import type { AcademicPage } from "../academic.schema.js";
 import { AcademicStaffRepository } from "./academic-staff.repository.js";
@@ -18,6 +21,24 @@ export function createAcademicStaff(schoolId: string, input: AcademicStaffInput)
     requireEligibleTeachingAccount(requireAcademicRecord(await lockAcademicAccount(db, schoolId, input.userId)));
     return repository.create(input);
   });
+}
+
+export async function inviteAcademicTeacher(actor: AcademicAuditActor & { sessionId: string }, email: string, displayName: string) {
+  let staffId: string | undefined;
+  try {
+    await tenantUserService.invite({ email, role: "TEACHER" }, {
+      actorUserId: actor.userId, schoolId: actor.schoolId, sessionId: actor.sessionId,
+    }, { kind: "staff", attach: async (userId, db) => {
+      const staff = await new AcademicStaffRepository(db, actor.schoolId).create({ userId, displayName });
+      staffId = staff.id;
+    } });
+  } catch (error: unknown) {
+    if (error instanceof TenantUserInvitationDeniedError) throw new ForbiddenError();
+    if (error instanceof TenantUserInvitationUnavailableError) throw new ConflictError({ message: "That email address already belongs to a school account." });
+    throw error;
+  }
+  if (!staffId) throw new Error("The new teacher profile was not created.");
+  return { id: staffId, displayName };
 }
 
 export function getAcademicStaff(schoolId: string, id: string) {

@@ -6,7 +6,8 @@ Multi-tenant school results SaaS organized as a pnpm monorepo.
 
 ```text
 apps/
-└── api/    # Express backend
+├── api/    # Express backend
+└── web/    # Next.js marketing page
 ```
 
 Additional applications and shared packages will be added only when the implementation requires them.
@@ -257,6 +258,14 @@ pnpm dev:api
 The database setup command creates the required local environment file. The API
 validates it at startup and listens on port `3000` by default. Verify it at
 `GET /health`.
+
+## Preview the marketing page
+
+```sh
+pnpm --filter @school-saas/web dev
+```
+
+Open `http://127.0.0.1:3001`. The landing page runs without the API or PostgreSQL.
 
 ## API response convention
 

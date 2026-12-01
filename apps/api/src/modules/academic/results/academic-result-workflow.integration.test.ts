@@ -94,7 +94,21 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("paid academic re
       teacherEntryClosesAt: new Date(Date.now() + 60 * 60_000).toISOString(),
     }).expect(200);
 
-    expect((await classTeacher("get", offerPath).expect(200)).body.data.map(({ id }: { id: string }) => id)).toEqual([firstOffering]);
+    expect((await classTeacher("get", offerPath).expect(200)).body.data).toMatchObject([
+      { id: firstOffering, assignments: { subjectTeacher: false, classTeacher: true } },
+    ]);
+    expect((await teacher("get", `${offerPath}/${firstOffering}`).expect(200)).body.data).toMatchObject({
+      id: firstOffering, assignments: { subjectTeacher: true, classTeacher: false },
+    });
+    expect((await admin("get", `${offerPath}/${firstOffering}`).expect(200)).body.data).toMatchObject({
+      assignments: { subjectTeacher: false, classTeacher: false },
+    });
+    await classTeacher("get", `${offerPath}/${secondOffering}`).expect(403);
+    await outside("get", `${offerPath}/${firstOffering}`).expect(404);
+    expect((await teacher("get", `${offerPath}/${firstOffering}/roster/${first.enrollmentId}`).expect(200)).body.data).toMatchObject({
+      enrollmentId: first.enrollmentId, creditCovered: true, result: null,
+    });
+    await outside("get", `${offerPath}/${firstOffering}/roster/${first.enrollmentId}`).expect(404);
     await classTeacher("get", `${offerPath}/${firstOffering}/roster`).expect(200);
     await classTeacher("get", `${offerPath}/${secondOffering}/roster`).expect(403);
     await classTeacher("put", resultPath).send(firstScores).expect(403);

@@ -12,6 +12,7 @@ apps/api/src/generated/prisma/
 .env.*
 !.env.example
 /apps/api/.staff-demo-credentials.json
+/apps/api/.staff-demo-credentials.json.*.tmp
 
 # Logs
 *.log

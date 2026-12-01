@@ -40,6 +40,7 @@ import {
 import {
   accountActivationSchema,
   createTenantUserSchema,
+  guardianInvitationSchema,
   tenantAdministratorContextSchema,
 } from "./tenant-user.schema.js";
 
@@ -85,11 +86,14 @@ export class TenantUserService {
       defaultDependencies,
   ) {}
 
-  async invite(input: unknown, authenticatedContext: unknown): Promise<{
+  async invite(input: unknown, authenticatedContext: unknown, attachment?: {
+    kind: "guardian" | "staff";
+    attach: (userId: string, db: Prisma.TransactionClient) => Promise<void>;
+  }): Promise<{
     userId: string;
     status: typeof UserStatus.INVITED;
   }> {
-    const invitation = createTenantUserSchema.parse(input);
+    const invitation = attachment?.kind === "guardian" ? guardianInvitationSchema.parse(input) : createTenantUserSchema.parse(input);
     const actor = tenantAdministratorContextSchema.parse(authenticatedContext);
     const userId = this.dependencies.generateId();
     const createdAt = this.dependencies.now();
@@ -101,12 +105,13 @@ export class TenantUserService {
           userId,
           email: invitation.email,
           role: invitation.role,
-          username: invitation.username ?? null,
+          username: "username" in invitation ? invitation.username ?? null : null,
           createdAt,
         },
-        ({ schoolSlug }, transaction) => this.queueActivation({
-          userId, schoolId: actor.schoolId, schoolSlug, email: invitation.email,
-        }, transaction),
+        async ({ schoolSlug }, transaction) => {
+          await attachment?.attach(userId, transaction);
+          await this.queueActivation({ userId, schoolId: actor.schoolId, schoolSlug, email: invitation.email }, transaction);
+        },
       );
     } catch (error: unknown) {
       if (isUniqueConstraintError(error)) {

@@ -51,6 +51,7 @@ export class TenantUserAccessService {
         if (target.status !== UserStatus.ACTIVE) {
           throw new ConflictError({ message: "A role change requires an active account." });
         }
+        if (target.role === UserRole.GUARDIAN) throw new ConflictError({ message: "Parent access is managed from the student record." });
         if (target.role === role) return { userId, role, status: UserStatus.ACTIVE };
 
         await assertCanRemoveSchoolAdministrator(transaction, actor.schoolId, target);

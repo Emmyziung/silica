@@ -28,7 +28,7 @@ describe("recovery-code cryptography", () => {
     expect(protectedCodes).toHaveLength(10);
     expect(new Set(protectedCodes.map(({ code }) => code))).toHaveLength(10);
     for (const protectedCode of protectedCodes) {
-      expect(protectedCode.code).toMatch(/^(?:[A-F0-9]{8}-){4}[A-F0-9]{8}$/u);
+      expect(protectedCode.code).toMatch(/^(?:[a-z]+ ){14}[a-z]+$/u);
       expect(protectedCode.digest).toHaveLength(32);
       expect(protectedCode.keyVersion).toBe("v1");
     }
@@ -37,7 +37,8 @@ describe("recovery-code cryptography", () => {
   it("normalizes valid input and rejects malformed codes", () => {
     const code = generateRecoveryCode(() => Buffer.alloc(20, 0xab));
 
-    expect(parseRecoveryCode(`  ${code.toLowerCase()}  `)).toBe(code);
+    expect(parseRecoveryCode(`  ${code.toUpperCase().replaceAll(" ", "  ")}  `)).toBe(code);
+    expect(parseRecoveryCode("abcdef12-abcdef12-abcdef12-abcdef12-abcdef12")).toBe("ABCDEF12-ABCDEF12-ABCDEF12-ABCDEF12-ABCDEF12");
     expect(() => parseRecoveryCode("ABCD-1234")).toThrow(/malformed/u);
   });
 

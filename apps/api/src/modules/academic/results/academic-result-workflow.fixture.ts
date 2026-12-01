@@ -13,7 +13,7 @@ import { sessionService } from "../../auth/sessions/session.service.js";
 import type { IssuedSession } from "../../auth/sessions/session.types.js";
 
 type Actor = { schoolId: string | null; role: "PLATFORM_ADMIN" | "SCHOOL_ADMIN" | "TEACHER"; email: string };
-type Method = "get" | "post" | "put" | "delete";
+type Method = "get" | "post" | "put" | "patch" | "delete";
 export async function issueSession({ schoolId, role, email }: Actor, recoveryCode = false) {
   const now = new Date();
   const seed = async (db: TenantTransaction) => {

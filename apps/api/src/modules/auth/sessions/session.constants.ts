@@ -16,6 +16,7 @@ export const SESSION_IDLE_LIFETIME_MILLISECONDS = Object.freeze({
   SCHOOL_ADMIN: 30 * 60_000,
   TEACHER: 60 * 60_000,
   STUDENT: 60 * 60_000,
+  GUARDIAN: 60 * 60_000,
 } satisfies Record<UserRole, number>);
 
 export const SESSION_ABSOLUTE_LIFETIME_MILLISECONDS = Object.freeze({
@@ -23,6 +24,7 @@ export const SESSION_ABSOLUTE_LIFETIME_MILLISECONDS = Object.freeze({
   SCHOOL_ADMIN: 8 * 60 * 60_000,
   TEACHER: 12 * 60 * 60_000,
   STUDENT: 12 * 60 * 60_000,
+  GUARDIAN: 12 * 60 * 60_000,
 } satisfies Record<UserRole, number>);
 
 export const SESSION_REVOCATION_REASONS = Object.freeze({

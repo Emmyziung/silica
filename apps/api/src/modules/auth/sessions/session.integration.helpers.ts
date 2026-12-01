@@ -35,7 +35,7 @@ export async function inRolledBackTransaction(
 export async function createActiveTenantUser(
   transaction: Prisma.TransactionClient,
   label: string,
-  role: typeof UserRole.TEACHER | typeof UserRole.STUDENT = UserRole.TEACHER,
+  role: typeof UserRole.TEACHER | typeof UserRole.STUDENT | typeof UserRole.GUARDIAN = UserRole.TEACHER,
 ) {
   const suffix = randomUUID().slice(0, 8);
   const school = await transaction.school.create({
