@@ -2,13 +2,13 @@
 
 ## Classes and teachers
 
-School administrators land on **Classes**. An empty school gets an editable `Class 1`. A class can be deleted while it has no enrollment history or other academic references. The existing archive behavior remains available in the API.
+School administrators land on **Classes**. Cards show active-term enrollment counts and class teachers. **Create class** opens a guided form for the class name, subjects, and class teacher. An empty school gets an editable `Class 1`. **Class setup** on each class page holds the editing and deletion controls. A class can be deleted while it has no enrollment history or other academic references. The existing archive behavior remains available in the API.
 
 Set the class’s subjects for the active term and mark elective subjects **Optional**. Subject templates come from other classes in that term. A combination of subject IDs appears once in the template list. Use the same **Year group** value for parallel arms, such as JSS 1A and JSS 1B both belonging to JSS 1.
 
 Set the class teacher on the class page. **Teachers** takes a name and email, creates the staff profile, and queues an invitation in one transaction. Choose one or more classes to see their offered subjects. When other arms in the year group offer the same subjects, the page asks before applying the selection to them. Existing subject assignments can still be replaced explicitly through the assignment API.
 
-Class pages list submitted, approved, and published results for their classes. **Manage credits** holds the existing term balance and allocation controls.
+Each class has its own page with students in rows and subjects in columns. Open a submitted, approved, or published mark to see its details. The term summary uses published marks for current enrollments. **Manage credits** holds the existing term balance and allocation controls.
 
 ## Students and optional subjects
 

@@ -3,24 +3,15 @@ import type { FormEvent } from "react";
 import { write } from "../staff-api";
 import type { Classroom, ClassSubject, Subject } from "../staff-api";
 import { ErrorNotice } from "../staff-ui";
-
-type Selection = { subjectId: string; optional: boolean }[];
+import { subjectsForClass, subjectTemplates } from "./class-subject-selection";
 
 export function ClassSubjectsEditor({ classId, path, subjects, offerings, classes, reload }: {
   classId: string; path: string; subjects: Subject[]; offerings: ClassSubject[]; classes: Classroom[]; reload: () => void;
 }) {
-  const choices = (id: string): Selection => offerings.filter((offering) => offering.classId === id).map(({ subjectId, optional }) => ({ subjectId, optional }));
-  const [chosen, setChosen] = useState(() => choices(classId));
+  const [chosen, setChosen] = useState(() => subjectsForClass(offerings, classId));
   const [failure, setFailure] = useState<unknown>();
   const [busy, setBusy] = useState(false);
-  const combinations = new Set<string>();
-  const templates = classes.filter((candidate) => {
-    if (candidate.id === classId) return false;
-    const key = choices(candidate.id).map(({ subjectId }) => subjectId).sort().join(",");
-    if (!key || combinations.has(key)) return false;
-    combinations.add(key);
-    return true;
-  });
+  const templates = subjectTemplates(classes, offerings, classId);
 
   async function submit(event: FormEvent<HTMLFormElement>, action: () => Promise<unknown>) {
     event.preventDefault();
@@ -31,7 +22,10 @@ export function ClassSubjectsEditor({ classId, path, subjects, offerings, classe
   return <section className="staff-panel staff-stack">
     <h2>Subjects offered</h2>
     <ErrorNotice error={failure} />
-    {templates.length > 0 && <label>Use a template<select defaultValue="" onChange={(event) => setChosen(choices(event.target.value))}>
+    {templates.length > 0 && <label>Use a template<select defaultValue="" onChange={(event) => {
+      const template = templates.find(({ id }) => id === event.target.value);
+      if (template) setChosen(template.subjects);
+    }}>
       <option value="" disabled>Choose a class</option>
       {templates.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
     </select></label>}

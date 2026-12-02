@@ -5,7 +5,6 @@ import { all, termPath, write } from "../staff-api";
 import type { Classroom, ClassSubject, StaffProfile, Subject, TeachingAssignment } from "../staff-api";
 import { ErrorNotice, Notice, useResource } from "../staff-ui";
 import { ClassSubjectsEditor } from "./class-subjects-editor";
-import { ClassSubmittedResults } from "./class-submitted-results";
 import { ClassContacts } from "./class-contacts";
 
 export function ClassTermPanel({ classroom, classes, termId }: { classroom: Classroom; classes: Classroom[]; termId: string }) {
@@ -48,7 +47,6 @@ export function ClassTermPanel({ classroom, classes, termId }: { classroom: Clas
         <button className="staff-button" disabled={busy}>Save class teacher</button>
       </form> : <p><Link className="staff-back" href="/staff/teachers#invite-teacher">Add a teacher</Link></p>}
     </section>
-    <ClassSubmittedResults termId={termId} subjects={data.subjects} offerings={data.offerings.filter((offering) => offering.classId === classroom.id)} />
     <ClassContacts termId={termId} classId={classroom.id} />
   </>;
 }
