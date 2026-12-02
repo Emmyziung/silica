@@ -2,7 +2,7 @@
 
 import { useCallback } from "react";
 import { all, termPath } from "../../staff-api";
-import type { Classroom, Enrollment, StudentProfile } from "../../staff-api";
+import type { Classroom, Enrollment, StudentProfile, Term } from "../../staff-api";
 import { ErrorNotice, Notice, useResource } from "../../staff-ui";
 import { useStaff } from "../../staff-workspace";
 import { StudentEnrollmentForm } from "../../students/student-enrollment-form";
@@ -11,10 +11,11 @@ import { StudentParentAccess } from "../../students/student-parent-access";
 
 export default function StudentsPage() {
   const { identity, term } = useStaff();
-  return identity.role === "SCHOOL_ADMIN" ? <StudentManagement termId={term?.id} /> : <Notice>Student management is available to school administrators.</Notice>;
+  return identity.role === "SCHOOL_ADMIN" ? <StudentManagement term={term} /> : <Notice>Student management is available to school administrators.</Notice>;
 }
 
-function StudentManagement({ termId }: { termId: string | undefined }) {
+function StudentManagement({ term }: { term: Term | null }) {
+  const termId = term?.id;
   const load = useCallback(async () => {
     const [classrooms, students, placements] = await Promise.all([
       all<Classroom>("academic/classes"), all<StudentProfile>("academic/students"),
@@ -31,7 +32,7 @@ function StudentManagement({ termId }: { termId: string | undefined }) {
     {!data && !error && <Notice>Loading students…</Notice>}
     {data && <>
       <StudentEnrollmentForm classrooms={data.classrooms} students={data.students} enrollments={data.enrollments} termId={termId} reload={reload} />
-      <StudentImportForm classrooms={data.classrooms} termId={termId} reload={reload} />
+      <StudentImportForm classrooms={data.classrooms} term={term} reload={reload} />
       <section className="staff-panel staff-stack">
         <h2>Student profiles</h2>
         {data.students.length === 0 && <Notice>No student profiles yet.</Notice>}

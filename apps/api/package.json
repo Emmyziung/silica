@@ -12,6 +12,7 @@
     "admin:recover": "tsx src/cli/recover-platform-admin.ts",
     "demo:staff": "pnpm build && node dist/cli/seed-staff-demo.js",
     "dev": "tsx watch src/server.ts",
+    "dev:watch": "node scripts/watch-compiled.mjs",
     "build": "prisma generate && tsc --project tsconfig.build.json",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
