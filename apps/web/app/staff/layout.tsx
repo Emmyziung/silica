@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./staff.css";
+import "./classes/classes.css";
 
 export const metadata: Metadata = {
   title: "LMX Staff Portal",

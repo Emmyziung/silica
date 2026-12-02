@@ -48,12 +48,15 @@ export function useResource<T>(load: () => Promise<T>) {
   };
 }
 
-export function ResultStatus({ result }: { result: Result | null }) {
-  const label = result ? {
+export function resultStatusLabel(result: Result | null) {
+  return result ? {
     DRAFT: "Draft", SUBMITTED: result.classSignedOffAt ? "Signed off" : "Submitted",
     APPROVED: "Approved", PUBLISHED: "Published",
   }[result.status] : "Not started";
-  return <span className={`staff-tag staff-tag-${result?.status.toLowerCase() ?? "empty"}`}>{label}</span>;
+}
+
+export function ResultStatus({ result }: { result: Result | null }) {
+  return <span className={`staff-tag staff-tag-${result?.status.toLowerCase() ?? "empty"}`}>{resultStatusLabel(result)}</span>;
 }
 
 export function PageControls({ page, pageSize, total, onChange }: { page: number; pageSize: number; total: number; onChange: (page: number) => void }) {

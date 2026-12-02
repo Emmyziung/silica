@@ -153,9 +153,7 @@
 .staff-inline-form { display: flex; flex-wrap: wrap; align-items: end; gap: .85rem; }
 .staff-inline-form label { flex: 1 1 15rem; max-width: 24rem; }
 .staff-form-top { margin-top: 1rem; }
-.staff-class-tabs, .staff-checkbox-set { display: flex; flex-wrap: wrap; gap: .65rem; }
-.staff-class-tabs button { font-weight: 500; }
-.staff-class-tabs button[aria-pressed="true"] { color: #fff; background: var(--staff-sidebar); }
+.staff-checkbox-set { display: flex; flex-wrap: wrap; gap: .65rem; }
 .staff-root label.staff-checkbox { display: flex; width: fit-content; gap: .5rem; align-items: center; }
 .staff-root .staff-checkbox input { width: 1rem; min-height: 1rem; accent-color: var(--staff-sidebar); }
 .staff-small { font-size: .8rem; }
@@ -177,7 +175,7 @@
   .staff-shell { display: block; }
   .staff-sidebar { padding: .8rem 1rem; border-inline-end: 0; border-bottom: 1px solid var(--staff-line); }
   .staff-sidebar nav { flex-direction: row; flex-wrap: wrap; }
-  .staff-sidebar a, .staff-class-tabs button { min-height: 2.75rem; padding: .3rem .55rem; font-size: .8rem; }
+  .staff-sidebar a { min-height: 2.75rem; padding: .3rem .55rem; font-size: .8rem; }
   .staff-school-name { margin-block-end: .6rem; }
   .staff-form-grid { grid-template-columns: 1fr; }
   .staff-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
