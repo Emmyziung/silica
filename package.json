@@ -30,6 +30,7 @@
     "db:migrate:status": "pnpm --filter @school-saas/api db:migrate:status",
     "db:migrate:test:deploy": "pnpm --filter @school-saas/api db:migrate:test:deploy",
     "dev:api": "pnpm --filter @school-saas/api dev",
+    "dev:api:watch": "pnpm --filter @school-saas/api dev:watch",
     "build": "pnpm --recursive run build",
     "security:audit": "pnpm audit",
     "security:audit:prod": "pnpm audit --prod",

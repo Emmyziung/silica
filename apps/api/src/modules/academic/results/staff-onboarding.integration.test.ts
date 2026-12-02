@@ -46,17 +46,26 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("staff onboarding
     expect(assignments.body.meta.total).toBe(2);
 
     const rows = [
-      { key: randomUUID(), number: 2, student: { firstName: "Bola", middleName: "Ayo", lastName: "Example", parentEmail: "parent@example.test" } },
-      { key: randomUUID(), number: 3, student: { firstName: "Kunle", lastName: "Example", admissionNumber: "EX-1" } },
-      { key: randomUUID(), number: 4, student: { firstName: "Ola", lastName: "Example", admissionNumber: "EX-1" } },
-      { key: randomUUID(), number: 5, student: { firstName: "Missing surname" } },
+      { key: randomUUID(), number: 2, classId: a, student: { firstName: "Bola", middleName: "Ayo", lastName: "Example", parentEmail: "parent@example.test" } },
+      { key: randomUUID(), number: 3, classId: b, student: { firstName: "Kunle", lastName: "Example", admissionNumber: "EX-1" } },
+      { key: randomUUID(), number: 4, classId: a, student: { firstName: "Ola", lastName: "Example", admissionNumber: "EX-1" } },
+      { key: randomUUID(), number: 5, classId: b, student: { firstName: "Missing surname" } },
+      { key: randomUUID(), number: 6, classId: unused, student: { firstName: "Missing", lastName: "Class" } },
     ];
-    const imported = await api("post", "/students/import").send({ rows, placement: { termId: term, classId: a } }).expect(200);
+    await api("post", "/students/import").send({ rows }).expect(409);
+    await api("post", `/terms/${term}/activate`).send({}).expect(200);
+    const next = await api("post", "/terms").send({ name: "Second term", startsOn: "2027-01-11", endsOn: "2027-04-10", academicSessionId: year }).expect(201);
+    await api("post", "/students/import").send({ rows, expectedActiveTermId: next.body.data.id }).expect(409);
+    expect((await api("get", "/students").expect(200)).body.meta.total).toBe(0);
+    const imported = await api("post", "/students/import").send({ rows }).expect(200);
     expect(imported.body.data.accepted).toMatchObject([{ row: 2, admissionNumber: expect.stringMatching(/^[A-Z2-9]{8}$/u) }, { row: 3, admissionNumber: "EX-1" }]);
-    expect(imported.body.data.errors.map(({ row }: { row: number }) => row)).toEqual([4, 5]);
-    const resumed = await api("post", "/students/import").send({ rows, placement: { termId: term, classId: a } }).expect(200);
+    expect(imported.body.data.errors.map(({ row }: { row: number }) => row)).toEqual([4, 5, 6]);
+    const resumed = await api("post", "/students/import").send({ rows, expectedActiveTermId: term }).expect(200);
     expect(resumed.body.data.accepted).toEqual(imported.body.data.accepted);
-    expect((await api("get", `/terms/${term}/enrollments`).expect(200)).body.meta.total).toBe(2);
+    const enrolled = await api("get", `/terms/${term}/enrollments`).expect(200);
+    expect(enrolled.body.meta.total).toBe(2);
+    expect(enrolled.body.data).toEqual(expect.arrayContaining([a, b].map((classId, index) =>
+      expect.objectContaining({ classId, studentId: imported.body.data.accepted[index].studentId }))));
     expect((await api("get", `/students/${imported.body.data.accepted[0].studentId}`).expect(200)).body.data)
       .toMatchObject({ middleName: "Ayo", parentEmail: "parent@example.test", userId: null });
     await api("delete", `/classes/${a}`).expect(409);
@@ -68,6 +77,7 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("staff onboarding
     await admin("put", `${termPath}/classes/${first.classId}/subjects`).send({ subjects: [{ subjectId, optional: true }] }).expect(200);
     await admin("put", `${entry}/lifecycle`).send({ teacherEntryClosesAt: cutoff() }).expect(200);
     const participation = `${first.offeringPath}/roster/${first.enrollmentId}/participation`;
+    expect((await teacher("get", `${first.offeringPath}/roster?page=1&pageSize=25`).expect(200)).body.meta.total).toBe(1);
     await classTeacher("put", participation).send({ included: false }).expect(403);
     await outsider("put", participation).send({ included: false }).expect(404);
     await teacher("put", participation).send({ included: false }).expect(200, { data: { included: false } });

@@ -15,7 +15,8 @@ export function OfferingRoster({ offeringId }: { offeringId: string }) {
   const [failure, setFailure] = useState<unknown>();
   const path = `${entryPath(term!.id)}/offerings/${encodeURIComponent(offeringId)}`;
   const load = useCallback(async () => {
-    const [offering, roster] = await Promise.all([read<Offering>(path), list<RosterRow>(`${path}/roster?participation=${excluded ? "excluded" : "included"}`, page)]);
+    const rosterPath = `${path}/roster${excluded ? "?participation=excluded" : ""}`;
+    const [offering, roster] = await Promise.all([read<Offering>(path), list<RosterRow>(rosterPath, page)]);
     return { offering, roster };
   }, [path, page, excluded]);
   const { data, error, reload } = useResource(load);
