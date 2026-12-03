@@ -64,6 +64,15 @@ export async function publish(admin: ReturnType<typeof client>, kind: "assessmen
   return id;
 }
 
+export function reportPath(entry: string, { classId, enrollmentId }: { classId: string; enrollmentId: string }) {
+  return `${entry}/classes/${classId}/reports/${enrollmentId}`;
+}
+
+export async function reviewReport(api: ReturnType<typeof client>, path: string, action: "send" | "approve") {
+  const { body } = await api("get", path).expect(200);
+  return api("post", path + "/" + action).send({ version: body.data.version }).expect(200);
+}
+
 export async function createLifecycleFixture() {
   const school = await schoolFixture();
   const outsiderSchool = await schoolFixture();
@@ -104,7 +113,7 @@ export async function createLifecycleFixture() {
       admissionNumber: label, firstName: "Fixture", lastName: "Student",
     }).expect(201)).body.data.id;
     const enrollmentId: string = (await api("post", termPath + "/enrollments").send({ studentId, classId }).expect(201)).body.data.id;
-    return { classId, enrollmentId, studentId, offeringId, offeringPath, path: `${offeringPath}/results/${enrollmentId}` };
+    return { classId, enrollmentId, studentId, staffId, subjectId, offeringId, offeringPath, path: `${offeringPath}/results/${enrollmentId}` };
   }
 
   const first = await placement("JSS 1A", subjectTeacher.userId);

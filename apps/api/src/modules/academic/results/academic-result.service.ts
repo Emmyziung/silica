@@ -1,5 +1,5 @@
 import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
-import { BadRequestError, ConflictError, ForbiddenError } from "../../../shared/errors/http-errors.js";
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../../shared/errors/http-errors.js";
 import { auditAcademicAction } from "../academic-audit.js";
 import type { AcademicPage } from "../academic.schema.js";
 import { requireAcademicRecord } from "../academic-transaction.js";
@@ -7,6 +7,7 @@ import { AcademicCreditRepository } from "../credits/academic-credit.repository.
 import { academicScoresSchema } from "../grading/academic-grading.schema.js";
 import { resolveAcademicGrading } from "../grading/academic-grading.service.js";
 import { AcademicPeriodRepository } from "../periods/academic-period.repository.js";
+import { adminCanReadCurrentMarks, adminReportEnrollmentIds } from "./academic-report-state.js";
 import { requireSubjectTeacher, withResultMutation, type ResultActor, type ResultTarget } from "./academic-result-context.js";
 import { AcademicResultLifecycleRepository } from "./academic-result-lifecycle.repository.js";
 import { requireResultEntryWindow, requireResultRevision } from "./academic-result-policy.js";
@@ -46,7 +47,9 @@ export function getAcademicResultOffering(actor: ResultActor, termId: string, of
 export function academicResultRoster(actor: ResultActor, termId: string, offeringId: string, page: AcademicPage, enrollmentId?: string, excluded = false) {
   return withTenantTransaction(actor.schoolId, async (db) => {
     const { repository, offering } = await readableOffering(db, actor, termId, offeringId);
-    const { records, total } = await repository.roster(offeringId, offering.classId, page, enrollmentId, excluded);
+    const visible = actor.role === "SCHOOL_ADMIN" && !excluded
+      ? await adminReportEnrollmentIds(db, actor.schoolId, termId, offering.classId) : undefined;
+    const { records, total } = await repository.roster(offeringId, offering.classId, page, enrollmentId, excluded, visible);
     const term = requireAcademicRecord(await new AcademicPeriodRepository(db, actor.schoolId).term(termId));
     const lifecycle = new AcademicResultLifecycleRepository(db, actor.schoolId, termId);
     const cases = await lifecycle.correctionsFor(records.map(({ id }) => ({ offeringId, enrollmentId: id })));
@@ -76,11 +79,13 @@ export function getAcademicResult(actor: ResultActor, termId: string, offeringId
     const { repository, offering } = await readableOffering(db, actor, termId, offeringId);
     requireAcademicRecord(await repository.enrollment(offering.classId, enrollmentId));
     const result = requireAcademicRecord(await repository.result(offeringId, enrollmentId));
+    if (actor.role === "SCHOOL_ADMIN" && result.status !== "PUBLISHED" &&
+      !await adminCanReadCurrentMarks(db, actor.schoolId, termId, { classId: offering.classId, enrollmentId })) throw new NotFoundError();
     const term = requireAcademicRecord(await new AcademicPeriodRepository(db, actor.schoolId).term(termId));
     const correction = await new AcademicResultLifecycleRepository(db, actor.schoolId, termId).correction(offeringId, enrollmentId);
     return { ...academicResultView(result), correction: resultCorrectionView(correction,
       result.publications.length ? term.resultCorrectionsCloseAt : null, new Date()) };
-  });
+  }, "RepeatableRead");
 }
 
 export function saveAcademicResult(actor: ResultActor, target: ResultTarget, input: AcademicResultWrite) {

@@ -8,7 +8,7 @@ import { disconnectDatabase } from "../../../infrastructure/database/lifecycle.j
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { compromisedPasswordChecker } from "../../auth/password/compromised-password.service.js";
 import { emailOutboxCryptography } from "../../email/email-outbox.crypto.js";
-import { client, createLifecycleFixture, issueSession, schoolFixture } from "./academic-result-workflow.fixture.js";
+import { client, createLifecycleFixture, issueSession, reportPath, reviewReport, schoolFixture } from "./academic-result-workflow.fixture.js";
 
 const exam = [{ componentKey: "exam", score: 74 }];
 const cutoff = () => new Date(Date.now() + 3_600_000).toISOString();
@@ -135,11 +135,12 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("staff onboarding
     await teacher("put", first.path).send({ revision: 0, scores: exam }).expect(201);
     expect((await parent(`students/${first.studentId}/results`).expect(200)).body.data.results).toEqual([]);
     await teacher("post", `${first.path}/submit`).send({ revision: 1 }).expect(200);
-    await classTeacher("post", `${first.path}/sign-off`).send({ revision: 2 }).expect(200);
-    await admin("post", `${first.path}/approve`).send({ revision: 3 }).expect(200);
+    await reviewReport(classTeacher, reportPath(entry, first), "send");
+    await reviewReport(admin, reportPath(entry, first), "approve");
+    expect((await parent(`students/${first.studentId}/results`).expect(200)).body.data.results).toEqual([]);
     await withTenantTransaction(school.id, (db) => db.academicTerm.update({ where: { id: termId }, data: { teacherEntryClosesAt: new Date(0) } }));
     await admin("post", "/terms").send({ name: "Second Term", startsOn: `${nextYear}-01-10`, endsOn: `${nextYear}-04-05`, academicSessionId }).expect(201);
-    await admin("post", `${first.path}/publish`).send({ revision: 4 }).expect(200);
+    await admin("post", `${first.path}/publish`).send({ revision: 3 }).expect(200);
     expect((await parent(`students/${first.studentId}/results`).expect(200)).body.data.results).toMatchObject([{ total: 74, grade: "Pass", version: 1 }]);
     await admin("delete", `/students/${first.studentId}/guardian`).expect(200);
     await parent(`students/${first.studentId}/results`).expect(404);

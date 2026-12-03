@@ -1,21 +1,20 @@
 import { ConflictError, ForbiddenError } from "../../../shared/errors/http-errors.js";
 import { auditAcademicAction } from "../academic-audit.js";
 import { requireAcademicRecord } from "../academic-transaction.js";
+import { adminCanReadCurrentMarks, loadAcademicReports } from "./academic-report-state.js";
 import { requireSubjectTeacher, withResultMutation, type ResultActor, type ResultTarget } from "./academic-result-context.js";
 import { regularEntryOpen, requireResultEntryWindow, requireResultRevision, requireResultWorkflowWindow } from "./academic-result-policy.js";
 import { classReviewRequired } from "./academic-result-settings.js";
 import { academicResultView, resultCorrectionView } from "./academic-result-values.js";
 
-export const resultLifecycleActions = ["submit", "sign-off", "approve", "publish"] as const;
+export const resultLifecycleActions = ["submit", "publish"] as const;
 type LifecycleAction = typeof resultLifecycleActions[number];
 
 export function transitionAcademicResult(actor: ResultActor, target: ResultTarget, action: LifecycleAction, revision: number) {
   return withResultMutation(actor, target, async (context) => {
     const { db, term, periods, offering, enrollment, repository, lifecycle, now, scope, correction } = context;
     if (action === "submit") await requireSubjectTeacher(actor, context);
-    else if (action === "sign-off") {
-      if (!await repository.classAssignment(actor.userId, offering.classId)) throw new ForbiddenError();
-    } else if (actor.role !== "SCHOOL_ADMIN") throw new ForbiddenError();
+    else if (actor.role !== "SCHOOL_ADMIN") throw new ForbiddenError();
 
     const current = requireAcademicRecord(context.current);
     requireResultRevision(current, revision);
@@ -33,22 +32,12 @@ export function transitionAcademicResult(actor: ResultActor, target: ResultTarge
         updated = await repository.transition(offering.id, enrollment.id,
           { status: "SUBMITTED", classReviewRequired: await classReviewRequired(db, actor.schoolId) });
         break;
-      case "sign-off":
-        if (current.status !== "SUBMITTED" || !current.classReviewRequired || current.classSignedOffAt) {
-          throw new ConflictError({ message: "This result is not awaiting class-teacher sign-off." });
-        }
-        updated = await repository.transition(offering.id, enrollment.id, { classSignedOffAt: now });
-        break;
-      case "approve":
-        if (current.status !== "SUBMITTED" || (current.classReviewRequired && !current.classSignedOffAt)) {
-          throw new ConflictError({ message: "Submit the result and complete any required class-teacher sign-off before approval." });
-        }
-        updated = await repository.transition(offering.id, enrollment.id, { status: "APPROVED" });
-        break;
       case "publish": {
         if (current.status !== "APPROVED" || (!scope.published && regularEntryOpen(term, now))) {
           throw new ConflictError({ message: "Publication requires an approved result and a closed teacher entry window." });
         }
+        const [report] = await loadAcademicReports(db, actor.schoolId, term.id, { classId: offering.classId, enrollmentId: enrollment.id });
+        if (report?.status !== "APPROVED") throw new ConflictError({ message: "Approve the complete student report before publishing." });
         if (!deadline) {
           deadline = await periods.nextTermCorrectionDeadline(term.endsOn);
           if (!deadline) throw new ConflictError({ message: "Schedule the next academic term before publishing results." });
@@ -61,7 +50,7 @@ export function transitionAcademicResult(actor: ResultActor, target: ResultTarge
         break;
       }
     }
-    const event = ({ submit: "submitted", "sign-off": "signed_off", approve: "approved", publish: "published" } as const)[action];
+    const event = action === "submit" ? "submitted" : "published";
     await auditAcademicAction(db, actor, `academic.result_${event}`, "RESULT", updated.id, {
       termId: term.id, offeringId: offering.id, enrollmentId: enrollment.id,
       before: { status: current.status, revision: current.revision, classReviewRequired: current.classReviewRequired,
@@ -80,6 +69,9 @@ export function requestAcademicResultCorrection(actor: ResultActor, target: Resu
     requireResultRevision(current, revision);
     requireResultWorkflowWindow(term, { ...scope, correctionOpen: true }, now);
     const needsDraft = !current || current.status === "DRAFT";
+    const visible = scope.published || (!needsDraft &&
+      await adminCanReadCurrentMarks(db, actor.schoolId, term.id, { classId: offering.classId, enrollmentId: enrollment.id }));
+    if (!needsDraft && !visible) throw new ConflictError({ message: "Review the submitted student report before returning marks for correction." });
     if (needsDraft && (scope.correctionOpen || regularEntryOpen(term, now))) {
       throw new ConflictError({ message: "This draft already has an entry window available." });
     }
@@ -96,7 +88,7 @@ export function requestAcademicResultCorrection(actor: ResultActor, target: Resu
     });
     return {
       offeringId: offering.id, enrollmentId: enrollment.id, revision: updated?.revision ?? 0,
-      result: updated ? academicResultView(updated) : null,
+      result: updated && visible ? academicResultView(updated) : null,
       correction: resultCorrectionView(correction, scope.published ? term.resultCorrectionsCloseAt : null, now),
     };
   });

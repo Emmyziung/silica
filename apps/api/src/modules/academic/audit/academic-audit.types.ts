@@ -1,6 +1,7 @@
 export const academicAuditActions = [
   "academic.result_saved", "academic.result_transferred", "academic.result_submitted", "academic.result_signed_off",
   "academic.result_approved", "academic.result_published", "academic.result_correction_requested",
+  "academic.report_sent", "academic.report_approved", "academic.report_rejected",
   "academic.result_review_policy_changed", "academic.result_cutoff_changed",
   "academic.credit_granted", "academic.credit_activated", "academic.credit_released",
   "academic.scheme_created", "academic.scheme_changed", "academic.scheme_published", "academic.grading_configured",

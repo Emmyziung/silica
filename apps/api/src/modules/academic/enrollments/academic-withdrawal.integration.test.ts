@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { env } from "../../../config/env.js";
 import { disconnectDatabase } from "../../../infrastructure/database/lifecycle.js";
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
-import { createLifecycleFixture } from "../results/academic-result-workflow.fixture.js";
+import { createLifecycleFixture, reportPath, reviewReport } from "../results/academic-result-workflow.fixture.js";
 
 describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic withdrawal and archival", () => {
   afterAll(disconnectDatabase);
@@ -32,7 +32,7 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic withdra
     for (const [writer, target] of [[teacher, first], [admin, late]] as const) {
       await writer("put", target.path).send({ revision: 0, scores }).expect(201);
       await writer("post", target.path + "/submit").send({ revision: 1 }).expect(200);
-      await admin("post", target.path + "/approve").send({ revision: 2 }).expect(200);
+      await reviewReport(admin, reportPath(entry, target), "approve");
     }
     await withTenantTransaction(school.id, (db) => db.academicTerm.update({
       where: { id: termId }, data: { teacherEntryClosesAt: new Date(0) },

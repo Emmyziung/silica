@@ -28,7 +28,10 @@ export type Result = {
   calculationStatus: "COMPLETE" | "INCOMPLETE";
   officialPublication: Pick<Publication, "version" | "publishedAt"> | null;
 };
-export type RosterRow = { enrollmentId: string; student: Student; creditCovered: boolean; result: Result | null };
+export type RosterRow = {
+  enrollmentId: string; student: Student; creditCovered: boolean; result: Result | null;
+  correction?: { reason: string; expiresAt: string | null; expired: boolean } | null;
+};
 export type AssessmentComponent = { key: string; name: string; maximum: number };
 export type Rules = { assessment: { name: string; components: AssessmentComponent[] }; grading: { name: string } };
 

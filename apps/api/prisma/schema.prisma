@@ -33,6 +33,14 @@ enum AcademicResultStatus {
   @@map("academic_result_status")
 }
 
+enum AcademicReportReviewStatus {
+  SENT
+  APPROVED
+  REJECTED
+
+  @@map("academic_report_review_status")
+}
+
 enum AcademicEnrollmentEndReason {
   TRANSFER
   WITHDRAWAL
@@ -420,6 +428,7 @@ model AcademicEnrollment {
   results AcademicResult[]
   resultCorrections AcademicResultCorrection[]
   offeringExclusions AcademicOfferingExclusion[]
+  reportReview AcademicReportReview?
 
   @@unique([schoolId, id])
   @@unique([schoolId, termId, classId, studentId, id], map: "academic_enrollment_result_scope_key")
@@ -524,6 +533,27 @@ model AcademicResult {
   @@map("academic_results")
 }
 
+model AcademicReportReview {
+  schoolId           String                     @map("school_id") @db.Uuid
+  enrollmentId       String                     @map("enrollment_id") @db.Uuid
+  status             AcademicReportReviewStatus
+  snapshot           Json                       @db.JsonB
+  sentAt             DateTime?                  @map("sent_at") @db.Timestamptz(3)
+  sentById           String?                    @map("sent_by_id") @db.Uuid
+  decidedAt          DateTime?                  @map("decided_at") @db.Timestamptz(3)
+  decidedById        String?                    @map("decided_by_id") @db.Uuid
+  rejectionReason    String?                    @map("rejection_reason") @db.VarChar(500)
+  returnedOfferingIds String[]                  @default([]) @map("returned_offering_ids") @db.Uuid
+  revision           Int                        @default(1)
+
+  enrollment AcademicEnrollment @relation(fields: [schoolId, enrollmentId], references: [schoolId, id], onDelete: Restrict, onUpdate: NoAction)
+  sentBy User? @relation("AcademicReportSentBy", fields: [schoolId, sentById], references: [schoolId, id], onDelete: Restrict, onUpdate: NoAction)
+  decidedBy User? @relation("AcademicReportDecidedBy", fields: [schoolId, decidedById], references: [schoolId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([schoolId, enrollmentId])
+  @@map("academic_report_reviews")
+}
+
 model AcademicResultCorrection {
   schoolId     String    @map("school_id") @db.Uuid
   termId       String    @map("term_id") @db.Uuid
@@ -595,6 +625,8 @@ model User {
   guardianStudentLinks        AcademicGuardianLink[]
   academicEnrollmentsStarted  AcademicEnrollment[] @relation("AcademicEnrollmentStartedBy")
   academicEnrollmentsEnded    AcademicEnrollment[] @relation("AcademicEnrollmentEndedBy")
+  academicReportsSent         AcademicReportReview[] @relation("AcademicReportSentBy")
+  academicReportsDecided      AcademicReportReview[] @relation("AcademicReportDecidedBy")
 
   @@index([schoolId, status])
   @@index([schoolId, normalizedEmail])

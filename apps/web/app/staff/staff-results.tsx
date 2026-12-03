@@ -7,6 +7,8 @@ import { Notice, PageControls } from "./staff-ui";
 import { CutoffSettings } from "./cutoff-settings";
 import { ClassContacts, type Contact } from "./classes/class-contacts";
 import { TeacherClassPicker } from "./teacher-class-picker";
+import { setClassReviewPolicy } from "../server/report-actions";
+import { ActionButton } from "./action-button";
 
 export type ResultsSearch = { page?: string; contactClass?: string };
 type ContactClass = { id: string; name: string; missingParentEmails: number };
@@ -17,10 +19,11 @@ export async function StaffResults({ search, base }: { search: ResultsSearch; ba
   const page = pageNumber(search.page);
   const admin = identity.role === "SCHOOL_ADMIN";
   const entry = entryPath(term.id);
-  const [offerings, windows, classes] = await pageData("staff", () => Promise.all([
+  const [offerings, windows, classes, policy] = await pageData("staff", () => Promise.all([
     list<Offering>(entry + "/offerings", page),
     admin ? read<ResultWindows>(entry + "/lifecycle") : null,
     admin ? [] : read<ContactClass[]>(entry + "/contact-classes"),
+    admin ? read<{ classReviewRequired: boolean }>("academic/result-entry/review-policy") : null,
   ]));
   const currentClass = classes.find(({ id }) => id === search.contactClass) ?? classes[0];
   const contacts = currentClass ? await pageData("staff", () => read<Contact[]>(entry + "/classes/" + currentClass.id + "/contacts")) : [];
@@ -29,6 +32,13 @@ export async function StaffResults({ search, base }: { search: ResultsSearch; ba
   return <div className="staff-stack staff-page">
     <header className="staff-page-heading"><div><h1>Results</h1><p>{term.name}</p></div></header>
     {windows && <CutoffSettings termId={term.id} windows={windows} timezone={school.timezone} now={Date.now()} />}
+    {policy && <section className="staff-panel staff-stack" aria-labelledby="review-policy">
+      <h2 id="review-policy">Student report review</h2>
+      <p>{policy.classReviewRequired ? "Class teachers review complete reports and send them to the admin." :
+        "Complete reports go directly to the admin for approval."}</p>
+      <ActionButton invoke={setClassReviewPolicy.bind(null, !policy.classReviewRequired)} className="staff-button staff-button-secondary"
+        label={policy.classReviewRequired ? "Use direct admin review" : "Require class-teacher review"} />
+    </section>}
     {currentClass && <details className="staff-panel" open={Boolean(search.contactClass)}>
       <summary>Parent emails for your classes{missing > 0 ? ` · ${missing} missing` : ""}</summary>
       {classes.length > 1 && <TeacherClassPicker active={currentClass.id} page={page} base={base} classes={classes.map(({ id, name }) => ({ id, name }))} />}

@@ -9,21 +9,19 @@ import { formatDate } from "./staff-api";
 import type { Offering, Publication, ResultWindows, RosterRow, Rules, Score } from "./staff-api";
 import { ErrorNotice, Notice } from "./staff-ui";
 
-type Loaded = { offering: Offering; row: RosterRow; rules: Rules; windows: ResultWindows; publication: Publication | null };
-type Action = "submit" | "sign-off" | "approve" | "publish";
+type Loaded = { offering: Offering; row: RosterRow; rules: Rules; windows: ResultWindows; publication: Publication | null; mayPublishReport: boolean };
+type Action = "submit" | "publish";
 const actions: Record<Action, { label: string; success: string }> = {
-  submit: { label: "Submit for review", success: "Result submitted for review." },
-  "sign-off": { label: "Sign off result", success: "Class teacher sign-off recorded." },
-  approve: { label: "Approve result", success: "Result approved." },
+  submit: { label: "Submit marks", success: "Marks submitted." },
   publish: { label: "Publish result", success: "Official result published." },
 };
 
-export function ResultEditor({ data, termId, enrollmentId, isAdmin, timeZone, initialTime }: {
-  data: Loaded; termId: string; enrollmentId: string; isAdmin: boolean; timeZone: string; initialTime: number;
+export function ResultEditor({ data, termId, enrollmentId, timeZone, initialTime }: {
+  data: Loaded; termId: string; enrollmentId: string; timeZone: string; initialTime: number;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<string>();
-  const { row: { result, creditCovered }, offering, rules, windows, publication } = data;
+  const { row: { result, creditCovered, correction }, offering, rules, windows, publication, mayPublishReport } = data;
   const [now, setNow] = useState(initialTime);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,28 +29,28 @@ export function ResultEditor({ data, termId, enrollmentId, isAdmin, timeZone, in
   const [confirmPublish, setConfirmPublish] = useState(false);
   const cutoff = windows.teacherEntryClosesAt;
   const closed = Boolean(cutoff && now >= Date.parse(cutoff));
-  const { subjectTeacher, classTeacher } = offering.assignments;
-  const canEdit = subjectTeacher && creditCovered && Boolean(cutoff) && !closed && (!result || result.status === "DRAFT");
+  const { subjectTeacher } = offering.assignments;
+  const correctionOpen = Boolean(correction && !correction.expired && (!correction.expiresAt || now < Date.parse(correction.expiresAt)));
+  const regularEdit = Boolean(cutoff && !closed && !publication);
+  const canEdit = subjectTeacher && creditCovered && (regularEdit || (correctionOpen && (!result || result.status === "DRAFT")));
   const action = result && (
     result.status === "DRAFT" && subjectTeacher ? "submit" :
-    result.status === "SUBMITTED" && result.classReviewRequired && !result.classSignedOffAt && classTeacher ? "sign-off" :
-    result.status === "SUBMITTED" && isAdmin ? "approve" :
-    result.status === "APPROVED" && isAdmin ? "publish" : null
+    result.status === "APPROVED" && mayPublishReport ? "publish" : null
   );
   const actionBlocked = !cutoff || (
-    (action === "submit" && (closed || dirty || result?.calculationStatus !== "COMPLETE")) ||
-    (action === "approve" && result?.classReviewRequired && !result.classSignedOffAt) ||
+    (action === "submit" && ((!regularEdit && !correctionOpen) || dirty || result?.calculationStatus !== "COMPLETE")) ||
     (action === "publish" && !closed)
   );
   const scoreMap = new Map(result?.scores.map(({ componentKey, score }) => [componentKey, score]));
   const officialScores = new Map(publication?.scores.map(({ componentKey, score }) => [componentKey, score]));
   const conflict = typeof error === "object" && error !== null && "code" in error && error.code === "RESULT_REVISION_CONFLICT";
+  const correctionDeadline = correction?.expiresAt;
 
   useEffect(() => {
-    if (!cutoff || closed) return;
+    if ((!cutoff || closed) && (!correctionDeadline || !correctionOpen)) return;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [cutoff, closed]);
+  }, [cutoff, closed, correctionDeadline, correctionOpen]);
 
   async function commit(action: Action | "save", scores?: Score[]) {
     setBusy(true); setError(undefined);
@@ -93,6 +91,7 @@ export function ResultEditor({ data, termId, enrollmentId, isAdmin, timeZone, in
       <div><p className="staff-kicker">{rules.assessment.name}</p><h2 id="marks-title">Assessment marks</h2></div>
       {!creditCovered && <Notice>This student needs a term credit before marks can be entered.</Notice>}
       {!cutoff && <Notice>The school administrator must set a score-entry cutoff.</Notice>}
+      {correction && <Notice>{correctionOpen ? "Correction requested" : "Correction window closed"}. {correction.reason}</Notice>}
       {cutoff && <p>Entry {closed ? "closed" : "closes"} {formatDate(cutoff, timeZone)} ({timeZone}).</p>}
       {canEdit ? <form method="post" onSubmit={save} className="staff-stack" onChange={() => setDirty(true)}>
         <fieldset key={result?.revision ?? 0} className="staff-form-grid" disabled={busy || conflict}>
@@ -110,7 +109,6 @@ export function ResultEditor({ data, termId, enrollmentId, isAdmin, timeZone, in
       <h2 id="review-title">Review &amp; publication</h2>
       {action === "submit" && dirty && <Notice>Save your changes before submitting.</Notice>}
       {action === "submit" && result?.calculationStatus !== "COMPLETE" && <Notice>All required marks must be saved before submission.</Notice>}
-      {action === "approve" && actionBlocked && <Notice>Approval requires the assigned class teacher’s sign-off.</Notice>}
       {action === "publish" && actionBlocked && <Notice>Publication opens after the score-entry cutoff.</Notice>}
       {confirmPublish ? <div className="staff-confirm">
         <p>Publish this result as the official version?</p>

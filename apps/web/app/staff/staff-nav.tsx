@@ -19,9 +19,10 @@ export function StaffNav({ admin }: { admin: boolean }) {
     {admin ? adminTabs.map(({ href, label, icon }) => <Link key={href} prefetch={false} href={href}
       aria-current={active === href || active.startsWith(href + "/") ? "page" : undefined}>
       <StaffIcon name={icon} />{label}
-    </Link>) : <Link prefetch={false} href="/staff"
+    </Link>) : <><Link prefetch={false} href="/staff"
       aria-current={pathname === "/staff" || pathname === "/staff/results" || pathname.startsWith("/staff/results/") ? "page" : undefined}>
       Results
-    </Link>}
+    </Link><Link prefetch={false} href="/staff/reports"
+      aria-current={pathname === "/staff/reports" || pathname.startsWith("/staff/classes/") ? "page" : undefined}>Class reports</Link></>}
   </nav>;
 }

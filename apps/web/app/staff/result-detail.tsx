@@ -5,6 +5,7 @@ import { entryPath, studentName } from "./staff-api";
 import type { Offering, Publication, ResultWindows, RosterRow, Rules } from "./staff-api";
 import { Notice, ResultStatus } from "./staff-ui";
 import { ResultEditor } from "./result-editor";
+import { reportClassPath, type StudentReport } from "./classes/report-api";
 
 export async function ResultDetail({ offeringId, enrollmentId }: { offeringId: string; enrollmentId: string }) {
   const { term, school, identity } = await pageData("staff", staffContext);
@@ -19,7 +20,9 @@ export async function ResultDetail({ offeringId, enrollmentId }: { offeringId: s
     ]);
     const publication = row.result?.officialPublication
       ? (await list<Publication>(offeringPath + "/results/" + enrollment + "/publications", 1, 1)).data[0] ?? null : null;
-    return { offering, row, rules, windows, publication };
+    const mayPublishReport = identity.role === "SCHOOL_ADMIN" && row.result?.status === "APPROVED" &&
+      (await read<StudentReport>(reportClassPath(term.id, offering.classId) + "/" + enrollment)).status === "APPROVED";
+    return { offering, row, rules, windows, publication, mayPublishReport };
   });
 
   return <div className="staff-stack staff-page">
@@ -30,6 +33,6 @@ export async function ResultDetail({ offeringId, enrollmentId }: { offeringId: s
       <ResultStatus result={data.row.result} />
     </header>
     <ResultEditor key={enrollmentId} data={data} termId={term.id} enrollmentId={enrollmentId}
-      isAdmin={identity.role === "SCHOOL_ADMIN"} timeZone={school.timezone} initialTime={Date.now()} />
+      timeZone={school.timezone} initialTime={Date.now()} />
   </div>;
 }
