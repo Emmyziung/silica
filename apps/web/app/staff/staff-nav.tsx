@@ -2,17 +2,26 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { StaffIcon } from "./staff-icon";
+
+const adminTabs = [
+  { href: "/staff/classes", label: "Classes", icon: "classes" },
+  { href: "/staff/results", label: "Results", icon: "results" },
+  { href: "/staff/teachers", label: "Teachers", icon: "teachers" },
+  { href: "/staff/students", label: "Students", icon: "students" },
+  { href: "/staff/credits", label: "Manage credits", icon: "credits" },
+] as const;
 
 export function StaffNav({ admin }: { admin: boolean }) {
   const pathname = usePathname();
-  const tab = (route: string) => pathname === route || (route !== "/staff" && pathname.startsWith(route + "/")) ? "page" : undefined;
+  const active = admin && pathname === "/staff" ? "/staff/classes" : pathname;
   return <nav aria-label="Staff navigation">
-    {admin && <Link prefetch={false} href="/staff/classes" aria-current={pathname === "/staff" ? "page" : tab("/staff/classes")}>Classes</Link>}
-    <Link prefetch={false} href={admin ? "/staff/results" : "/staff"} aria-current={!admin && pathname === "/staff" ? "page" : tab("/staff/results")}>Results</Link>
-    {admin && <>
-      <Link prefetch={false} href="/staff/teachers" aria-current={tab("/staff/teachers")}>Teachers</Link>
-      <Link prefetch={false} href="/staff/students" aria-current={tab("/staff/students")}>Students</Link>
-      <Link prefetch={false} href="/staff/credits" aria-current={tab("/staff/credits")}>Manage credits</Link>
-    </>}
+    {admin ? adminTabs.map(({ href, label, icon }) => <Link key={href} prefetch={false} href={href}
+      aria-current={active === href || active.startsWith(href + "/") ? "page" : undefined}>
+      <StaffIcon name={icon} />{label}
+    </Link>) : <Link prefetch={false} href="/staff"
+      aria-current={pathname === "/staff" || pathname === "/staff/results" || pathname.startsWith("/staff/results/") ? "page" : undefined}>
+      Results
+    </Link>}
   </nav>;
 }

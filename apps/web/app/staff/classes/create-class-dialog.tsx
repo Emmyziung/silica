@@ -6,6 +6,7 @@ import { createClass, createSubject, setClassSubjects, setClassTeacher } from ".
 import { actionData } from "../../server/portal-errors";
 import type { Classroom, ClassSubject, StaffProfile, Subject, Term } from "../staff-api";
 import { ErrorNotice, Notice } from "../staff-ui";
+import { SubjectChoices, TeacherChoices } from "./class-dialog-choices";
 import { subjectTemplates, type SubjectChoice } from "./class-subject-selection";
 
 const steps = ["Class details", "Subjects", "Class teacher"] as const;
@@ -52,8 +53,13 @@ export function CreateClassDialog({ classes, teachers, term, subjects: available
   }
 
   function openClass(classroom: Classroom) {
-    onClose();
+    close();
     router.push(`/staff/classes/${classroom.id}`);
+  }
+
+  function close() {
+    dialog.current?.close();
+    onClose();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -83,10 +89,10 @@ export function CreateClassDialog({ classes, teachers, term, subjects: available
   }
 
   return <dialog ref={dialog} className="class-dialog" aria-labelledby="class-dialog-title"
-    onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}>
+    onCancel={(event) => { event.preventDefault(); if (!busy) close(); }}>
     <div className="class-dialog-header">
       <h2 id="class-dialog-title" ref={heading} tabIndex={-1}>Create class</h2>
-      <button className="class-close" type="button" aria-label="Close" disabled={busy} onClick={onClose}>×</button>
+      <button className="class-close" type="button" aria-label="Close" disabled={busy} onClick={close}>×</button>
       <ol className="class-steps" aria-label="Setup progress">
         {steps.map((label, index) => <li key={label} aria-current={step === index ? "step" : undefined} data-complete={index < step}>{label}</li>)}
       </ol>
@@ -95,7 +101,7 @@ export function CreateClassDialog({ classes, teachers, term, subjects: available
       <div className="class-dialog-body">
         <ErrorNotice error={failure} />
         {saved && <Notice>{saved.name} was created. You can finish setting it up here or open the class.</Notice>}
-        <fieldset disabled={busy} className="class-dialog-fields">
+        <fieldset disabled={busy} className="class-dialog-fields" aria-label={steps[step]}>
           {step === 0 && <>
             <label>Class name<input autoFocus required maxLength={100} placeholder="e.g. JSS 1A" value={name}
               disabled={Boolean(saved)} onChange={(event) => setName(event.target.value)} /></label>
@@ -103,41 +109,17 @@ export function CreateClassDialog({ classes, teachers, term, subjects: available
               disabled={Boolean(saved)} onChange={(event) => setParallelGroup(event.target.value)} /></label>
           </>}
           {step === 1 && (term ? <>
-            {templates.length > 0 && <label>Copy subjects from<select value={templateId} onChange={(event) => {
-              const selected = templates.find(({ id }) => id === event.target.value);
-              if (selected) setChosen(selected.subjects);
-              setTemplateId(event.target.value);
-            }}>
-              <option value="">Choose a class template</option>
-              {templates.map(({ id, name: label }) => <option key={id} value={id}>{label}</option>)}
-            </select></label>}
-            {subjects.length > 0 && <div className="class-subject-options" role="group" aria-label="Subjects offered">
-              {subjects.map(({ id, name: label }) => {
-                const choice = chosen.find(({ subjectId }) => subjectId === id);
-                return <div className="class-subject-option" key={id} data-selected={Boolean(choice)}>
-                  <label><input type="checkbox" checked={Boolean(choice)} onChange={(event) => {
-                    const checked = event.target.checked;
-                    setTemplateId("");
-                    setChosen((previous) => checked ? [...previous, { subjectId: id, optional: false }] : previous.filter(({ subjectId }) => subjectId !== id));
-                  }} />{label}</label>
-                  {choice && <label><input type="checkbox" checked={choice.optional} aria-label={`${label} optional`} onChange={(event) => {
-                    const optional = event.target.checked;
-                    setTemplateId("");
-                    setChosen((previous) => previous.map((item) => item.subjectId === id ? { ...item, optional } : item));
-                  }} />Optional</label>}
-                </div>;
-              })}
-            </div>}
+            <SubjectChoices templates={templates} subjects={subjects} chosen={chosen} templateId={templateId}
+              onTemplate={(id, combination) => { setTemplateId(id); setChosen(combination); }}
+              onSubjects={(selection) => { setTemplateId(""); setChosen(selection); }} />
             <div className="class-add-subject">
               <label>New subject<input maxLength={100} value={newSubject} placeholder="e.g. Mathematics" onChange={(event) => setNewSubject(event.target.value)}
                 onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); void addSubject(); } }} /></label>
               <button className="class-control class-control-secondary" type="button" disabled={!newSubject.trim()} onClick={() => void addSubject()}>Add subject</button>
             </div>
           </> : <Notice>Activate a term to add subjects to this class.</Notice>)}
-          {step === 2 && (term && teachers.length ? <label>Class teacher<select value={staffId} onChange={(event) => setStaffId(event.target.value)}>
-            <option value="">Assign later</option>
-            {teachers.map(({ id, displayName }) => <option key={id} value={id}>{displayName}</option>)}
-          </select></label> : <Notice>{term ? <>There are no registered teachers yet. You can assign one after creating the class. <Link href="/staff/teachers">Go to Teachers</Link></> :
+          {step === 2 && (term && teachers.length ? <TeacherChoices teachers={teachers} value={staffId} onChange={setStaffId} /> :
+            <Notice>{term ? <>There are no registered teachers yet. You can assign one after creating the class. <Link href="/staff/teachers">Go to Teachers</Link></> :
             "Activate a term to assign a class teacher."}</Notice>)}
         </fieldset>
       </div>
@@ -145,7 +127,7 @@ export function CreateClassDialog({ classes, teachers, term, subjects: available
         {step > 0 ? <button className="class-control class-control-secondary" type="button" disabled={busy} onClick={() => {
           setStep(step - 1);
           setFailure(undefined);
-        }}>Back</button> : <button className="class-control class-control-secondary" type="button" onClick={onClose}>Cancel</button>}
+        }}>Back</button> : <button className="class-control class-control-secondary" type="button" onClick={close}>Cancel</button>}
         {saved && <button className="class-control class-control-secondary" type="button" disabled={busy} onClick={() => openClass(saved)}>Open class</button>}
         <button className="class-control class-control-primary" disabled={busy}>
           {busy && step === 2 ? "Saving…" : step === 2 ? saved ? "Finish setup" : "Create class" : "Continue"}
