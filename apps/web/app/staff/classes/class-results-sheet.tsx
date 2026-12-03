@@ -3,6 +3,7 @@ import { all } from "../../server/express";
 import { pageData } from "../../server/session";
 import { entryPath, studentName, termPath } from "../staff-api";
 import type { Classroom, ClassSubject, Enrollment, Result, Student, Subject, Term } from "../staff-api";
+import { StaffIcon } from "../staff-icon";
 import { resultStatusLabel } from "../staff-ui";
 
 type ClassResult = Result & { enrollmentId: string; offeringId: string; passed: boolean | null };
@@ -12,7 +13,7 @@ const format = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const average = (results: Scored[]) => results.reduce((sum, { total }) => sum + total, 0) / results.length;
 const published = (result: ClassResult): result is Scored => result.status === "PUBLISHED" && result.total !== null;
 
-export async function ClassResultsSheet({ classroom, term }: { classroom: Classroom; term: Term }) {
+export async function ClassResultsSheet({ classroom, term, teacher }: { classroom: Classroom; term: Term; teacher: string | undefined }) {
   const data = await pageData("staff", async () => {
     const path = termPath(term.id);
     const classFilter = `classId=${classroom.id}`;
@@ -46,24 +47,28 @@ export async function ClassResultsSheet({ classroom, term }: { classroom: Classr
     }).sort((a, b) => a.name.localeCompare(b.name));
     return { columns, rows };
   });
-  const marks = data.rows.filter(({ endedAt }) => !endedAt).flatMap(({ publishedMarks }) => publishedMarks);
+  const current = data.rows.filter(({ endedAt }) => !endedAt);
+  const marks = current.flatMap(({ publishedMarks }) => publishedMarks);
   const markedPasses = marks.filter(({ passed }) => passed !== null);
   const passRate = markedPasses.length ? 100 * markedPasses.filter(({ passed }) => passed).length / markedPasses.length : null;
 
-  return <section className="class-sheet" aria-label="Class results">
-    <div className="class-sheet-header">
+  return <section className="class-sheet" aria-labelledby="class-sheet-title">
+    <header className="class-sheet-header">
       <div>
-        <h1>{classroom.name}</h1>
+        <h1 id="class-sheet-title">{classroom.name}</h1>
         <p className="class-sheet-term">{term.name} results</p>
       </div>
-      <aside className="class-sheet-summary" aria-label="Term summary">
-        <div className="class-summary-heading"><h2>Term summary</h2><span>Published marks</span></div>
-        <dl>
-          <div><dt>Class average</dt><dd>{marks.length ? format.format(average(marks)) + "%" : "—"}</dd></div>
-          <div><dt>Pass rate</dt><dd>{passRate === null ? "—" : format.format(passRate) + "%"}</dd></div>
-        </dl>
-      </aside>
-    </div>
+      <div className="class-sheet-teacher">
+        <span className="class-card-book"><StaffIcon name="teachers" /></span>
+        <dl><dt>Class teacher</dt><dd>{teacher ?? "Unassigned"}</dd></dl>
+      </div>
+    </header>
+    <dl className="class-sheet-summary" aria-label="Term summary. Class average and pass rate use published marks.">
+      <div><dt>Students</dt><dd>{current.length}</dd></div>
+      <div><dt>Class average</dt><dd>{marks.length ? format.format(average(marks)) + "%" : "—"}</dd></div>
+      <div><dt>Pass rate</dt><dd>{passRate === null ? "—" : format.format(passRate) + "%"}</dd></div>
+    </dl>
+    <div className="class-sheet-table-heading"><h2>Student results</h2><p>Summary uses published marks</p></div>
     <div className="class-sheet-scroll" role="region" tabIndex={0} aria-label="Student results table">
       <table>
         <thead><tr>

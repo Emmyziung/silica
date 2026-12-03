@@ -1,0 +1,141 @@
+.class-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(calc(100% - 1.5rem), 44rem);
+  max-height: min(48rem, calc(100dvh - 1.5rem));
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--class-border);
+  border-radius: .9rem;
+  background: #fff;
+  color: var(--staff-navy);
+  box-shadow: 0 28px 75px #0c152c4d;
+}
+.class-dialog::backdrop { background: #12213991; backdrop-filter: blur(3px); }
+.class-dialog-header, .class-dialog-body, .class-dialog-actions { padding-inline: clamp(1rem, 4vw, 1.85rem); }
+.class-dialog-header {
+  position: relative;
+  display: grid;
+  gap: 1.2rem;
+  padding-block: 1.4rem 1.05rem;
+  border-bottom: 1px solid var(--class-border);
+  background: #f7f8fc;
+}
+.class-dialog-header h2 { padding-inline-end: 2.5rem; font-size: 1.4rem; font-weight: 640; }
+.class-dialog-header h2:focus { outline: none; }
+.class-close {
+  position: absolute;
+  inset: 1rem 1rem auto auto;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--class-border);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--staff-muted);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+.class-close:hover:not(:disabled) { background: #f8eaf1; color: #962247; }
+.class-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.class-steps li { display: grid; gap: .45rem; color: var(--staff-muted); font-size: .73rem; }
+.class-steps li::before { content: ""; height: .23rem; border-radius: .2rem; background: #dce3ee; }
+.class-steps li[aria-current] { color: var(--staff-navy); font-weight: 630; }
+.class-steps li[aria-current]::before { background: #bd1d65; }
+.class-steps li[data-complete="true"]::before { background: #e997ba; }
+
+.class-dialog-body, .class-dialog-fields { display: grid; gap: 1.15rem; min-width: 0; }
+.class-dialog-body { padding-block: 1.35rem 1.55rem; }
+.class-dialog label { font-size: .86rem; font-weight: 570; }
+.class-dialog label span { font-size: .76rem; }
+.class-dialog label:has(> input + span) { align-items: center; }
+.class-dialog label:has(> span + input) { display: flex; flex-wrap: wrap; align-items: baseline; }
+.class-dialog :is(input:not([type="checkbox"], [type="radio"]), select), .class-settings :is(input:not([type="checkbox"]), select) {
+  min-height: 2.85rem;
+  padding-inline: .8rem;
+  border: 1px solid #c6d2e4;
+  border-radius: .48rem;
+  background-color: #fcfdff;
+  box-shadow: inset 0 1px 2px #132d500c, 0 2px 4px #132d5008;
+}
+.class-settings select { padding-inline-end: 2rem; }
+.class-dialog :is(input, select):focus-visible, .class-settings :is(input, select):focus-visible {
+  border-color: #973461;
+  outline: 2px solid #e3abc9;
+  outline-offset: 1px;
+}
+.class-dialog-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .6rem;
+  padding-block: .85rem 1rem;
+  border-top: 1px solid var(--class-border);
+  background: #f8f9fc;
+}
+.class-control {
+  min-height: 2.75rem;
+  padding: .55rem .95rem;
+  border: 1px solid transparent;
+  border-radius: .48rem;
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.class-control-primary { color: #fff; background: #172947; box-shadow: 0 3px 9px #19315436; }
+.class-control-primary:hover:not(:disabled) { background: #294467; }
+.class-control-primary:active:not(:disabled) { box-shadow: none; }
+.class-control-secondary { color: #233856; background: #fff; border-color: #cfd9e9; box-shadow: 0 2px 4px #19315412; }
+.class-control-secondary:hover:not(:disabled) { background: #edf2fa; }
+.class-control:disabled, .class-close:disabled { cursor: not-allowed; opacity: .55; }
+
+.class-choice-heading { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: .6rem; font-weight: 620; }
+.class-choice-heading span { color: var(--staff-muted); font-size: .76rem; font-weight: 500; }
+.class-template-options, .class-subject-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.class-template-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+.class-template, .class-teacher-option, .class-subject-option {
+  min-width: 0;
+  padding: .55rem .65rem;
+  border: 1px solid var(--class-border);
+  border-radius: .48rem;
+  background: #fff;
+  box-shadow: 0 1px 3px #1828400b;
+}
+.class-template { display: flex; align-items: center; gap: .55rem; text-align: start; cursor: pointer; }
+.class-template .class-card-book { width: 2rem; height: 2rem; }
+.class-template strong, .class-template small { display: block; font-size: .8rem; overflow-wrap: anywhere; }
+.class-template strong { font-weight: 590; }
+.class-template small { margin-top: .1rem; color: var(--staff-muted); font-size: .72rem; }
+.class-template:hover, .class-teacher-option:hover { background: var(--class-muted-bg); }
+.class-template[aria-pressed="true"], .class-subject-option[data-selected="true"], .class-teacher-option:has(input:checked) { border-color: #a9b8d2; background: #f0f4fb; }
+.class-subject-option { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .3rem .6rem; }
+.class-dialog .class-subject-option label, .class-dialog .class-teacher-option { display: flex; align-items: center; gap: .45rem; cursor: pointer; overflow-wrap: anywhere; }
+.class-dialog .class-option-elective { color: var(--staff-muted); font-size: .73rem; }
+.class-dialog :is(input[type="checkbox"], input[type="radio"]) { flex: none; width: 1rem; height: 1rem; min-height: 0; padding: 0; accent-color: var(--staff-sidebar); }
+.class-teacher-options { display: grid; gap: .5rem; }
+.class-dialog .class-teacher-option { min-height: 2.85rem; }
+.class-dialog .class-teacher-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--class-wash);
+  color: var(--class-ink);
+  font-weight: 620;
+  text-transform: uppercase;
+}
+.class-add-subject { display: flex; flex-wrap: wrap; gap: .55rem; align-items: end; }
+.class-add-subject label { flex: 1 1 12rem; }
+@media (max-width: 32rem) {
+  .class-subject-options { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .class-control { transition: none; }
+}
