@@ -43,8 +43,8 @@
 .class-steps li { display: grid; gap: .45rem; color: var(--staff-muted); font-size: .73rem; }
 .class-steps li::before { content: ""; height: .23rem; border-radius: .2rem; background: #dce3ee; }
 .class-steps li[aria-current] { color: var(--staff-navy); font-weight: 630; }
-.class-steps li[aria-current]::before { background: #bd1d65; }
-.class-steps li[data-complete="true"]::before { background: #e997ba; }
+.class-steps li[aria-current]::before { background: var(--staff-accent); }
+.class-steps li[data-complete="true"]::before { background: color-mix(in oklab, var(--staff-accent) 40%, #fff); }
 
 .class-dialog-body, .class-dialog-fields { display: grid; gap: 1.15rem; min-width: 0; }
 .class-dialog-body { padding-block: 1.35rem 1.55rem; }

@@ -1,7 +1,14 @@
 .class-detail > [data-slot="breadcrumb"] { margin-bottom: -.4rem; }
 .class-detail > [data-slot="breadcrumb"] a { text-underline-offset: .2em; }
+.class-detail [data-slot="breadcrumb-separator"] { color: var(--staff-accent); }
 .class-review-heading h1 { font-weight: 630; }
-.class-review-heading p { margin-top: .4rem; color: var(--staff-muted); font-size: .86rem; }
+.class-review-heading p {
+  margin-top: .45rem;
+  padding-inline-start: .5rem;
+  border-inline-start: 2px solid var(--staff-accent);
+  color: var(--staff-muted);
+  font-size: .86rem;
+}
 
 .class-review-table {
   min-width: 0;
@@ -18,7 +25,7 @@
 .class-review-table tbody th small { display: block; margin-top: .15rem; font-size: .74rem; font-weight: 400; }
 .class-review-table small { color: var(--staff-muted); }
 .class-review-student { text-decoration: underline; text-decoration-color: #b2c0d8; text-underline-offset: .2em; }
-.class-review-student:hover { text-decoration-color: currentColor; }
+.class-review-student:hover { text-decoration-color: var(--staff-accent); }
 .class-approved-icon {
   position: relative;
   display: inline-grid;
@@ -33,6 +40,9 @@
 
 .class-settings { min-width: 0; border-top: 1px solid var(--class-border); }
 .class-settings summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
   width: fit-content;
   min-height: 2.75rem;
   padding: .65rem 0;
@@ -40,7 +50,19 @@
   font-size: .85rem;
   font-weight: 560;
   cursor: pointer;
+  list-style: none;
 }
+.class-settings summary::-webkit-details-marker { display: none; }
+.class-settings summary::before {
+  content: "";
+  width: .42rem;
+  height: .42rem;
+  margin-inline-end: .1rem;
+  border: solid var(--staff-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.class-settings[open] summary::before { transform: rotate(45deg); }
 .class-settings summary:hover { color: var(--staff-navy); }
 .class-settings summary:focus-visible { outline: 2px solid var(--staff-navy); outline-offset: 3px; }
 .class-settings-body { display: grid; gap: .85rem; padding-block: .5rem 1rem; }

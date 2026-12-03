@@ -62,9 +62,9 @@
   height: 4rem;
   place-items: center;
   border-radius: 50%;
-  background: #bd1d65;
+  background: var(--staff-accent);
   color: #fff;
-  box-shadow: 0 6px 17px #ad245a33, 0 0 0 .4rem #f9dbe9;
+  box-shadow: 0 6px 17px #ad245a33, 0 0 0 .4rem color-mix(in oklab, var(--staff-accent) 16%, transparent);
   transition: background-color 160ms ease, box-shadow 160ms ease;
 }
 .class-plus::before, .class-plus::after {
