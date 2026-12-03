@@ -1,9 +1,8 @@
-"use client";
-
+import { pageData, staffContext } from "../../server/session";
 import { StaffClasses } from "../classes/staff-classes";
-import { StaffResults } from "../staff-results";
-import { useStaff } from "../staff-workspace";
+import { StaffResults, type ResultsSearch } from "../staff-results";
 
-export default function StaffHome() {
-  return useStaff().identity.role === "SCHOOL_ADMIN" ? <StaffClasses /> : <StaffResults />;
+export default async function StaffHome({ searchParams }: { searchParams: Promise<ResultsSearch> }) {
+  const { identity } = await pageData("staff", staffContext);
+  return identity.role === "SCHOOL_ADMIN" ? <StaffClasses /> : <StaffResults base="/staff" search={await searchParams} />;
 }

@@ -1,29 +1,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { all, termPath, write } from "../staff-api";
-import type { Classroom, ClassSubject, StaffProfile, Subject, TeachingAssignment, Term } from "../staff-api";
-import { ErrorNotice, Notice, useResource } from "../staff-ui";
+import { createClass, createSubject, setClassSubjects, setClassTeacher } from "../../server/staff-actions";
+import { actionData } from "../../server/portal-errors";
+import type { Classroom, ClassSubject, StaffProfile, Subject, Term } from "../staff-api";
+import { ErrorNotice, Notice } from "../staff-ui";
 import { subjectTemplates, type SubjectChoice } from "./class-subject-selection";
 
 const steps = ["Class details", "Subjects", "Class teacher"] as const;
 
-export function CreateClassDialog({ classes, teachers, term, onClose }: {
-  classes: Classroom[]; teachers: StaffProfile[]; term: Term | null; onClose: () => void;
-}) {
+export type ClassDialogData = { classes: Classroom[]; teachers: StaffProfile[]; term: Term | null; subjects: Subject[]; offerings: ClassSubject[] };
+
+export function CreateClassDialog({ classes, teachers, term, subjects: availableSubjects, offerings, onClose }: ClassDialogData & { onClose: () => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const path = term ? termPath(term.id) : undefined;
-  const load = useCallback(async () => {
-    if (!path) return { subjects: [], offerings: [] };
-    const [subjects, offerings] = await Promise.all([
-      all<Subject>("academic/subjects"), all<ClassSubject>(path + "/subject-offerings"),
-    ]);
-    return { subjects, offerings };
-  }, [path]);
-  const { data, error } = useResource(load);
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [parallelGroup, setParallelGroup] = useState("");
@@ -35,8 +27,8 @@ export function CreateClassDialog({ classes, teachers, term, onClose }: {
   const [saved, setSaved] = useState<Classroom>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>();
-  const templates = subjectTemplates(classes, data?.offerings ?? []);
-  const subjects = [...(data?.subjects ?? []), ...added].sort((a, b) => a.name.localeCompare(b.name));
+  const templates = subjectTemplates(classes, offerings);
+  const subjects = [...new Map([...availableSubjects, ...added].map((subject) => [subject.id, subject])).values()].sort((a, b) => a.name.localeCompare(b.name));
 
   useEffect(() => { dialog.current?.showModal(); }, []);
   useEffect(() => { if (step !== 0) heading.current?.focus(); }, [step]);
@@ -47,7 +39,7 @@ export function CreateClassDialog({ classes, teachers, term, onClose }: {
     setBusy(true);
     setFailure(undefined);
     try {
-      const subject = await write<Subject>("academic/subjects", "POST", { name: subjectName });
+      const subject = actionData(await createSubject(subjectName));
       setAdded((previous) => [...previous, subject]);
       setChosen((previous) => [...previous, { subjectId: subject.id, optional: false }]);
       setTemplateId("");
@@ -78,21 +70,10 @@ export function CreateClassDialog({ classes, teachers, term, onClose }: {
 
     setBusy(true);
     try {
-      const classroom = saved ?? await write<Classroom>("academic/classes", "POST", {
-        name: name.trim(), parallelGroup: parallelGroup.trim() || null,
-      });
+      const classroom = saved ?? actionData(await createClass(name.trim(), parallelGroup.trim() || null));
       setSaved(classroom);
-      if (path && (chosen.length || saved)) {
-        await write(`${path}/classes/${classroom.id}/subjects`, "PUT", { subjects: chosen });
-      }
-      if (path && staffId) {
-        const current = saved && (await all<TeachingAssignment>(`${path}/assignments?classId=${classroom.id}`))
-          .find(({ endedAt, subjectOfferingId }) => !endedAt && !subjectOfferingId);
-        if (!current || current.staffId !== staffId) {
-          await write(current ? `${path}/assignments/${current.id}/replace` : `${path}/class-teachers`, "POST",
-            current ? { staffId } : { classId: classroom.id, staffId });
-        }
-      }
+      if (term && (chosen.length || saved)) actionData(await setClassSubjects(term.id, classroom.id, chosen));
+      if (term && staffId) actionData(await setClassTeacher(term.id, classroom.id, staffId));
       openClass(classroom);
     } catch (problem) {
       setFailure(problem);
@@ -110,9 +91,9 @@ export function CreateClassDialog({ classes, teachers, term, onClose }: {
         {steps.map((label, index) => <li key={label} aria-current={step === index ? "step" : undefined} data-complete={index < step}>{label}</li>)}
       </ol>
     </div>
-    <form onSubmit={(event) => void submit(event)}>
+    <form method="post" onSubmit={(event) => void submit(event)}>
       <div className="class-dialog-body">
-        <ErrorNotice error={failure ?? (step === 1 ? error : undefined)} />
+        <ErrorNotice error={failure} />
         {saved && <Notice>{saved.name} was created. You can finish setting it up here or open the class.</Notice>}
         <fieldset disabled={busy} className="class-dialog-fields">
           {step === 0 && <>
@@ -122,7 +103,6 @@ export function CreateClassDialog({ classes, teachers, term, onClose }: {
               disabled={Boolean(saved)} onChange={(event) => setParallelGroup(event.target.value)} /></label>
           </>}
           {step === 1 && (term ? <>
-            {!data && !error && <Notice>Loading subjects…</Notice>}
             {templates.length > 0 && <label>Copy subjects from<select value={templateId} onChange={(event) => {
               const selected = templates.find(({ id }) => id === event.target.value);
               if (selected) setChosen(selected.subjects);
@@ -167,7 +147,7 @@ export function CreateClassDialog({ classes, teachers, term, onClose }: {
           setFailure(undefined);
         }}>Back</button> : <button className="class-control class-control-secondary" type="button" onClick={onClose}>Cancel</button>}
         {saved && <button className="class-control class-control-secondary" type="button" disabled={busy} onClick={() => openClass(saved)}>Open class</button>}
-        <button className="class-control class-control-primary" disabled={busy || (step === 1 && !data && !error)}>
+        <button className="class-control class-control-primary" disabled={busy}>
           {busy && step === 2 ? "Saving…" : step === 2 ? saved ? "Finish setup" : "Create class" : "Continue"}
         </button>
       </div>

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { read, write } from "./staff/staff-api";
+import { setEmailProofPassword } from "./server/auth-actions";
+import { actionData } from "./server/portal-errors";
 import { ErrorNotice, Notice } from "./staff/staff-ui";
 
 type Proof = { flowId: string; flowToken: string; challengeId: string; challengeSecret: string };
@@ -37,8 +38,7 @@ export function AuthEmailPassword({ mode }: { mode: "activate" | "reset" }) {
     if (password !== fields.get("confirm")) { setError(new Error("The passwords don’t match.")); return; }
     setBusy(true); setError(undefined);
     try {
-      const { csrfToken } = await read<{ csrfToken: string }>("auth/csrf-token", false);
-      await write(mode === "activate" ? "auth/activate-account" : "auth/recovery/reset-password", "POST", { ...proof, password }, csrfToken);
+      actionData(await setEmailProofPassword(mode, proof, fields));
       setSaved(true); setProof(undefined);
     } catch (problem) { setError(problem); } finally { setBusy(false); }
   }
@@ -49,7 +49,7 @@ export function AuthEmailPassword({ mode }: { mode: "activate" | "reset" }) {
     {saved ? <>
       <Notice kind="success">Your password is saved. You can now sign in.</Notice>
       <Link className="staff-button" href="/parent/sign-in">Parent sign-in</Link><Link href="/staff/sign-in">School staff sign-in</Link>
-    </> : proof ? <form className="staff-stack" onSubmit={(event) => void submit(event)}>
+    </> : proof ? <form method="post" className="staff-stack" onSubmit={(event) => void submit(event)}>
       <label>New password<input name="password" type="password" autoComplete="new-password" minLength={15} maxLength={128} required /></label>
       <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" minLength={15} maxLength={128} required /></label>
       <button className="staff-button" disabled={busy}>{busy ? "Saving…" : "Save password"}</button>

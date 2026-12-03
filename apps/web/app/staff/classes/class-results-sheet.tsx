@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { useCallback } from "react";
-import { all, entryPath, studentName, termPath } from "../staff-api";
+import { all } from "../../server/express";
+import { pageData } from "../../server/session";
+import { entryPath, studentName, termPath } from "../staff-api";
 import type { Classroom, ClassSubject, Enrollment, Result, Student, Subject, Term } from "../staff-api";
-import { ErrorNotice, Notice, resultStatusLabel, useResource } from "../staff-ui";
+import { resultStatusLabel } from "../staff-ui";
 
 type ClassResult = Result & { enrollmentId: string; offeringId: string; passed: boolean | null };
 type Scored = ClassResult & { total: number };
@@ -11,8 +12,8 @@ const format = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
 const average = (results: Scored[]) => results.reduce((sum, { total }) => sum + total, 0) / results.length;
 const published = (result: ClassResult): result is Scored => result.status === "PUBLISHED" && result.total !== null;
 
-export function ClassResultsSheet({ classroom, term }: { classroom: Classroom; term: Term }) {
-  const load = useCallback(async () => {
+export async function ClassResultsSheet({ classroom, term }: { classroom: Classroom; term: Term }) {
+  const data = await pageData("staff", async () => {
     const path = termPath(term.id);
     const classFilter = `classId=${classroom.id}`;
     const [enrollments, students, subjects, offerings, queue] = await Promise.all([
@@ -44,9 +45,8 @@ export function ClassResultsSheet({ classroom, term }: { classroom: Classroom; t
         admissionNumber: student.admissionNumber, endedAt, results, publishedMarks: [...(results?.values() ?? [])].filter(published) }];
     }).sort((a, b) => a.name.localeCompare(b.name));
     return { columns, rows };
-  }, [classroom.id, term.id]);
-  const { data, error } = useResource(load);
-  const marks = data?.rows.filter(({ endedAt }) => !endedAt).flatMap(({ publishedMarks }) => publishedMarks) ?? [];
+  });
+  const marks = data.rows.filter(({ endedAt }) => !endedAt).flatMap(({ publishedMarks }) => publishedMarks);
   const markedPasses = marks.filter(({ passed }) => passed !== null);
   const passRate = markedPasses.length ? 100 * markedPasses.filter(({ passed }) => passed).length / markedPasses.length : null;
 
@@ -64,9 +64,7 @@ export function ClassResultsSheet({ classroom, term }: { classroom: Classroom; t
         </dl>
       </aside>
     </div>
-    <ErrorNotice error={error} />
-    {!data && !error && <Notice>Loading class results…</Notice>}
-    {data && <div className="class-sheet-scroll" role="region" tabIndex={0} aria-label="Student results table">
+    <div className="class-sheet-scroll" role="region" tabIndex={0} aria-label="Student results table">
       <table>
         <thead><tr>
           <th scope="col">Student</th>
@@ -83,7 +81,7 @@ export function ClassResultsSheet({ classroom, term }: { classroom: Classroom; t
             {data.columns.map(({ id: offeringId, name: subject }) => {
               const result = results?.get(offeringId);
               return <td key={offeringId}>{result ? <>
-                <Link className="class-result-link" href={`/staff/results/${offeringId}/${id}`}
+                <Link prefetch={false} className="class-result-link" href={`/staff/results/${offeringId}/${id}`}
                   aria-label={`Open ${subject} result for ${name}. ${resultStatusLabel(result)}`}>{result.total === null ? "Review" : format.format(result.total)}</Link>
                 {result.status !== "PUBLISHED" && <small>{resultStatusLabel(result)}</small>}
               </> : <span className="class-no-mark">—</span>}</td>;
@@ -92,6 +90,6 @@ export function ClassResultsSheet({ classroom, term }: { classroom: Classroom; t
           </tr>)}
         </tbody>
       </table>
-    </div>}
+    </div>
   </section>;
 }

@@ -1,18 +1,22 @@
+"use client";
+
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { read, studentName, termPath, write } from "../staff-api";
+import { studentName } from "../staff-api";
+import { addStudent, enrollStudent, nextStudentId } from "../../server/staff-actions";
+import { actionData } from "../../server/portal-errors";
 import type { Classroom, Enrollment, StudentProfile } from "../staff-api";
 import { ErrorNotice, Notice } from "../staff-ui";
 
 const idPreferenceKey = "silica.student.auto-id";
 
-export function StudentEnrollmentForm({ classrooms, students, enrollments, termId, reload }: {
-  classrooms: Classroom[]; students: StudentProfile[]; enrollments: Enrollment[]; termId: string | undefined; reload: () => void;
+export function StudentEnrollmentForm({ classrooms, students, enrollments, termId, suggestedId }: {
+  classrooms: Classroom[]; students: StudentProfile[]; enrollments: Enrollment[]; termId: string | undefined; suggestedId: string;
 }) {
   const [mode, setMode] = useState<"new" | "existing">("new");
   const [automatic, setAutomatic] = useState(false);
-  const [preview, setPreview] = useState("");
-  const [previewVersion, refreshPreview] = useState(0);
+  const [alternate, setAlternate] = useState<{ baseline: string; value: string }>();
+  const preview = alternate?.baseline === suggestedId ? alternate.value : suggestedId;
   const [profile, setProfile] = useState<StudentProfile>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>();
@@ -21,16 +25,15 @@ export function StudentEnrollmentForm({ classrooms, students, enrollments, termI
   const available = students.filter(({ id }) => !enrolled.has(id));
 
   useEffect(() => { setAutomatic(localStorage.getItem(idPreferenceKey) === "true"); }, []);
-  useEffect(() => {
-    if (!automatic) return;
-    let active = true;
-    setPreview("");
-    void read<{ admissionNumber: string }>("academic/students/generated-id").then(
-      ({ admissionNumber }) => { if (active) setPreview(admissionNumber); },
-      (error: unknown) => { if (active) setFailure(error); },
-    );
-    return () => { active = false; };
-  }, [automatic, previewVersion]);
+  async function refreshPreview() {
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      const { admissionNumber } = actionData(await nextStudentId());
+      setAlternate({ baseline: suggestedId, value: admissionNumber });
+    } catch (error) { setFailure(error); }
+    finally { setBusy(false); }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -41,20 +44,19 @@ export function StudentEnrollmentForm({ classrooms, students, enrollments, termI
     try {
       let studentId = profile?.id ?? String(fields.get("studentId"));
       if (!profile && mode === "new") {
-        const student = await write<StudentProfile>("academic/students", "POST", {
+        const student = actionData(await addStudent({
           firstName: String(fields.get("firstName")), middleName: String(fields.get("middleName")).trim() || null,
           lastName: String(fields.get("lastName")), parentEmail: String(fields.get("parentEmail")).trim() || null,
           admissionNumber: automatic ? preview : String(fields.get("admissionNumber")),
-        });
+        }));
         studentId = student.id;
         setProfile(student);
       }
-      if (classId && termId) await write(`${termPath(termId)}/enrollments`, "POST", { studentId, classId });
+      if (classId && termId) actionData(await enrollStudent(termId, studentId, classId));
       setProfile(undefined);
       setNotice(classId && termId ? "Student enrolled." : "Student profile saved.");
       form.reset();
-      refreshPreview((previous) => previous + 1);
-      reload();
+      setAlternate(undefined);
     } catch (problem) { setFailure(problem); } finally { setBusy(false); }
   }
 
@@ -62,7 +64,7 @@ export function StudentEnrollmentForm({ classrooms, students, enrollments, termI
     <h2>Add a student</h2>
     <ErrorNotice error={failure} />
     {notice && <Notice kind="success">{notice}</Notice>}
-    <form className="staff-stack" onSubmit={(event) => void save(event)}>
+    <form method="post" className="staff-stack" onSubmit={(event) => void save(event)}>
       <fieldset className="staff-stack" disabled={busy}>
         {profile ? <Notice>{studentName(profile)}’s profile is saved. Choose a class to finish enrollment.</Notice> : <>
           {termId && <label>Student profile<select value={mode} onChange={(event) => setMode(event.target.value === "existing" ? "existing" : "new")}>
@@ -82,7 +84,7 @@ export function StudentEnrollmentForm({ classrooms, students, enrollments, termI
                 setAutomatic(event.target.checked);
                 localStorage.setItem(idPreferenceKey, String(event.target.checked));
               }} />Use an auto-generated ID instead</label>
-              {automatic && !preview && failure instanceof Error && <button type="button" className="staff-text-button" onClick={() => refreshPreview((previous) => previous + 1)}>Try another ID</button>}
+              {automatic && Boolean(failure) && <button type="button" className="staff-text-button" onClick={() => void refreshPreview()}>Try another ID</button>}
             </div>
           </> : <label>Choose a student<select name="studentId" required defaultValue="">
             <option value="" disabled>{available.length ? "Select a student" : "No unenrolled profiles"}</option>
@@ -95,7 +97,7 @@ export function StudentEnrollmentForm({ classrooms, students, enrollments, termI
         </select></label>}
         <div className="staff-actions">
           <button className="staff-button" disabled={!profile && mode === "new" && automatic && !preview}>{busy ? "Saving…" : "Save student"}</button>
-          {profile && <button type="button" className="staff-text-button" onClick={() => { setProfile(undefined); reload(); }}>Finish later</button>}
+          {profile && <button type="button" className="staff-text-button" onClick={() => { setProfile(undefined); }}>Finish later</button>}
         </div>
       </fieldset>
     </form>

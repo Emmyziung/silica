@@ -189,10 +189,12 @@ host and protocol. Express uses the nearest untrusted address as the client.
 [Express proxy configuration](https://expressjs.com/en/guide/behind-proxies/)
 
 The API requires HTTPS in production, sends host-scoped HSTS on HTTPS responses,
-and allows the internal `/health` probe over HTTP. Keep the frontend on the same
-origin as its API. The API sends `Cache-Control: no-store` and a restrictive CSP
-on its JSON service. The edge must also serve the browser security policy for
-any frontend documents it serves directly.
+and allows the internal `/health` probe over HTTP. Staff and parent browsers
+use the school’s Next.js origin. Next.js calls the private Express origin and
+preserves the validated school hostname, client IP, and HTTPS status. The API
+sends `Cache-Control: no-store` and a restrictive CSP on its JSON service. The
+edge must also serve the browser security policy for frontend documents.
+[Portal configuration](docs/staff-demo.md#connecting-the-screens)
 [OWASP HTTP Headers Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html)
 
 Production generates a fresh `x-request-id` for each request. Operational

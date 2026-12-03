@@ -1,8 +1,6 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { StaffApiError } from "./staff-api";
+import Link from "next/link";
+import type { PortalFailure } from "../server/portal-errors";
 import type { Result } from "./staff-api";
 
 export function StaffBrand() {
@@ -20,32 +18,11 @@ export function Notice({ children, kind = "info" }: { children: ReactNode; kind?
 
 export function ErrorNotice({ error }: { error: unknown }) {
   if (!error) return null;
+  const details = typeof error === "object" && error !== null ? error as Partial<PortalFailure> : undefined;
   return <Notice kind="error">
-    {error instanceof Error ? error.message : "The action could not be completed."}
-    {error instanceof StaffApiError && error.requestId && <small>Request ID: {error.requestId}</small>}
+    {typeof details?.message === "string" ? details.message : "The action could not be completed."}
+    {typeof details?.requestId === "string" && <small>Request ID: {details.requestId}</small>}
   </Notice>;
-}
-
-type Resource<T> = { data: T; error?: never } | { data?: never; error: unknown };
-
-export function useResource<T>(load: () => Promise<T>) {
-  const [version, setVersion] = useState(0);
-  const [value, setValue] = useState<{ load: typeof load; version: number; resource: Resource<T> }>();
-  useEffect(() => {
-    let active = true;
-    void load().then(
-      (data) => { if (active) setValue({ load, version, resource: { data } }); },
-      (error: unknown) => { if (active) setValue({ load, version, resource: { error } }); },
-    );
-    return () => { active = false; };
-  }, [load, version]);
-
-  const current = value?.load === load ? value.resource : undefined;
-  return {
-    data: current?.data,
-    error: current?.error,
-    reload: () => setVersion((previous) => previous + 1),
-  };
 }
 
 export function resultStatusLabel(result: Result | null) {
@@ -59,12 +36,12 @@ export function ResultStatus({ result }: { result: Result | null }) {
   return <span className={`staff-tag staff-tag-${result?.status.toLowerCase() ?? "empty"}`}>{resultStatusLabel(result)}</span>;
 }
 
-export function PageControls({ page, pageSize, total, onChange }: { page: number; pageSize: number; total: number; onChange: (page: number) => void }) {
+export function PageControls({ page, pageSize, total, pageHref }: { page: number; pageSize: number; total: number; pageHref: (page: number) => string }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (pages === 1) return null;
   return <div className="staff-pagination" aria-label="Pagination">
-    <button className="staff-button staff-button-secondary" disabled={page <= 1} onClick={() => onChange(page - 1)}>Previous</button>
+    {page > 1 && <Link prefetch={false} className="staff-button staff-button-secondary" href={pageHref(page - 1)}>Previous</Link>}
     <span>Page {page} of {pages}</span>
-    <button className="staff-button staff-button-secondary" disabled={page >= pages} onClick={() => onChange(page + 1)}>Next</button>
+    {page < pages && <Link prefetch={false} className="staff-button staff-button-secondary" href={pageHref(page + 1)}>Next</Link>}
   </div>;
 }

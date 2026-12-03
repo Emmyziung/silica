@@ -19,6 +19,8 @@ Set the score-entry cutoff on the **Results** page with time for a teacher to sa
 
 ## Connecting the screens
 
-- `GET /api/v1/auth/me` returns the current `userId`, `schoolId`, and `role` from the session cookie. Use it on page load or refresh.
-- `GET /api/v1/academic/terms/active` returns the school’s active term for a teacher or school admin. It returns `data: null` when there is no active term.
-- The development-only gateway forwards the staff endpoints to the loopback API. It derives the tenant from the school hostname and keeps browser `/api/v1` requests same-origin. Match the API origin template to the web port as shown above. [Tenant resolution and HTTP boundary](../README.md#tenant-resolution)
+Staff and parent pages use Server Components to fetch their initial data. Forms call Next.js Server Actions, which use the same Express API and session cookies. Chrome’s network panel shows Next.js navigation and form requests. Express requests run on the server.
+
+The web server defaults to `SILICA_API_ORIGIN=http://127.0.0.1:3000` and `TENANT_APP_ORIGIN_TEMPLATE=http://{schoolSlug}.localhost:3001`. When changing the web port, set the same tenant origin template in both the API and web terminals. These are server environment variables.
+
+For an HTTPS deployment, configure the web server with the tenant origin template, the private Express origin, and `SILICA_TRUST_INGRESS=1`. The HTTPS ingress must be the only path to Next.js, preserve the public `Host`, and overwrite forwarded headers with the verified client IP and HTTPS protocol. Restrict Express ingress to Next.js and configure Express’s `TRUSTED_PROXY_IPS` with the Next.js connection addresses. Keep personalized page and Flight responses out of shared caches.
