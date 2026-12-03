@@ -22,6 +22,8 @@
 .class-review-table table { min-width: 28rem; text-align: start; font-variant-numeric: tabular-nums; }
 .class-review-table :is(th, td) { padding: .65rem clamp(.55rem, 2vw, 1rem); }
 .class-review-table thead th { background: var(--class-muted-bg); color: var(--staff-muted); font-size: .77rem; }
+.class-review-roster thead th { font-weight: 600; }
+.class-review-roster tr > :is(th, td):nth-child(n + 2):nth-child(-n + 4) { text-align: center; }
 .class-review-table tbody th { min-width: 9rem; text-align: start; font-weight: 560; overflow-wrap: anywhere; }
 .class-review-table tbody th small { display: block; margin-top: .15rem; font-size: .74rem; font-weight: 400; }
 .class-review-table small { color: var(--staff-muted); }
