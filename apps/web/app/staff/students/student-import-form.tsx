@@ -1,15 +1,19 @@
+"use client";
+
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { write } from "../staff-api";
+import { importStudentBatch, type ImportResponse } from "../../server/staff-actions";
+import { actionData } from "../../server/portal-errors";
 import type { Classroom, Term } from "../staff-api";
 import { ErrorNotice, Notice } from "../staff-ui";
 import { readStudentSpreadsheet, type ImportRow } from "./student-spreadsheet";
 
-type ImportResponse = { accepted: { row: number }[]; errors: { row: number; message: string }[] };
 type AssignedRow = Omit<ImportRow, "className"> & { classId: string };
 const classKey = (name: string) => name.trim().toLowerCase().replace(/\s+/gu, " ");
 
-export function StudentImportForm({ classrooms, term, reload }: { classrooms: Classroom[]; term: Term | null; reload: () => void }) {
+export function StudentImportForm({ classrooms, term }: { classrooms: Classroom[]; term: Term | null }) {
+  const router = useRouter();
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const [summary, setSummary] = useState<ImportResponse>();
@@ -65,9 +69,9 @@ export function StudentImportForm({ classrooms, term, reload }: { classrooms: Cl
     try {
       for (let offset = 0; offset < pending.length; offset += 15) {
         setRemaining(pending.slice(offset));
-        const reply = await write<ImportResponse>("academic/students/import", "POST", {
+        const reply = actionData(await importStudentBatch({
           rows: pending.slice(offset, offset + 15), expectedActiveTermId: term.id,
-        });
+        }));
         output = { accepted: [...output.accepted, ...reply.accepted], errors: [...output.errors, ...reply.errors] };
         setSummary(output);
       }
@@ -77,7 +81,7 @@ export function StudentImportForm({ classrooms, term, reload }: { classrooms: Cl
       setError(problem);
     } finally {
       setBusy(false);
-      reload();
+      router.refresh();
     }
   }
 
@@ -87,13 +91,13 @@ export function StudentImportForm({ classrooms, term, reload }: { classrooms: Cl
       <ErrorNotice error={error} />
       {!term ? <Notice>Activate a term before importing students.</Notice> :
         classrooms.length === 0 ? <Notice>Create a class before importing students.</Notice> :
-        rows.length === 0 ? <form className="staff-stack" onSubmit={(event) => void review(event)}>
+        rows.length === 0 ? <form method="post" className="staff-stack" onSubmit={(event) => void review(event)}>
           <p>Use a CSV or Excel file with First name and Last name columns. You can also include Class, Middle name, ID number, and Parent email.</p>
           <fieldset className="staff-inline-form" disabled={busy}>
             <label>Spreadsheet<input name="spreadsheet" type="file" accept=".csv,.xlsx" required /></label>
             <button className="staff-button">{busy ? "Reading…" : "Review spreadsheet"}</button>
           </fieldset>
-        </form> : <form className="staff-stack" onSubmit={(event) => void importRows(event)}>
+        </form> : <form method="post" className="staff-stack" onSubmit={(event) => void importRows(event)}>
           <p>{rows.length} {rows.length === 1 ? "student" : "students"} to enroll in {term.name}.</p>
           <fieldset className="staff-stack" disabled={busy}>
             {!remaining.length && Array.from(unmatched, ([key, { label, count }]) => <label key={key}>

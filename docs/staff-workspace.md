@@ -2,7 +2,7 @@
 
 ## Classes and teachers
 
-School administrators land on **Classes**. Cards show active-term enrollment counts and class teachers. **Create class** opens a guided form for the class name, subjects, and class teacher. An empty school gets an editable `Class 1`. **Class setup** on each class page holds the editing and deletion controls. A class can be deleted while it has no enrollment history or other academic references. The existing archive behavior remains available in the API.
+School administrators land on **Classes**. Cards show active-term enrollment counts and class teachers. **Create class** opens a guided form for the class name, subjects, and class teacher. An empty school gets an editable `Class 1` when its admin completes sign-in. **Class setup** on each class page holds the editing and deletion controls. A class can be deleted while it has no enrollment history or other academic references. The existing archive behavior remains available in the API.
 
 Set the class’s subjects for the active term and mark elective subjects **Optional**. Subject templates come from other classes in that term. A combination of subject IDs appears once in the template list. Use the same **Year group** value for parallel arms, such as JSS 1A and JSS 1B both belonging to JSS 1.
 
@@ -24,4 +24,4 @@ The class teacher can enter missing parent emails from their assigned class rost
 
 Approving access queues an activation link for a new parent, or links the child to an existing parent account at the school. One email can be recorded on multiple student profiles. Each child needs its own school-approved link. Changing a student’s parent email removes the existing link so the school can review the replacement. Removing access to one child leaves links to any siblings intact.
 
-Parents set their password via the activation email and sign in through `/parent/sign-in` on their school’s site. They can switch between linked children and view each child’s published results. Password reset uses the verified email. Staff and parent previews use the existing local same-origin gateway. Production delivery through Postmark belongs to the deployment checks. [Local setup](staff-demo.md) · [Production readiness](../AUTH_PRODUCTION_READINESS.md)
+Parents set their password via the activation email and sign in through `/parent/sign-in` on their school’s site. They can switch between linked children and view each child’s published results. Password reset uses the verified email. Staff and parent pages render on the server, with form submissions handled by Next.js Server Actions. Production delivery through Postmark belongs to the deployment checks. [Local setup](staff-demo.md) · [Production readiness](../AUTH_PRODUCTION_READINESS.md)

@@ -1,0 +1,133 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
+import { saveResult, transitionResult } from "../server/staff-actions";
+import { actionData } from "../server/portal-errors";
+import { formatDate } from "./staff-api";
+import type { Offering, Publication, ResultWindows, RosterRow, Rules, Score } from "./staff-api";
+import { ErrorNotice, Notice } from "./staff-ui";
+
+type Loaded = { offering: Offering; row: RosterRow; rules: Rules; windows: ResultWindows; publication: Publication | null };
+type Action = "submit" | "sign-off" | "approve" | "publish";
+const actions: Record<Action, { label: string; success: string }> = {
+  submit: { label: "Submit for review", success: "Result submitted for review." },
+  "sign-off": { label: "Sign off result", success: "Class teacher sign-off recorded." },
+  approve: { label: "Approve result", success: "Result approved." },
+  publish: { label: "Publish result", success: "Official result published." },
+};
+
+export function ResultEditor({ data, termId, enrollmentId, isAdmin, timeZone, initialTime }: {
+  data: Loaded; termId: string; enrollmentId: string; isAdmin: boolean; timeZone: string; initialTime: number;
+}) {
+  const router = useRouter();
+  const [notice, setNotice] = useState<string>();
+  const { row: { result, creditCovered }, offering, rules, windows, publication } = data;
+  const [now, setNow] = useState(initialTime);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const [confirmPublish, setConfirmPublish] = useState(false);
+  const cutoff = windows.teacherEntryClosesAt;
+  const closed = Boolean(cutoff && now >= Date.parse(cutoff));
+  const { subjectTeacher, classTeacher } = offering.assignments;
+  const canEdit = subjectTeacher && creditCovered && Boolean(cutoff) && !closed && (!result || result.status === "DRAFT");
+  const action = result && (
+    result.status === "DRAFT" && subjectTeacher ? "submit" :
+    result.status === "SUBMITTED" && result.classReviewRequired && !result.classSignedOffAt && classTeacher ? "sign-off" :
+    result.status === "SUBMITTED" && isAdmin ? "approve" :
+    result.status === "APPROVED" && isAdmin ? "publish" : null
+  );
+  const actionBlocked = !cutoff || (
+    (action === "submit" && (closed || dirty || result?.calculationStatus !== "COMPLETE")) ||
+    (action === "approve" && result?.classReviewRequired && !result.classSignedOffAt) ||
+    (action === "publish" && !closed)
+  );
+  const scoreMap = new Map(result?.scores.map(({ componentKey, score }) => [componentKey, score]));
+  const officialScores = new Map(publication?.scores.map(({ componentKey, score }) => [componentKey, score]));
+  const conflict = typeof error === "object" && error !== null && "code" in error && error.code === "RESULT_REVISION_CONFLICT";
+
+  useEffect(() => {
+    if (!cutoff || closed) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [cutoff, closed]);
+
+  async function commit(action: Action | "save", scores?: Score[]) {
+    setBusy(true); setError(undefined);
+    try {
+      const revision = result?.revision ?? 0;
+      if (action === "save") {
+        actionData(await saveResult(termId, offering.id, enrollmentId, revision, scores ?? []));
+        setDirty(false);
+        setNotice("Marks saved.");
+      } else {
+        actionData(await transitionResult(termId, offering.id, enrollmentId, action, revision));
+        setConfirmPublish(false);
+        setNotice(actions[action].success);
+      }
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const scores: Score[] = [];
+    for (const { key } of rules.assessment.components) {
+      const value = String(fields.get(key) ?? "").trim();
+      if (value !== "") scores.push({ componentKey: key, score: Number(value) });
+    }
+    void commit("save", scores);
+  }
+
+  return <>
+    <ErrorNotice error={error} />
+    {notice && <Notice kind="success">{notice}</Notice>}
+    {conflict && <div className="staff-actions"><button className="staff-button staff-button-secondary" onClick={() => { setError(undefined); setDirty(false); router.refresh(); }}>Reload result</button></div>}
+    {(!publication || result?.status !== "PUBLISHED") && <section className="staff-panel staff-stack" aria-labelledby="marks-title">
+      <div><p className="staff-kicker">{rules.assessment.name}</p><h2 id="marks-title">Assessment marks</h2></div>
+      {!creditCovered && <Notice>This student needs a term credit before marks can be entered.</Notice>}
+      {!cutoff && <Notice>The school administrator must set a score-entry cutoff.</Notice>}
+      {cutoff && <p>Entry {closed ? "closed" : "closes"} {formatDate(cutoff, timeZone)} ({timeZone}).</p>}
+      {canEdit ? <form method="post" onSubmit={save} className="staff-stack" onChange={() => setDirty(true)}>
+        <fieldset key={result?.revision ?? 0} className="staff-form-grid" disabled={busy || conflict}>
+          {rules.assessment.components.map(({ key, name, maximum }) => <label key={key}>{name} <span>out of {maximum}</span>
+            <input name={key} type="number" inputMode="decimal" min={0} max={maximum} step="0.01" defaultValue={scoreMap.get(key)} />
+          </label>)}
+        </fieldset>
+        <div className="staff-actions"><button className="staff-button" disabled={busy || conflict || !dirty} type="submit">Save marks</button></div>
+      </form> : <dl className="staff-score-list">
+        {rules.assessment.components.map(({ key, name, maximum }) => <div key={key}><dt>{name}</dt><dd>{scoreMap.get(key) ?? "—"} / {maximum}</dd></div>)}
+      </dl>}
+      <dl className="staff-score-total"><div><dt>Saved total</dt><dd>{result?.total ?? "—"}</dd></div><div><dt>Grade</dt><dd>{result?.grade ?? "—"}</dd></div></dl>
+    </section>}
+    {action && <section className="staff-panel staff-stack" aria-labelledby="review-title">
+      <h2 id="review-title">Review &amp; publication</h2>
+      {action === "submit" && dirty && <Notice>Save your changes before submitting.</Notice>}
+      {action === "submit" && result?.calculationStatus !== "COMPLETE" && <Notice>All required marks must be saved before submission.</Notice>}
+      {action === "approve" && actionBlocked && <Notice>Approval requires the assigned class teacher’s sign-off.</Notice>}
+      {action === "publish" && actionBlocked && <Notice>Publication opens after the score-entry cutoff.</Notice>}
+      {confirmPublish ? <div className="staff-confirm">
+        <p>Publish this result as the official version?</p>
+        <div className="staff-actions">
+          <button className="staff-button" disabled={busy || conflict || actionBlocked} onClick={() => void commit("publish")}>Confirm publication</button>
+          <button className="staff-button staff-button-secondary" disabled={busy} onClick={() => setConfirmPublish(false)}>Cancel</button>
+        </div>
+      </div> : <div className="staff-actions"><button className="staff-button" disabled={busy || conflict || actionBlocked}
+        onClick={() => { if (action === "publish") setConfirmPublish(true); else void commit(action); }}>{actions[action].label}</button></div>}
+    </section>}
+    {publication && <section className="staff-panel staff-stack staff-official" aria-labelledby="official-title">
+      <div><p className="staff-kicker">Published · Version {publication.version}</p><h2 id="official-title">Official result</h2></div>
+      <p>Published {formatDate(publication.publishedAt, timeZone)} ({timeZone}).</p>
+      <dl className="staff-score-list">
+        {rules.assessment.components.map(({ key, name, maximum }) => <div key={key}><dt>{name}</dt><dd>{officialScores.get(key) ?? "—"} / {maximum}</dd></div>)}
+      </dl>
+      <dl className="staff-score-total"><div><dt>Official total</dt><dd>{publication.total}</dd></div><div><dt>Official grade</dt><dd>{publication.grade}</dd></div></dl>
+    </section>}
+  </>;
+}

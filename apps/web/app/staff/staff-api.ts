@@ -1,47 +1,6 @@
-export class StaffApiError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string, readonly requestId?: string) {
-    super(message);
-  }
-}
-
-async function request<T>(path: string, init?: RequestInit, authenticated = true): Promise<T> {
-  const response = await fetch(`/api/v1/${path}`, { ...init, cache: "no-store" });
-  const body = await response.json().catch(() => null);
-  if (!response.ok || !body || typeof body !== "object" || !("data" in body)) {
-    if (response.status === 401 && authenticated) window.dispatchEvent(new Event("staff-session-expired"));
-    throw new StaffApiError(response.status, body?.error?.code ?? "STAFF_REQUEST_FAILED",
-      body?.error?.message ?? "The school service returned an unexpected response.", body?.error?.requestId);
-  }
-  return body as T;
-}
-
-export async function read<T>(path: string, authenticated = true) {
-  return (await request<{ data: T }>(path, undefined, authenticated)).data;
-}
-
 export interface Page<T> {
   data: T[];
   meta: { page: number; pageSize: number; total: number };
-}
-
-export function list<T>(path: string, page = 1, pageSize = 25) {
-  const separator = path.includes("?") ? "&" : "?";
-  return request<Page<T>>(`${path}${separator}page=${page}&pageSize=${pageSize}`);
-}
-
-export async function all<T>(path: string) {
-  const first = await list<T>(path, 1, 100);
-  const data = [...first.data];
-  for (let page = 2; (page - 1) * first.meta.pageSize < first.meta.total; page++) {
-    data.push(...(await list<T>(path, page, 100)).data);
-  }
-  return data;
-}
-
-export async function write<T>(path: string, method: "POST" | "PUT" | "PATCH" | "DELETE", value: object, csrfToken?: string) {
-  const token = csrfToken ?? (await read<{ csrfToken: string }>("auth/session/csrf-token")).csrfToken;
-  const init = { method, headers: { "content-type": "application/json", "x-csrf-token": token }, body: JSON.stringify(value) };
-  return (await request<{ data: T }>(path, init, csrfToken === undefined)).data;
 }
 
 export type Identity = { userId: string; schoolId: string; role: "SCHOOL_ADMIN" | "TEACHER" | "STUDENT" | "GUARDIAN" | "PLATFORM_ADMIN" };
