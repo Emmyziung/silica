@@ -7,10 +7,17 @@ import { ClassBreadcrumb } from "./class-breadcrumb";
 import { ClassResultsSheet } from "./class-results-sheet";
 import { ClassSettings } from "./class-settings";
 import type { Contact } from "./class-contacts";
+import { reportClassPath, type ClassReports } from "./report-api";
 
-export async function StaffClassDetail({ classId }: { classId: string }) {
+export async function StaffClassDetail({ classId, page }: { classId: string; page: number }) {
   const { identity, term } = await pageData("staff", staffContext);
-  if (identity.role !== "SCHOOL_ADMIN") return <Notice>Class setup is available to school administrators.</Notice>;
+  const admin = identity.role === "SCHOOL_ADMIN";
+  const reports = term ? await pageData("staff", () => read<ClassReports>(`${reportClassPath(term.id, classId)}?page=${page}`)) : null;
+  if (!admin) return term && reports ? <div className="class-detail">
+    <ClassBreadcrumb classroom={reports.classroom} admin={false} />
+    <header className="class-review-heading"><h1>{reports.classroom.name}</h1><p>{term.name} results</p></header>
+    <ClassResultsSheet data={reports} termId={term.id} admin={false} />
+  </div> : <Notice>Activate a term to view class reports.</Notice>;
   const id = encodeURIComponent(classId);
   const path = term ? termPath(term.id) : undefined;
   const [classroom, classes, subjects, offerings, teachers, assignments, contacts] = await pageData("staff", () => Promise.all([
@@ -30,7 +37,7 @@ export async function StaffClassDetail({ classId }: { classId: string }) {
       <h1>{classroom.name}</h1>
       <p>{term ? `${term.name} results` : "No active term"}</p>
     </header>
-    {term && <ClassResultsSheet classroom={classroom} term={term} offerings={offerings.filter((entry) => entry.classId === classroom.id)} />}
+    {term && reports && <ClassResultsSheet data={reports} termId={term.id} admin />}
     <details className="class-settings">
       <summary>Class setup</summary>
       <ClassSettings classroom={classroom} termId={term?.id} classes={classes} subjects={subjects} offerings={offerings}

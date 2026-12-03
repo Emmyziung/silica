@@ -217,13 +217,15 @@ export async function saveResult(termId: string, offeringId: string, enrollmentI
     if (!Number.isSafeInteger(revision) || revision < 0 || !Array.isArray(scores) || scores.length > 100) invalid("The marks are invalid.");
     const result = await api.write<Result>(resultPath(termId, offeringId, enrollmentId), "PUT", { revision, scores });
     revalidatePath("/staff/results/" + offeringId + "/" + enrollmentId);
+    revalidatePath("/staff/classes/[classId]", "page");
+    revalidatePath("/staff/classes/[classId]/students/[enrollmentId]", "page");
     return result;
   });
 }
 
-export async function transitionResult(termId: string, offeringId: string, enrollmentId: string, action: "submit" | "sign-off" | "approve" | "publish", revision: number) {
-  return authorized("staff", action === "approve" || action === "publish" ? "admin" : "portal", async (api) => {
-    if (!["submit", "sign-off", "approve", "publish"].includes(action) || !Number.isSafeInteger(revision) || revision < 0) invalid("The result action is invalid.");
+export async function transitionResult(termId: string, offeringId: string, enrollmentId: string, action: "submit" | "publish", revision: number) {
+  return authorized("staff", action === "publish" ? "admin" : "portal", async (api) => {
+    if ((action !== "submit" && action !== "publish") || !Number.isSafeInteger(revision) || revision < 0) invalid("The result action is invalid.");
     await api.write(resultPath(termId, offeringId, enrollmentId) + "/" + action, "POST", { revision });
     revalidatePath("/staff/results/" + offeringId + "/" + enrollmentId);
     revalidatePath("/staff/results/" + offeringId);

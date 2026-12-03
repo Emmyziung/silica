@@ -13,6 +13,7 @@ import { requireAcademicRecord } from "../academic-transaction.js";
 import { listAssignedContactClasses, listClassContacts, setClassContact } from "../students/academic-guardian.service.js";
 import { userEmailSchema } from "../../users/user-identity.schema.js";
 import { setElectiveParticipation } from "./academic-elective.service.js";
+import { createAcademicReportRouter } from "./academic-report.routes.js";
 import {
   createAcademicResultLifecycleRouter, resultEntryOfferingPath, resultEntryPath, resultEntryResultPath, resultEntryTermPath,
 } from "./academic-result-lifecycle.routes.js";
@@ -30,6 +31,7 @@ export function createAcademicResultRouter(authenticate: RequestHandler): Router
   const result = resultEntryResultPath;
   router.use(resultEntryPath, authenticate, requireRoles("TEACHER", "SCHOOL_ADMIN"));
   router.use(createAcademicResultLifecycleRouter());
+  router.use(createAcademicReportRouter(resultEntryTermPath));
 
   const contacts = resultEntryTermPath + "/classes/:classId/contacts";
   router.get(resultEntryTermPath + "/contact-classes", async (request, response) => {

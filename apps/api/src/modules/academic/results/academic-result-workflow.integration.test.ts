@@ -173,7 +173,7 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("paid academic re
     expect((await admin("get", `${termPath}/credits`).expect(200)).body.data).toEqual({ purchased: 1, activated: 1, used: 1, available: 0 });
     await admin("post", `${termPath}/close`).send({}).expect(200);
     await teacher("put", movedPath).send({ revision: 3, scores: [classwork] }).expect(409);
-    await admin("get", movedPath).expect(200);
+    await admin("get", movedPath).expect(404);
 
     const audit = await managementDatabase.securityEvent.findMany({
       where: { schoolId: school.id, eventType: { startsWith: "academic." } }, select: { eventType: true, metadata: true },

@@ -100,10 +100,11 @@ export class AcademicResultRepository {
     });
   }
 
-  async roster(offeringId: string, classId: string, page: AcademicPage, enrollmentId?: string, excluded = false) {
+  async roster(offeringId: string, classId: string, page: AcademicPage, enrollmentId?: string, excluded = false, visibleIds?: string[]) {
     const participation = { offeringId, schoolId: this.schoolId };
     const where = { schoolId: this.schoolId, termId: this.termId, classId, endedAt: null,
-      ...(enrollmentId ? { id: enrollmentId } : {}), offeringExclusions: excluded ? { some: participation } : { none: participation } };
+      id: { ...(enrollmentId ? { equals: enrollmentId } : {}), ...(visibleIds ? { in: visibleIds } : {}) },
+      offeringExclusions: excluded ? { some: participation } : { none: participation } };
     const records = await this.db.academicEnrollment.findMany({ where, ...pageWindow(page),
       orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }, { id: "asc" }], select: {
         id: true,

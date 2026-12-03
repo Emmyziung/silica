@@ -58,9 +58,10 @@ export class AcademicResultLifecycleRepository {
     return { records, total: await this.db.academicResultPublication.count({ where }) };
   }
 
-  async results(page: AcademicPage, userId: string, schoolAdmin: boolean, status?: AcademicResultStatus) {
+  async results(page: AcademicPage, userId: string, schoolAdmin: boolean, status?: AcademicResultStatus, visibleIds?: string[]) {
     const offering = new AcademicResultRepository(this.db, this.schoolId, this.termId).visibleOfferings(userId, schoolAdmin);
-    const where = { schoolId: this.schoolId, termId: this.termId, ...(status ? { status } : {}), rules: { offering } };
+    const where = { schoolId: this.schoolId, termId: this.termId, ...(status ? { status } : {}), rules: { offering },
+      ...(visibleIds ? { enrollmentId: { in: visibleIds } } : {}) };
     const records = await this.db.academicResult.findMany({
       where, ...pageWindow(page), orderBy: [{ updatedAt: "desc" }, { id: "asc" }], select: academicResultFields,
     });

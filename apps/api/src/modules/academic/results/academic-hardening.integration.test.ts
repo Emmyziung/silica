@@ -5,7 +5,7 @@ import type { Prisma } from "../../../generated/prisma/client.js";
 import { disconnectDatabase } from "../../../infrastructure/database/lifecycle.js";
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import * as audit from "../academic-audit.js";
-import { createLifecycleFixture } from "./academic-result-workflow.fixture.js";
+import { createLifecycleFixture, reportPath, reviewReport } from "./academic-result-workflow.fixture.js";
 
 const scores = [{ componentKey: "exam", score: 78 }];
 const futureCutoff = () => new Date(Date.now() + 60 * 60_000).toISOString();
@@ -81,7 +81,7 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic boundar
       schoolId: school.id, resultId, ...values, version: 1, resultRevision: 2, publishedAt: new Date(),
     } }))).rejects.toThrow(/approved result/u);
     await teacher("post", first.path + "/submit").send({ revision: 1 }).expect(200);
-    await admin("post", first.path + "/approve").send({ revision: 2 }).expect(200);
+    await reviewReport(admin, reportPath(entry, first), "approve");
     await withTenantTransaction(school.id, (db) => db.academicTerm.update({ where: { id: termId },
       data: { teacherEntryClosesAt: new Date(0) } }));
     await admin("post", "/terms").send({

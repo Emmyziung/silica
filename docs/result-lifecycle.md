@@ -2,15 +2,16 @@
 
 ## Review and release
 
-1. The school admin sets a teacher entry cutoff for the term. Assigned subject teachers enter scores and submit complete results. A teacher can still edit a submitted or approved result before the cutoff. A score change sends it back to review and clears any sign-off and approval.
-2. The assigned class teacher signs off. The school defaults to this workflow across all terms. A school admin can switch to direct admin approval at any time. Each submission keeps the setting it started with until an admin returns the result to draft and the teacher submits again.
-3. A school admin approves the result and can publish it after the entry cutoff. The next term must be on the school calendar before the first result is published. Term closure checks for current results awaiting their first approval or publication.
+1. The school admin sets a teacher entry cutoff. Subject teachers submit marks, and the assigned class teacher sees each submission as it arrives. **Send to admin** becomes available when every applicable subject has submitted complete marks. Explicitly excluded electives do not count.
+2. Sending the completed report records the class teacher's review. Schools can switch to direct admin approval for new subject submissions. If any pending subject in the report was submitted under the class-review policy, the class teacher sends the report. School admins see complete reports once sent or ready under direct approval.
+3. The admin approves the whole report or rejects it by selecting subjects and giving a reason. **Approve all** approves every ready report in the class as one transaction. Rejected reports are excluded until resubmitted. A change to marks or participation invalidates the reviewed version. Stale actions return a conflict.
+4. Publication remains a separate action for each approved subject after the entry cutoff. The next term must be on the school calendar before the first publication. Term closure checks for results awaiting first approval or publication, including reports returned for correction.
 
 All scores keep using the offering's pinned assessment and grading rules. The student's original term credit also covers any later corrections.
 
 ## Corrections
 
-Before publication, a school admin can return a result to draft with a reason. After the normal cutoff, the admin can also open a case for an unfinished draft or a missing result. The request applies to one student and one subject offering. The assigned subject teacher can then finish and resubmit it.
+Rejecting a report returns only the selected subjects to draft. Their assigned teachers can see the reason and resubmit the marks during the permitted correction window. The assigned class teacher then sends the report again when class-teacher review applies. After the normal cutoff, an admin can also open a targeted late-entry case for an unfinished draft or missing result.
 
 After publication, the same action opens a working copy. The last official version stays available until the correction is approved and published as a new version. The correction deadline is fixed when the first result for the term is published. It falls at midnight at the start of day eight of the next scheduled term, in the school's timezone. Corrections can continue after the original term closes. If a case reaches the deadline unfinished, its last official version remains in force.
 
@@ -25,8 +26,15 @@ These paths are relative to `/api/v1/academic/result-entry` on the school's host
 | `GET /review-policy`, `PUT /review-policy` | Read or update the school-wide setting with `{ "classReviewRequired": true }` or `false`. |
 | `GET /terms/:termId/lifecycle`, `PUT /terms/:termId/lifecycle` | Read the deadlines. A school admin can set a future `teacherEntryClosesAt` using an ISO timestamp with a timezone offset before the regular window closes. |
 | `GET /terms/:termId/queue` | List school or assigned results. Filter by `status` or use `kind=corrections` to see correction cases, including late-entry requests with no result yet. Both views support pagination. |
-| `POST /terms/:termId/offerings/:offeringId/results/:enrollmentId/:action` | Run `submit`, `sign-off`, `approve`, or `publish` with `{ "revision": 3 }` using the current revision. |
+| `GET /terms/:termId/report-classes` | List the authenticated class teacher's assigned classes. |
+| `GET /terms/:termId/classes/:classId/reports` | List eligible reports, percentages, provisional positions, and the class-wide approval version. |
+| `GET /terms/:termId/classes/:classId/reports/:enrollmentId` | Read a student report with subject marks, review state, and the current report version. |
+| `POST /terms/:termId/classes/:classId/reports/:enrollmentId/:action` | Run `send` as the assigned class teacher or `approve` or `reject` as admin. Send the current `version`. Rejection also needs `reason` and `offeringIds`. |
+| `POST /terms/:termId/classes/:classId/reports/approve-all` | Approve the ready reports in one transaction. Send the class list's `approvalVersion` as `version`. |
+| `POST /terms/:termId/offerings/:offeringId/results/:enrollmentId/:action` | Run subject `submit` or `publish` with the current `revision`. |
 | `POST …/results/:enrollmentId/request-correction` | Send the current revision and a `reason`. Use revision `0` when a result is missing. |
 | `GET …/results/:enrollmentId/publications` | Read the immutable publication history, newest first. A result's `status` describes the working copy, and `officialPublication` identifies the currently published version. |
 
-Run `bash scripts/test-result-entry.sh` for the paid entry and lifecycle HTTP workflows on disposable local PostgreSQL. The checks use the real tenant runtime roles and cover the correction deadline, transfer behavior, and concurrent publication.
+Percent is the mean of the submitted totals for all applicable subjects, rounded to two decimal places. Position uses that percentage within the current class. Complete reports tied at the same percentage share a position. Positions can change as more reports are completed.
+
+Run `bash scripts/test-result-entry.sh` for the paid entry, whole-report review, and lifecycle HTTP workflows on disposable local PostgreSQL. The checks use the tenant runtime roles and cover review visibility, corrections, bulk approval, transfers, and concurrent publication.

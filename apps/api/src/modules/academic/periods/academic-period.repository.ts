@@ -77,7 +77,11 @@ export class AcademicPeriodRepository {
   pendingFirstPublication(termId: string) {
     return this.db.academicResult.findFirst({
       where: {
-        schoolId: this.schoolId, termId, status: { in: ["SUBMITTED", "APPROVED"] },
+        schoolId: this.schoolId, termId,
+        OR: [
+          { status: { in: ["SUBMITTED", "APPROVED"] } },
+          { status: "DRAFT", enrollment: { reportReview: { status: "REJECTED" } } },
+        ],
         enrollment: { endedAt: null }, publications: { none: {} },
       },
       select: { id: true },

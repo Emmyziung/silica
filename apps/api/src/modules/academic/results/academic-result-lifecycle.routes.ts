@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { listResponse, successResponse } from "../../../shared/http/api-response.js";
+import { NotFoundError } from "../../../shared/errors/http-errors.js";
 import { createCsrfProtection } from "../../auth/csrf/csrf.middleware.js";
 import { authenticatedCsrfBinding, tenantCsrfOrigin } from "../../auth/csrf/csrf-origin.js";
 import { enforceProtectedRate } from "../../auth/rate-limits/protected-rate-limit.js";
@@ -27,6 +28,9 @@ export function createAcademicResultLifecycleRouter() {
   const router = Router();
   const csrf = createCsrfProtection(authenticatedCsrfBinding(tenantCsrfOrigin));
   const adminOnly = requireRoles("SCHOOL_ADMIN");
+  router.post([resultEntryResultPath + "/sign-off", resultEntryResultPath + "/approve"], () => {
+    throw new NotFoundError();
+  });
 
   const reviewPolicy = resultEntryPath + "/review-policy";
   router.get(reviewPolicy, adminOnly, async (request, response) =>
@@ -47,7 +51,7 @@ export function createAcademicResultLifecycleRouter() {
   });
 
   for (const action of resultLifecycleActions) {
-    const authorization = action === "approve" || action === "publish" ? [adminOnly] : [];
+    const authorization = action === "publish" ? [adminOnly] : [];
     router.post(resultEntryResultPath + "/" + action, ...authorization, csrf, requireJsonContentType, async (request, response) => {
       const { revision } = academicResultActionSchema.parse(request.body);
       const actor = academicActor(request);
