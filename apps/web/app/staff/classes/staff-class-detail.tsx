@@ -1,10 +1,9 @@
-import Link from "next/link";
 import { all, read } from "../../server/express";
 import { pageData, staffContext } from "../../server/session";
 import { entryPath, termPath } from "../staff-api";
 import type { Classroom, ClassSubject, StaffProfile, Subject, TeachingAssignment } from "../staff-api";
-import { StaffIcon } from "../staff-icon";
 import { Notice } from "../staff-ui";
+import { ClassBreadcrumb } from "./class-breadcrumb";
 import { ClassResultsSheet } from "./class-results-sheet";
 import { ClassSettings } from "./class-settings";
 import type { Contact } from "./class-contacts";
@@ -16,7 +15,7 @@ export async function StaffClassDetail({ classId }: { classId: string }) {
   const path = term ? termPath(term.id) : undefined;
   const [classroom, classes, subjects, offerings, teachers, assignments, contacts] = await pageData("staff", () => Promise.all([
     read<Classroom>("academic/classes/" + id),
-    all<Classroom>("academic/classes"),
+    path ? all<Classroom>("academic/classes") : [],
     path ? all<Subject>("academic/subjects") : [],
     path ? all<ClassSubject>(path + "/subject-offerings") : [],
     path ? all<StaffProfile>("academic/staff") : [],
@@ -24,20 +23,14 @@ export async function StaffClassDetail({ classId }: { classId: string }) {
     term ? read<Contact[]>(entryPath(term.id) + "/classes/" + id + "/contacts") : [],
   ]));
   const assignedId = assignments.find(({ endedAt, subjectOfferingId }) => !endedAt && !subjectOfferingId)?.staffId;
-  const teacher = teachers.find(({ id: staffId }) => staffId === assignedId)?.displayName;
 
   return <div className="class-detail">
-    <details className="class-return">
-      <summary>Class navigation</summary>
-      <nav className="class-return-links" aria-label="Class navigation">
-        <Link prefetch={false} href="/staff/classes"><StaffIcon name="classes" />All classes</Link>
-        {classes.map(({ id: optionId, name }) => <Link key={optionId} prefetch={false} href={`/staff/classes/${optionId}`}
-          aria-current={optionId === classId ? "page" : undefined}>{name}<StaffIcon name="chevron" /></Link>)}
-      </nav>
-    </details>
-    {term ? <ClassResultsSheet classroom={classroom} term={term} teacher={teacher} /> : <section className="class-sheet class-sheet-header">
-      <div><h1>{classroom.name}</h1><p className="class-sheet-term">No active term</p></div>
-    </section>}
+    <ClassBreadcrumb classroom={classroom} />
+    <header className="class-review-heading">
+      <h1>{classroom.name}</h1>
+      <p>{term ? `${term.name} results` : "No active term"}</p>
+    </header>
+    {term && <ClassResultsSheet classroom={classroom} term={term} offerings={offerings.filter((entry) => entry.classId === classroom.id)} />}
     <details className="class-settings">
       <summary>Class setup</summary>
       <ClassSettings classroom={classroom} termId={term?.id} classes={classes} subjects={subjects} offerings={offerings}

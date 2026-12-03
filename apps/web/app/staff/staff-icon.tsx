@@ -6,7 +6,6 @@ const paths = {
   credits: "M3 6a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v2 M3 6v12a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-2 M3 6a2 2 0 0 0 2 2h15a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a4 4 0 0 1 0-8 M17 12h.01",
   book: "M12 6v14 M3 4h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5v14h-5a4 4 0 0 0-4 2 4 4 0 0 0-4-2H3z",
   open: "M6 18 18 6 M8 6h10v10",
-  chevron: "m9 6 6 6-6 6",
 } as const;
 
 export function StaffIcon({ name }: { name: keyof typeof paths }) {
