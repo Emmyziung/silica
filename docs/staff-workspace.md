@@ -8,7 +8,7 @@ Set the class’s subjects for the active term and mark elective subjects **Opti
 
 Set the class teacher on the class page. **Teachers** takes a name and email, creates the staff profile, and queues an invitation in one transaction. Choose one or more classes to see their offered subjects. When other arms in the year group offer the same subjects, the page asks before applying the selection to them. Existing subject assignments can still be replaced explicitly through the assignment API.
 
-Each class has its own page with students in rows and subjects in columns. Open a submitted, approved, or published mark to see its details. The term summary uses published marks for current enrollments. **Manage credits** holds the existing term balance and allocation controls.
+Each class lists students by name. The approval check appears when every applicable subject result is approved or published. Open a student to see their subject marks and approve submitted subjects after any required class-teacher sign-off. Percent and Position are reserved for future backend support. **Manage credits** holds the existing term balance and allocation controls.
 
 ## Students and optional subjects
 

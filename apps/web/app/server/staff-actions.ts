@@ -228,5 +228,6 @@ export async function transitionResult(termId: string, offeringId: string, enrol
     revalidatePath("/staff/results/" + offeringId + "/" + enrollmentId);
     revalidatePath("/staff/results/" + offeringId);
     revalidatePath("/staff/classes/[classId]", "page");
+    revalidatePath("/staff/classes/[classId]/students/[enrollmentId]", "page");
   });
 }
