@@ -9,6 +9,8 @@
     "dev": "next dev --webpack --hostname 127.0.0.1 --port 3001",
     "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1 --port 3001",
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
@@ -27,6 +29,7 @@
     "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
+    "@playwright/test": "1.56.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "22.20.1",
     "@types/qrcode": "1.5.6",

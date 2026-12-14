@@ -6,6 +6,9 @@ node_modules/
 dist/
 coverage/
 apps/api/src/generated/prisma/
+/apps/web/playwright-report/
+/apps/web/test-results/
+/apps/web/.next-e2e/
 
 # Environment files
 .env
