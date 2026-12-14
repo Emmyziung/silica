@@ -7,6 +7,7 @@ import { disconnectDatabase } from "../../../infrastructure/database/lifecycle.j
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { VersionedHmacKeyRing } from "../../../shared/crypto/versioned-hmac.js";
 import { createActiveTenantUser, inRolledBackTransaction } from "../sessions/session.integration.helpers.js";
+import { digestRequestIdentity } from "./rate-limit-key.js";
 import { authRatePolicies } from "./rate-limit.policies.js";
 import { RateLimitRepository } from "./rate-limit.repository.js";
 import { RateLimitService } from "./rate-limit.service.js";
@@ -37,7 +38,10 @@ describe("PostgreSQL authentication rate limits", () => {
       await expect(login(first.school.id, "192.0.2.101")).resolves.toEqual({ retryAfterSeconds: 840 });
       await expect(login(second.school.id)).resolves.toEqual({ delayMs: 0 });
       await expect(login(null)).resolves.toEqual({ delayMs: 0 });
-      const buckets = await transaction.rateLimitBucket.findMany({ where: { policy: authRatePolicies.loginAccount.name } });
+      const policy = authRatePolicies.loginAccount.name;
+      const digests = [first.school.id, second.school.id, null].map((schoolId) =>
+        Uint8Array.from(digestRequestIdentity(keyRing, policy, schoolId, identifier)));
+      const buckets = await transaction.rateLimitBucket.findMany({ where: { policy, keyDigest: { in: digests } } });
       expect(buckets).toHaveLength(3);
       expect(new Set(buckets.map(({ keyDigest }) => Buffer.from(keyDigest).toString("hex"))).size).toBe(3);
       expect(buckets.find(({ schoolId }) => schoolId === first.school.id)).toMatchObject({
