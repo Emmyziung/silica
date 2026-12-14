@@ -88,10 +88,11 @@ export function ResultEditor({ data, termId, enrollmentId, timeZone, initialTime
     {notice && <Notice kind="success">{notice}</Notice>}
     {correction && <Notice>{correctionOpen ? "Correction requested" : "Correction window closed"}. {correction.reason}
       {correctionDeadline && <span>Deadline {formatDate(correctionDeadline, timeZone)} ({timeZone}).</span>}
+      {correctionOpen && !correctionDeadline && <span>Available while the term and enrollment are active.</span>}
     </Notice>}
     {conflict && <div className="staff-actions"><button className="staff-button staff-button-secondary" onClick={() => { setError(undefined); setDirty(false); router.refresh(); }}>Reload result</button></div>}
-    {(!publication || result?.status !== "PUBLISHED") && <section className="staff-panel staff-stack" aria-labelledby="marks-title">
-      <div><p className="staff-kicker">{rules.assessment.name}</p><h2 id="marks-title">Assessment marks</h2></div>
+    {(!publication || (result && result.status !== "PUBLISHED")) && <section className="staff-panel staff-stack" aria-labelledby="marks-title">
+      <div><p className="staff-kicker">{rules.assessment.name}</p><h2 id="marks-title">{publication ? "Working correction" : "Assessment marks"}</h2></div>
       {!creditCovered && <Notice>This student needs a term credit before marks can be entered. {admin ?
         <Link href="/staff/credits">Manage credits</Link> : "Ask your school administrator to allocate it."}</Notice>}
       {!cutoff && <Notice>The school administrator must set a score-entry cutoff.</Notice>}

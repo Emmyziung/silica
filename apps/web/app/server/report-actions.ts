@@ -14,6 +14,7 @@ function refreshReports(classId: string, enrollmentId?: string) {
   if (enrollmentId) revalidatePath(`/staff/classes/${classId}/students/${enrollmentId}`);
   else revalidatePath("/staff/classes/[classId]/students/[enrollmentId]", "page");
   revalidatePath("/staff/results", "layout");
+  revalidatePath("/staff");
 }
 
 export async function submitReport(termId: string, classId: string, enrollmentId: string, version: string) {

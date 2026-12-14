@@ -271,7 +271,8 @@ export async function setTeacherCutoff(termId: string, teacherEntryClosesAt: str
   return authorized("staff", "admin", async (api) => {
     if (!Number.isFinite(Date.parse(field(teacherEntryClosesAt, 40, "Entry cutoff")))) invalid("The entry cutoff is invalid.");
     await api.write(entryPath(uuid(termId)) + "/lifecycle", "PUT", { teacherEntryClosesAt });
-    revalidatePath("/staff/results");
+    revalidatePath("/staff/results", "layout");
+    revalidatePath("/staff");
   });
 }
 
@@ -287,6 +288,8 @@ export async function saveResult(termId: string, offeringId: string, enrollmentI
   return authorized("staff", "portal", async (api) => {
     if (!Number.isSafeInteger(revision) || revision < 0 || !Array.isArray(scores) || scores.length > 100) invalid("The marks are invalid.");
     const result = await api.write<Result>(resultPath(termId, offeringId, enrollmentId), "PUT", { revision, scores });
+    revalidatePath("/staff/results");
+    revalidatePath("/staff");
     revalidatePath("/staff/results/" + offeringId + "/" + enrollmentId);
     revalidatePath("/staff/classes/[classId]", "page");
     revalidatePath("/staff/classes/[classId]/students/[enrollmentId]", "page");
@@ -298,8 +301,23 @@ export async function transitionResult(termId: string, offeringId: string, enrol
   return authorized("staff", action === "publish" ? "admin" : "portal", async (api) => {
     if ((action !== "submit" && action !== "publish") || !Number.isSafeInteger(revision) || revision < 0) invalid("The result action is invalid.");
     await api.write(resultPath(termId, offeringId, enrollmentId) + "/" + action, "POST", { revision });
+    revalidatePath("/staff/results");
+    revalidatePath("/staff");
     revalidatePath("/staff/results/" + offeringId + "/" + enrollmentId);
     revalidatePath("/staff/results/" + offeringId);
+    revalidatePath("/staff/classes/[classId]", "page");
+    revalidatePath("/staff/classes/[classId]/students/[enrollmentId]", "page");
+  });
+}
+
+export async function requestResultCorrection(termId: string, offeringId: string, enrollmentId: string, revision: number, reason: string) {
+  return authorized("staff", "admin", async (api) => {
+    if (!Number.isSafeInteger(revision) || revision < 0) invalid("Reload the result before opening a correction.");
+    await api.write(resultPath(termId, offeringId, enrollmentId) + "/request-correction", "POST", {
+      revision, reason: field(reason, 500, "Reason").trim(),
+    });
+    revalidatePath("/staff/results", "layout");
+    revalidatePath("/staff");
     revalidatePath("/staff/classes/[classId]", "page");
     revalidatePath("/staff/classes/[classId]/students/[enrollmentId]", "page");
   });

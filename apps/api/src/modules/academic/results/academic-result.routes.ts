@@ -13,6 +13,7 @@ import { requireAcademicRecord } from "../academic-transaction.js";
 import { listAssignedContactClasses, listClassContacts, setClassContact } from "../students/academic-guardian.service.js";
 import { userEmailSchema } from "../../users/user-identity.schema.js";
 import { setElectiveParticipation } from "./academic-elective.service.js";
+import { listLateEntryCandidates } from "./academic-late-entry.js";
 import { createAcademicReportRouter } from "./academic-report.routes.js";
 import {
   createAcademicResultLifecycleRouter, resultEntryOfferingPath, resultEntryPath, resultEntryResultPath, resultEntryTermPath,
@@ -77,6 +78,12 @@ export function createAcademicResultRouter(authenticate: RequestHandler): Router
   router.get(offering + "/rules", async (request, response) => {
     response.json(successResponse(await academicResultRules(academicActor(request), academicIdSchema.parse(request.params.termId),
       academicIdSchema.parse(request.params.offeringId))));
+  });
+  router.get(offering + "/late-entry-candidates", requireRoles("SCHOOL_ADMIN"), async (request, response) => {
+    const page = pageSchema.parse(request.query);
+    const { records, total } = await listLateEntryCandidates(academicActor(request), academicIdSchema.parse(request.params.termId),
+      academicIdSchema.parse(request.params.offeringId), page);
+    response.json(listResponse(records, { ...page, total }));
   });
   router.get(result + "/workspace", async (request, response) => {
     const target = academicResultTargetSchema.parse(request.params);

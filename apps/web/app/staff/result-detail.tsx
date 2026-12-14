@@ -7,6 +7,8 @@ import { Notice, ResultStatus } from "./staff-ui";
 import { ResultEditor } from "./result-editor";
 import { resultHref } from "./result-navigation";
 import { resultTermContext } from "./result-term";
+import { ResultCorrectionForm } from "./result-correction-form";
+import { requestResultCorrection } from "../server/staff-actions";
 
 export async function ResultDetail({ offeringId, enrollmentId, selectedTerm }: { offeringId: string; enrollmentId: string; selectedTerm?: string | undefined }) {
   const { term, school, identity } = await resultTermContext(selectedTerm);
@@ -36,6 +38,11 @@ export async function ResultDetail({ offeringId, enrollmentId, selectedTerm }: {
         <h1>{studentName(data.row.student)}</h1><p>{data.row.student.admissionNumber} · {term.name}</p></div>
       <ResultStatus result={data.row.result} />
     </header>
+    {identity.role === "SCHOOL_ADMIN" && <ResultCorrectionForm
+      request={requestResultCorrection.bind(null, term.id, data.offering.id, enrollmentId)}
+      published={Boolean(data.publication)} revision={data.row.actions.correctionRevision} />}
+    {identity.role === "SCHOOL_ADMIN" && data.publication && !data.row.correction && data.row.actions.correctionBlocker &&
+      <Notice>{data.row.actions.correctionBlocker}</Notice>}
     {data.rules ? <ResultEditor key={term.id + "/" + enrollmentId} data={{ ...data, rules: data.rules }} termId={term.id} enrollmentId={enrollmentId}
       admin={identity.role === "SCHOOL_ADMIN"} timeZone={school.timezone} initialTime={Date.now()} /> :
       <Notice>Configure both assessment and grading rules before entering marks. {identity.role === "SCHOOL_ADMIN" &&

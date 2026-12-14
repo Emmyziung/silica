@@ -28,6 +28,9 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     await teacher("put", path).send({ revision: 0, scores: exam(65) }).expect(409);
     await admin("put", entry + "/lifecycle").send({ teacherEntryClosesAt: "2020-01-01T00:00:00Z" }).expect(409);
     await admin("put", entry + "/lifecycle").send({ teacherEntryClosesAt: new Date(Date.now() + 60 * 60_000).toISOString() }).expect(200);
+    await teacher("get", late.offeringPath + "/late-entry-candidates").expect(403);
+    await outsider("get", late.offeringPath + "/late-entry-candidates").expect(404);
+    expect((await admin("get", late.offeringPath + "/late-entry-candidates").expect(200)).body.meta.total).toBe(0);
     await teacher("put", path).send({ revision: 0, scores: exam(65) }).expect(201);
     expect((await admin("get", path + "/workspace").expect(200)).body.data).toMatchObject({
       result: null, officialPublication: null, actions: { canRequestCorrection: false, correctionRevision: null },
@@ -82,7 +85,12 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
 
     await teacher("put", path).send({ revision: 9, scores: exam(71) }).expect(409);
     await admin("put", late.path).send({ revision: 0, scores: exam(51) }).expect(409);
+    expect((await admin("get", late.offeringPath + "/late-entry-candidates").expect(200)).body.data)
+      .toMatchObject([{ enrollmentId: late.enrollmentId, hasDraft: false, creditCovered: true }]);
+    expect((await admin("get", late.path + "/workspace").expect(200)).body.data)
+      .toMatchObject({ result: null, actions: { canRequestCorrection: true, correctionRevision: 0 } });
     await admin("post", late.path + "/request-correction").send({ revision: 0, reason: "Enter late exam" }).expect(200);
+    expect((await admin("get", late.offeringPath + "/late-entry-candidates").expect(200)).body.meta.total).toBe(0);
     expect((await admin("get", entry + "/queue?kind=corrections").expect(200)).body.data).toEqual(expect.arrayContaining([
       expect.objectContaining({ enrollmentId: late.enrollmentId, result: null, correction: expect.objectContaining({ reason: "Enter late exam" }) }),
     ]));

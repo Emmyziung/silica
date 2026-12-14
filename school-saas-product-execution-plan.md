@@ -71,9 +71,9 @@ Checkpoint progress:
 Already present: subject submission, class-teacher send, admin rejection of selected subjects, teacher correction/resubmission, approval, publication, and parent viewing.
 
 - [x] Add staff subject-result, student-report, and correction queues with filters, counts, and active or closed term navigation.
-- [ ] Add the admin action for opening a targeted late-entry or correction case.
+- [x] Add admin late-entry candidates and a targeted late-entry or correction form.
 - [ ] Add post-publication correction screens while keeping the current official version visible.
-- [ ] Show correction deadlines, expired cases, and the reason for each correction.
+- [x] Show correction deadlines, expired cases, and the reason for each correction.
 - [ ] Add publication-history viewing and comparison between official versions.
 - [ ] Expose term-close blockers and guide the admin to unresolved reports.
 - [ ] Complete browser handling for stale revisions, missing credits, closed windows, and changed report versions.

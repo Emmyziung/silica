@@ -75,7 +75,8 @@ export async function ResultQueues({ search, base, term, admin, timezone }: {
         <div><strong>{studentName(row.student)}</strong><p>{row.offering.classroom.name} · {row.offering.subject.name} · {row.student.admissionNumber}</p>
           {"correction" in row && <><p>{row.correction.reason}</p>
             <p>{row.correction.expiresAt ? `Deadline ${formatDate(row.correction.expiresAt, timezone)} (${timezone})` :
-              row.correction.state === "RESOLVED" ? "Case resolved" : "Available during the active term"}</p></>}
+              row.correction.state === "RESOLVED" ? "Case resolved" :
+                row.correction.state === "EXPIRED" ? "The entry window has ended" : "Available while the term and enrollment are active"}</p></>}
         </div>
         <div className="staff-actions">
           {"correction" in row ? <span className="staff-tag">{correctionStates[row.correction.state]}</span> : <ResultStatus result={row} />}

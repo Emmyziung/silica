@@ -13,6 +13,8 @@ All scores keep using the offering's pinned assessment and grading rules. The st
 
 Rejecting a report returns only the selected subjects to draft. Their assigned teachers can see the reason and resubmit the marks during the permitted correction window. The assigned class teacher then sends the report again when class-teacher review applies. After the normal cutoff, an admin can also open a targeted late-entry case for an unfinished draft or missing result.
 
+In **Results → Class subjects**, open a roster and select **Late-entry candidates**. Open the student result, enter a reason, and open the case. Staff can track the case in **Results → Corrections**. The result workspace shows the reason and deadline, and the official result stays visible during a published-result correction.
+
 After publication, the same action opens a working copy. The last official version stays available until the correction is approved and published as a new version. The correction deadline is fixed when the first result for the term is published. It falls at midnight at the start of day eight of the next scheduled term, in the school's timezone. Corrections can continue after the original term closes. If a case reaches the deadline unfinished, its last official version remains in force.
 
 A mid-term transfer keeps the source result and creates a fresh draft from compatible scores. If the source has a published version, the transfer uses those published scores. A correction to the old enrollment changes only its own publication history.

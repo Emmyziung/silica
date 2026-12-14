@@ -4,20 +4,27 @@ import { pageData } from "../server/session";
 import { setParticipation } from "../server/staff-actions";
 import { ActionButton } from "./action-button";
 import { entryPath, studentName } from "./staff-api";
-import type { Offering, RosterRow } from "./staff-api";
+import type { Offering, RosterRow, Student } from "./staff-api";
 import { Notice, PageControls, ResultStatus } from "./staff-ui";
 import { resultHref } from "./result-navigation";
 import { resultTermContext } from "./result-term";
 
-export async function OfferingRoster({ offeringId, page, excluded, selectedTerm }: { offeringId: string; page: number; excluded: boolean; selectedTerm?: string | undefined }) {
+type Candidate = { enrollmentId: string; student: Student; hasDraft: boolean; creditCovered: boolean };
+
+export async function OfferingRoster({ offeringId, page, excluded, lateEntry, selectedTerm }: {
+  offeringId: string; page: number; excluded: boolean; lateEntry?: boolean; selectedTerm?: string | undefined;
+}) {
   const { identity, term } = await resultTermContext(selectedTerm);
   if (!term) return <Notice>Activate a term to open results.</Notice>;
+  const admin = identity.role === "SCHOOL_ADMIN";
+  const lateEntryAvailable = admin && term.status === "ACTIVE";
+  const showCandidates = lateEntry && lateEntryAvailable;
   const path = entryPath(term.id) + "/offerings/" + encodeURIComponent(offeringId);
   const rosterPath = path + "/roster" + (excluded ? "?participation=excluded" : "");
-  const [offering, roster] = await pageData("staff", () => Promise.all([
-    read<Offering>(path), list<RosterRow>(rosterPath, page),
+  const [offering, roster, candidates] = await pageData("staff", () => Promise.all([
+    read<Offering>(path), showCandidates ? null : list<RosterRow>(rosterPath, page),
+    showCandidates ? list<Candidate>(path + "/late-entry-candidates", page) : null,
   ]));
-  const admin = identity.role === "SCHOOL_ADMIN";
   const canChange = term.status === "ACTIVE" && (admin || offering.assignments.subjectTeacher);
   const href = "/staff/results/" + offering.id;
   return <div className="staff-stack staff-page">
@@ -25,12 +32,24 @@ export async function OfferingRoster({ offeringId, page, excluded, selectedTerm 
     <header className="staff-page-heading"><div><p className="staff-kicker">{offering.classroom.name} · {term.name}</p>
       <h1>{offering.subject.name}</h1><p>Select a student to open their result.</p></div></header>
     <section className="staff-panel staff-stack" aria-labelledby="roster-title">
-      <h2 id="roster-title">Class roster</h2>
-      {offering.optional && <div className="staff-actions" aria-label="Optional subject roster filter">
-        <Link prefetch={false} className="staff-button staff-button-secondary" aria-current={!excluded ? "page" : undefined} href={resultHref(href, term.id)}>Taking subject</Link>
-        <Link prefetch={false} className="staff-button staff-button-secondary" aria-current={excluded ? "page" : undefined} href={resultHref(href, term.id, { participation: "excluded" })}>Not taking subject</Link>
+      <h2 id="roster-title">{showCandidates ? "Late-entry candidates" : "Class roster"}</h2>
+      {(offering.optional || lateEntryAvailable) && <div className="staff-actions" aria-label="Roster view">
+        <Link prefetch={false} className="staff-button staff-button-secondary" aria-current={!excluded && !showCandidates ? "page" : undefined} href={resultHref(href, term.id)}>{offering.optional ? "Taking subject" : "Roster"}</Link>
+        {offering.optional && <Link prefetch={false} className="staff-button staff-button-secondary" aria-current={excluded && !showCandidates ? "page" : undefined}
+          href={resultHref(href, term.id, { participation: "excluded" })}>Not taking subject</Link>}
+        {lateEntryAvailable && <Link prefetch={false} className="staff-button staff-button-secondary" aria-current={showCandidates ? "page" : undefined}
+          href={resultHref(href, term.id, { participation: "late-entry" })}>Late-entry candidates</Link>}
       </div>}
-      {roster.data.length ? <ul className="staff-list">
+      {candidates && <>
+        {candidates.data.length ? <ul className="staff-list">{candidates.data.map(({ enrollmentId, student, hasDraft, creditCovered }) =>
+          <li className="staff-list-row" key={enrollmentId}>
+            <div><strong>{studentName(student)}</strong><p>{student.admissionNumber} · {hasDraft ? "Draft marks" : "No result"}{!creditCovered && " · Credit needed"}</p></div>
+            <Link prefetch={false} className="staff-button staff-button-secondary" href={resultHref(href + "/" + enrollmentId, term.id)}>Open student result</Link>
+          </li>)}</ul> : <Notice>{term.teacherEntryClosesAt && Date.now() >= Date.parse(term.teacherEntryClosesAt) ?
+          "No students on this roster need a late-entry case." : "Late-entry candidates become available after the normal entry cutoff."}</Notice>}
+        <PageControls {...candidates.meta} pageHref={(number) => resultHref(href, term.id, { participation: "late-entry", page: String(number) })} />
+      </>}
+      {roster && (roster.data.length ? <ul className="staff-list">
         {roster.data.map(({ enrollmentId, student, creditCovered, result }) => <li key={enrollmentId} className="staff-list-row">
           <div><strong>{studentName(student)}</strong><p>{student.admissionNumber}</p></div>
           <div className="staff-actions">
@@ -45,10 +64,10 @@ export async function OfferingRoster({ offeringId, page, excluded, selectedTerm 
                 invoke={setParticipation.bind(null, term.id, offering.id, enrollmentId, excluded)} />}
           </div>
         </li>)}
-      </ul> : <Notice>{excluded ? "No students have been taken off this subject roster." : "No students are on this subject roster."}</Notice>}
-      <PageControls {...roster.meta} pageHref={(number) => resultHref(href, term.id, {
+      </ul> : <Notice>{excluded ? "No students have been taken off this subject roster." : "No students are on this subject roster."}</Notice>)}
+      {roster && <PageControls {...roster.meta} pageHref={(number) => resultHref(href, term.id, {
         page: String(number), ...(excluded ? { participation: "excluded" } : {}),
-      })} />
+      })} />}
     </section>
   </div>;
 }
