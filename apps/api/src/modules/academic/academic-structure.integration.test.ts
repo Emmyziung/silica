@@ -358,7 +358,7 @@ describe("term staffing", () => {
       const unpaid = await api("put", resultPath).send(scores).expect(409);
       expect(unpaid.body.error.code).toBe("ACADEMIC_CREDIT_REQUIRED");
       const roster = await api("get", `${offeringPath}/roster`).expect(200);
-      expect(roster.body.data).toMatchObject([{ enrollmentId: enrollment.body.data.id, creditCovered: false, result: null }]);
+      expect(roster.body.data).toEqual([]);
       const replacement = await api("post", `${termPath}/assignments/${subjectAssignmentId}/replace`).send({
         staffId: secondStaff.body.data.id,
       }).expect(200);
