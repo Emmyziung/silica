@@ -7,6 +7,7 @@ import { AcademicPeriodRepository } from "../periods/academic-period.repository.
 import { reviewVersion } from "../results/academic-report-state.js";
 import { AcademicResultRepository } from "../results/academic-result.repository.js";
 import type { ResultActor } from "../results/academic-result-context.js";
+import { reportLogoImage } from "./report-card-branding.js";
 import { cardOrder, cardStudentFields, loadCardCandidates, readCardSettings } from "./report-card-candidates.js";
 import { cardReferenceSchema, cardSnapshotSchema, type CardClass, type CardComments, type CardSettings, type CardStudent } from "./report-card.schema.js";
 
@@ -133,11 +134,15 @@ export function listGuardianCards(actor: ResultActor, studentId: string) {
 }
 
 export function readGuardianCard(actor: ResultActor, studentId: string, enrollmentId: string) {
-  return withTenantTransaction(actor.schoolId, async (db) => issuedView(requireAcademicRecord(await db.academicReportCard.findFirst({
-    where: { schoolId: actor.schoolId, enrollmentId, enrollment: { studentId, student: {
-      guardianLink: { guardianUserId: actor.userId },
-    } } }, orderBy: { version: "desc" }, select: issuedFields,
-  }))), "RepeatableRead");
+  const { schoolId } = actor;
+  return withTenantTransaction(schoolId, async (db) => {
+    const card = issuedView(requireAcademicRecord(await db.academicReportCard.findFirst({
+      where: { schoolId, enrollmentId, enrollment: { studentId, student: { guardianLink: { guardianUserId: actor.userId } } } },
+      orderBy: { version: "desc" }, select: issuedFields,
+    })));
+    const { logoId } = card.snapshot.school;
+    return logoId ? { ...card, logo: await reportLogoImage(db, schoolId, logoId) } : card;
+  }, "RepeatableRead");
 }
 
 export function getCardSettings(actor: ResultActor) {

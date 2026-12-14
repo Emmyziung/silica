@@ -208,3 +208,15 @@
   overflow-wrap: anywhere;
 }
 .staff-comparison-table th { font-weight: 650; }
+
+@media print {
+  body:has([data-report-print]) { background: white; }
+  body:has([data-report-print]) :is(.staff-header, .staff-sidebar, .staff-skip-link) { display: none !important; }
+  body:has([data-report-print]) :is(.staff-shell, .staff-content, .staff-page) {
+    display: block;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+}

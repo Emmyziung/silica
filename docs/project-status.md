@@ -15,9 +15,9 @@ The ordered plan for the remaining work is [Silica Product Completion — Modula
 | Academic setup | The School setup readiness hub links to the academic calendar, assessment and grading schemes, term rules, classes, subjects, teacher assignments, and staff administration. The student workspace supports spreadsheet import, enrollment, transfer, withdrawal, and archival. New schools start without a placeholder class. | First-school onboarding and setup wizard. |
 | Credits | Manual grants in the backend and school-admin allocation/balance screens. A term credit covers a student's subjects and corrections. | Payments, invoices, subscriptions/packaging, automatic grants and platform reconciliation screens. |
 | Result entry | Subject-teacher roster, draft marks, server-calculated totals and grades, submission, cutoff and credit guidance, and stale-edit recovery. Results has term filters and counts for subject results, student reports, and corrections. | Bulk result entry and operational reporting. |
-| Review and release | Class-teacher review, direct-admin policy, rejection of selected subjects, targeted late entry, correction and resubmission, approval, publication, official version comparison, term-close blockers, and administrator audit history. | Printable report cards and exports. |
-| Result access | Parent portal for linked children and published subject results. | Student portal, richer term/history views, result notifications and printable/downloadable report cards. |
-| Reporting | Backend result/publication data can be retrieved. | Print layouts, PDFs, batch report cards, school branding and data exports. |
+| Review and release | Class-teacher review, direct-admin policy, rejection of selected subjects, targeted late entry, correction and resubmission, approval, publication, official version comparison, term-close blockers, and administrator audit history. | Server-generated PDF downloads. |
+| Result access | Parent portal for linked children with published subject results and current issued report cards. | Student portal, richer term/history views, result notifications, and PDF downloads. |
+| Reporting | Versioned report cards, single-student and class HTML printing, school branding, and CSV/XLSX results and roster exports. | HTML print layout acceptance and deterministic PDF generation. |
 | Product onboarding | Landing page and a preview of the intended sign-up journey. | Real school sign-up, platform review UI and first-school setup wizard. |
 
 ## Result workflow that is already built
@@ -49,7 +49,7 @@ The browser acceptance test resets only the disposable local `silica_test` datab
 
 ## What remains, in order
 
-1. Build report cards, printing and exports.
+1. Review the HTML report card and complete PDF downloads in Module 3.
 2. Build real school onboarding and the platform-admin portal.
 3. Add billing, payments, invoices and automatic credits.
 4. Add student access and result notifications.

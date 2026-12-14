@@ -17,13 +17,17 @@ const actions: Record<string, string> = {
   "academic.report_sent": "Report sent for approval",
   "academic.report_approved": "Report approved",
   "academic.report_rejected": "Report returned for correction",
+  "academic.report_cards_issued": "Report cards issued",
+  "academic.report_cards_prepared": "Class printout prepared",
+  "academic.report_card_branding_changed": "Report card branding changed",
+  "academic.report_card_data_exported": "Report card data exported",
   "academic.result_review_policy_changed": "Review policy changed",
   "academic.result_cutoff_changed": "Entry cutoff changed",
   "academic.credit_granted": "Credits granted",
   "academic.credit_activated": "Credit allocated",
   "academic.credit_released": "Credit released",
 };
-const entityTypes = ["RESULT", "ENROLLMENT", "TERM", "SCHOOL", "CREDIT_GRANT", "STUDENT"];
+const entityTypes = ["RESULT", "ENROLLMENT", "TERM", "SCHOOL", "CREDIT_GRANT", "STUDENT", "CLASS"];
 type Event = { id: string; actorUserId: string | null; occurredAt: string; action: string; entityType: string | null; entityId: string | null };
 type AuditSearch = { action?: string; entityType?: string; entityId?: string; from?: string; to?: string; page?: string; term?: string };
 

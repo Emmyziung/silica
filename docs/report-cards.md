@@ -1,0 +1,27 @@
+# Silica report cards
+
+Open **Results → Report cards**, then choose a term and class. The class list counts issued cards, complete published results, and students still waiting for marks. Select **Review card** to see the planned document and its issued history.
+
+## Issue and print cards
+
+1. Publish the student's applicable subjects through the regular Results workflow. Optional subjects explicitly excluded for the student are left off the card.
+2. Review the card and save any comments. Select **Issue report card** to create the official version, or **Issue ready cards** to issue the eligible class cards together.
+3. Select **View print layout** on an issued version for single-student printing. Select **Prepare class printout** on the class page for a batch. Each card begins on a new A4 page and may continue onto additional pages.
+
+Parents can open the current issued card for a linked child from their Results page. Assigned class teachers can print issued cards for their classes. These roles use the school's issued version. School administrators handle settings, comments, issuance, and data exports.
+
+After a correction, publish the corrected subject result and issue the replacement card. Earlier versions keep their own marks, student and school details, comments, layout version, and logo. A prepared class printout also keeps the same ordered versions when opened again.
+
+## School settings
+
+The card always includes the school and student names, admission number, class, session and term, published subject and component marks, grades, overall average, grading legend, issue date, and version. Use **Report card settings** to set the school contacts, logo, comment sections, signatories, and signature lines.
+
+Class positions are off by default. When enabled, Silica establishes a cohort from the active placements when it issues the first ranked class batch for that term. All members need complete published results. Ties share a position. An established cohort retains its membership and is reissued together when ranks change. Previous enrollments outside that cohort can have individual cards without positions. Older terms without a ranked release can still have unranked cards.
+
+Upload a single-frame PNG or JPEG no larger than 512 KB or 2048 × 2048 pixels. Silica decodes and normalizes it, removing image metadata. Removing a logo updates future cards and preserves the logos on earlier versions.
+
+## Class data exports
+
+In **Export class data**, choose CSV or XLSX for **Published results** or **Class roster**. Published results include the current official version of each published subject. The roster includes student names, admission numbers, class, session, term, and enrollment status. The XLSX format stores admission numbers as text, including leading zeroes.
+
+Academic audit history records cards issued, class printouts prepared, branding changes, and data exports. The HTML print layout is the approval checkpoint for server-generated PDF downloads.

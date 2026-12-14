@@ -1,0 +1,80 @@
+.document {
+  --card-ink: #18282b;
+  --card-subtle: #495b5d;
+  --card-rule: #bdc9c8;
+  --card-wash: #edf3f2;
+  background: #fff;
+  border: 1px solid var(--card-rule);
+  border-top: 5px solid #315852;
+  border-radius: 3px;
+  color: var(--card-ink);
+  font: 0.875rem/1.45 Arial, sans-serif;
+  margin-inline: auto;
+  max-width: 52rem;
+  overflow-wrap: anywhere;
+  padding: clamp(0.9rem, 4vw, 2.1rem);
+  width: 100%;
+}
+
+.document p, .document h2, .document h3, .document dl, .document dd, .document ul { margin: 0; }
+.heading { align-items: start; display: flex; flex-wrap: wrap; gap: 0.7rem 1rem; border-bottom: 1px solid var(--card-rule); padding-bottom: 0.85rem; }
+.logo { object-fit: contain; }
+.school { flex: 1 1 12rem; min-width: 0; color: var(--card-subtle); }
+.schoolName { color: var(--card-ink); font-weight: 700; font-size: 1.3rem; line-height: 1.2; margin-bottom: 0.18rem !important; }
+.documentInfo h2 { font-size: 1rem; line-height: 1.25; }
+.documentInfo p { color: var(--card-subtle); font-size: 0.8rem; }
+.documentInfo .preview { color: #6a4719; }
+.identity { display: flex; flex-wrap: wrap; gap: 0.65rem 1.4rem; padding: 0.8rem 0; }
+.identity div { flex: 1 1 6rem; min-width: 0; }
+.identity .student { flex: 2 1 10.5rem; }
+.identity dt, .summary dt, .comments dt { color: var(--card-subtle); font-size: 0.8rem; }
+.identity dd, .summary dd { font-weight: 700; }
+.marks { border-collapse: collapse; width: 100%; text-align: left; }
+.marks th, .marks td { border-bottom: 1px solid var(--card-rule); padding: 0.4rem 0.6rem; vertical-align: top; }
+.marks thead { background: var(--card-wash); }
+.marks thead th:first-child { width: 24%; }
+.marks th:nth-child(3), .marks td:nth-child(3) { text-align: right; width: 16%; }
+.marks th:last-child, .marks td:last-child { width: 15%; }
+.marks sup { color: var(--card-subtle); padding-left: 0.15em; }
+.components { list-style: none; padding: 0; }
+.components li { align-items: start; display: flex; justify-content: space-between; gap: 0.15rem 0.7rem; }
+.components li span + span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.total { font-weight: 700; font-variant-numeric: tabular-nums; }
+.summary { display: flex; gap: 0.75rem 2.5rem; padding: 0.65rem 0; border-bottom: 1px solid var(--card-rule); }
+.comments { display: grid; gap: 0.65rem; padding-top: 0.7rem; }
+.comments dd { white-space: pre-wrap; }
+.legend { margin-top: 0.85rem; font-size: 0.78rem; color: var(--card-subtle); }
+.legend h3 { font-size: 0.88rem; color: var(--card-ink); }
+.legend div + div { margin-top: 0.35rem; }
+.legend ul { display: flex; flex-wrap: wrap; column-gap: 0.8rem; list-style: none; padding: 0; }
+.signatures { display: flex; flex-wrap: wrap; gap: 0.85rem 2rem; margin-top: 1rem; color: var(--card-subtle); font-size: 0.8rem; }
+.signatures div { flex: 0 1 10rem; }
+.signatureLine { border-top: 1px solid var(--card-rule); margin-top: 0.8rem !important; font-size: 0.7rem; }
+.signatoryName { color: var(--card-ink); font-weight: 700; }
+.sheet { display: grid; gap: 1rem; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; }
+
+@media (max-width: 34rem) {
+  .marks th, .marks td { padding-inline: 0.3rem; }
+  .components li { display: grid; gap: 0; }
+  .components li + li { margin-top: 0.1rem; }
+}
+
+@page { size: A4; margin: 13mm 12mm; }
+@media print {
+  .toolbar { display: none !important; }
+  .sheet { display: block; }
+  .document {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+    font-size: 10pt;
+    print-color-adjust: exact;
+  }
+  .document + .document { break-before: page; }
+  .heading, .identity, .summary, .signatures, .legend div, .comments div { break-inside: avoid; }
+  .marks thead { display: table-header-group; }
+  .components li { display: flex; }
+  .marks th, .marks td { padding-inline: 0.5rem; }
+}

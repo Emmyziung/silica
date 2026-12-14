@@ -1,4 +1,5 @@
-import { Router, type RequestHandler } from "express";
+import { raw, Router, type RequestHandler } from "express";
+import { z } from "zod";
 import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { successResponse } from "../../../shared/http/api-response.js";
 import { createCsrfProtection } from "../../auth/csrf/csrf.middleware.js";
@@ -6,6 +7,8 @@ import { authenticatedCsrfBinding, tenantCsrfOrigin } from "../../auth/csrf/csrf
 import { requireRoles } from "../../auth/sessions/session.middleware.js";
 import { academicActor } from "../academic-context.js";
 import { academicIdSchema, emptyActionSchema } from "../academic.schema.js";
+import { readReportLogo, removeReportLogo, reportLogoSize, reportLogoTypes, saveReportLogo } from "./report-card-branding.js";
+import { readCardExport } from "./report-card-exports.js";
 import { cardClassSchema, cardCommentsSchema, cardIssueSchema, cardSettingsSchema, cardStudentSchema, cardVersionSchema } from "./report-card.schema.js";
 import {
   getCardSettings, issueCards, listCardClasses, prepareCardBatch, readCardBatch, readCardClass, readCardStudent,
@@ -28,10 +31,19 @@ export function createAcademicReportCardRouter(authenticate: RequestHandler) {
     response.json(successResponse(await getCardSettings(academicActor(request)))));
   router.put(path + "/settings", admin, csrf, requireJsonContentType, async (request, response) =>
     response.json(successResponse(await saveCardSettings(academicActor(request), cardSettingsSchema.parse(request.body)))));
+  router.put(path + "/settings/logo", admin, csrf, raw({ limit: reportLogoSize, type: reportLogoTypes, inflate: false }), async (request, response) =>
+    response.json(successResponse(await saveReportLogo(academicActor(request), request.body, request.get("content-type") ?? ""))));
+  router.delete(path + "/settings/logo", admin, csrf, async (request, response) =>
+    response.json(successResponse(await removeReportLogo(academicActor(request)))));
+  router.get(path + "/logos/:id", async (request, response) =>
+    response.json(successResponse(await readReportLogo(academicActor(request).schoolId, academicIdSchema.parse(request.params.id)))));
   router.get(classes, async (request, response) =>
     response.json(successResponse(await listCardClasses(academicActor(request), academicIdSchema.parse(request.params.termId)))));
   router.get(classroom, async (request, response) =>
     response.json(successResponse(await readCardClass(academicActor(request), cardClassSchema.parse(request.params)))));
+  router.get(classroom + "/exports/:kind", admin, async (request, response) =>
+    response.json(successResponse(await readCardExport(academicActor(request), cardClassSchema.parse(request.params),
+      z.enum(["results", "roster"]).parse(request.params.kind), z.enum(["csv", "xlsx"]).parse(request.query.format)))));
   router.get(student, async (request, response) =>
     response.json(successResponse(await readCardStudent(academicActor(request), cardStudentSchema.parse(request.params)))));
   router.get(student + "/versions/:version", async (request, response) =>

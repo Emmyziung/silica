@@ -3,6 +3,7 @@ export const academicAuditActions = [
   "academic.result_approved", "academic.result_published", "academic.result_correction_requested",
   "academic.report_sent", "academic.report_approved", "academic.report_rejected",
   "academic.report_cards_issued", "academic.report_cards_prepared",
+  "academic.report_card_branding_changed", "academic.report_card_data_exported",
   "academic.result_review_policy_changed", "academic.result_cutoff_changed",
   "academic.credit_granted", "academic.credit_activated", "academic.credit_released",
   "academic.scheme_created", "academic.scheme_changed", "academic.scheme_published", "academic.grading_configured",

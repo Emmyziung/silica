@@ -87,17 +87,19 @@ Already present: subject submission, class-teacher send, admin rejection of sele
 
 **Goal:** Published results become useful school documents, not only portal records.
 
-- [ ] Agree on the report-card content: school identity, student details, term, subjects, components, totals, grades, averages, positions, comments, signatures, and grading legend.
-- [ ] Decide which fields are configurable per school and which are fixed.
-- [ ] Build a print-friendly HTML report card first.
-- [ ] Add single-student and whole-class printing.
+- [x] Agree on report-card content, including optional comments, signatures, and class positions.
+- [x] Separate school settings from fixed academic and student fields.
+- [x] Build a print-friendly HTML report card from immutable issued versions.
+- [x] Add single-student and whole-class printing.
 - [ ] Generate deterministic PDFs only after the print layout is accepted.
-- [ ] Add school branding and logo upload with safe file validation.
-- [ ] Add CSV/XLSX exports for permitted result and roster data.
-- [ ] Protect unpublished information and enforce tenant/role access on every report and export.
+- [x] Add school branding and validated, versioned logo uploads.
+- [x] Add CSV/XLSX exports for permitted result and roster data.
+- [x] Protect unpublished information and enforce tenant and role access for HTML report cards and data exports.
 - [ ] Introduce object storage only if generated files or uploaded branding must persist outside the application server.
 
 **Done when:** A school can preview, print, download, and batch-generate accurate report cards from immutable published data.
+
+HTML report cards, printing, branding, and exports are available in **Results → Report cards**. Server-generated PDF downloads follow acceptance of the HTML layout. See the [report cards guide](docs/report-cards.md).
 
 ---
 

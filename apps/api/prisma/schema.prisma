@@ -167,6 +167,7 @@ model School {
   academicCreditActivations AcademicCreditActivation[]
   academicReviewPolicy     AcademicReviewPolicy?
   reportCardSettings       AcademicReportCardSettings?
+  reportCardLogos          AcademicReportCardLogo[]
 
   @@index([status])
   @@map("schools")
@@ -564,10 +565,26 @@ model AcademicReportReview {
 model AcademicReportCardSettings {
   schoolId String @id @map("school_id") @db.Uuid
   definition Json @db.JsonB
+  logoId String? @map("logo_id") @db.Uuid
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  logo AcademicReportCardLogo? @relation(fields: [schoolId, logoId], references: [schoolId, id], onDelete: Restrict)
 
   @@map("academic_report_card_settings")
+}
+
+model AcademicReportCardLogo {
+  schoolId String @map("school_id") @db.Uuid
+  id String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  digest String @db.VarChar(64)
+  png Bytes @db.ByteA
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  settings AcademicReportCardSettings[]
+
+  @@id([schoolId, id])
+  @@unique([schoolId, digest])
+  @@map("academic_report_card_logos")
 }
 
 model AcademicReportCardComments {

@@ -100,21 +100,22 @@ async function requestExpress<T>(context: Context, path: string, method: Method 
   }
   const cookie = [...context.jar].map(([name, value]) => name + "=" + encodeURIComponent(value)).join("; ");
   if (cookie) outgoing.set("cookie", cookie);
-  const json = body === undefined ? undefined : JSON.stringify(body);
-  if (json !== undefined && Buffer.byteLength(json) > 100 * 1024) {
+  const binary = body instanceof Blob ? body : undefined;
+  const payloadBody = binary ?? (body === undefined ? undefined : JSON.stringify(body));
+  if (typeof payloadBody === "string" && Buffer.byteLength(payloadBody) > 100 * 1024) {
     throw new PortalError(413, "PAYLOAD_TOO_LARGE", "The request is too large.");
   }
   if (method !== "GET") {
     outgoing.set("origin", context.origin);
     outgoing.set("sec-fetch-site", "same-origin");
-    outgoing.set("content-type", "application/json");
+    outgoing.set("content-type", binary?.type ?? "application/json");
     if (csrfToken) outgoing.set("x-csrf-token", csrfToken);
   }
 
   let response: Response;
   try {
     response = await fetch(url, { method, headers: outgoing, cache: "no-store", redirect: "manual",
-      ...(json === undefined ? {} : { body: json }), signal: AbortSignal.timeout(10_000) });
+      ...(payloadBody === undefined ? {} : { body: payloadBody }), signal: AbortSignal.timeout(10_000) });
   } catch {
     throw new PortalError(503, "STAFF_API_UNAVAILABLE", "The school service is unavailable.");
   }

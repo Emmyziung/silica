@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import sharp from "sharp";
 import { afterAll, describe, expect, it } from "vitest";
 import { disconnectDatabase } from "../../../infrastructure/database/lifecycle.js";
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
@@ -46,6 +47,10 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
     await reviewReport(classTeacher, reportPath(entry, first), "send");
     await reviewReport(admin, reportPath(entry, first), "approve");
     expect((await admin("get", student).expect(200)).body.data.candidate.snapshot).toBeNull();
+    const resultsExport = classroom + "/exports/results?format=csv";
+    expect((await admin("get", resultsExport).expect(200)).body.data.rows).toEqual([]);
+    await classTeacher("get", classroom + "/exports/roster?format=xlsx").expect(403);
+    await outsider("get", resultsExport).expect(404);
     await admin("post", "/terms").send({
       name: "Next term", academicSessionId, startsOn: `${nextYear}-01-10`, endsOn: `${nextYear}-04-05`,
     }).expect(201);
@@ -53,6 +58,10 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
       where: { id: termId }, data: { teacherEntryClosesAt: new Date(0) },
     }));
     await admin("post", first.path + "/publish").send({ revision: 3 }).expect(200);
+    expect((await admin("get", resultsExport).expect(200)).body.data.rows).toMatchObject([[
+      "JSS 1A", "Fixture", "", "Student", "JSS 1A", "Lifecycle session", "First Term", "English",
+      "Exam 72/100", 72, "Pass", 1, expect.any(String),
+    ]]);
 
     const originalPreview = (await admin("get", student).expect(200)).body.data.candidate.preview;
     await admin("put", student + "/comments").send({ teacher: "Good work", principal: "Keep reading" }).expect(200);
@@ -83,6 +92,16 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
     const secondEnrollment = (await admin("post", termPath + "/enrollments").send({ studentId: secondId, classId: first.classId }).expect(201)).body.data.id;
     const second = { enrollmentId: secondEnrollment, classId: first.classId };
     const secondPath = first.offeringPath + "/results/" + secondEnrollment;
+    const samplePng = await sharp({ create: { width: 48, height: 36, channels: 3, background: "#315852" } }).png().toBuffer();
+    await admin("put", settings + "/logo").set("content-type", "image/jpeg").send(samplePng).expect(400);
+    await admin("put", settings + "/logo").set("content-type", "image/png").send(Buffer.from("not an image")).expect(400);
+    await admin("put", settings + "/logo").set("content-type", "image/svg+xml").send("<svg></svg>").expect(415);
+    await admin("put", settings + "/logo").set("content-type", "image/png").send(Buffer.alloc(512 * 1024 + 1)).expect(413);
+    await classTeacher("put", settings + "/logo").set("content-type", "image/png").send(samplePng).expect(403);
+    const uploaded = await admin("put", settings + "/logo").set("content-type", "image/png").send(samplePng).expect(200);
+    const { logoId } = uploaded.body.data;
+    expect((await admin("put", settings + "/logo").set("content-type", "image/png").send(samplePng).expect(200)).body.data.logoId).toBe(logoId);
+    await outsider("get", "/report-cards/logos/" + logoId).expect(404);
     await admin("put", `${entry}/offerings/${music}/roster/${secondEnrollment}/participation`).send({ included: false }).expect(200);
     await platform("post", `/schools/${school.id}${termPath}/credit-grants`).send({ paymentReference: randomUUID(), quantity: 1 }).expect(201);
     await admin("put", termPath + "/credits/students/" + secondId).send({}).expect(200);
@@ -103,6 +122,14 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
     const batchPath = "/report-cards/batches/" + batchId;
     const priorBatch = (await admin("get", batchPath).expect(200)).body.data;
     expect(priorBatch.cards.map(({ snapshot }: typeof version1) => snapshot.position)).toEqual([{ rank: 1, size: 2 }, { rank: 1, size: 2 }]);
+    expect(priorBatch.cards.map(({ snapshot }: typeof version1) => snapshot.school.logoId)).toEqual([logoId, logoId]);
+    const brandedParent = await guardian("get", parentCards + "/" + first.enrollmentId).expect(200);
+    expect(brandedParent.body.data.logo).toMatch(/^data:image\/png;base64,/u);
+    await admin("delete", settings + "/logo").expect(200);
+    expect((await guardian("get", parentCards + "/" + first.enrollmentId).expect(200)).body.data.logo).toBe(brandedParent.body.data.logo);
+    const roster = await admin("get", classroom + "/exports/roster?format=xlsx").expect(200);
+    expect(roster.body.data.rows[0][0]).toBe("002");
+    expect(roster.body.data.columns).not.toContain("Parent email");
     await outsider("get", batchPath).expect(404);
     await teacher("get", batchPath).expect(403);
 

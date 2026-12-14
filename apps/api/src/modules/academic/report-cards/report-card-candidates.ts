@@ -8,8 +8,8 @@ export const cardStudentFields = { firstName: true, middleName: true, lastName: 
 export const cardOrder = [{ student: { lastName: "asc" as const } }, { student: { firstName: "asc" as const } }, { id: "asc" as const }];
 
 export async function readCardSettings(db: TenantTransaction, schoolId: string) {
-  const record = await db.academicReportCardSettings.findUnique({ where: { schoolId }, select: { definition: true } });
-  return record ? cardSettingsSchema.parse(record.definition) : defaultCardSettings;
+  const record = await db.academicReportCardSettings.findUnique({ where: { schoolId }, select: { definition: true, logoId: true } });
+  return { ...(record ? cardSettingsSchema.parse(record.definition) : defaultCardSettings), logoId: record?.logoId ?? null };
 }
 
 export async function loadCardCandidates(db: TenantTransaction, schoolId: string, { termId, classId }: CardClass) {
@@ -79,7 +79,7 @@ export async function loadCardCandidates(db: TenantTransaction, schoolId: string
     const comments = enrollment.reportCardComments ?? { teacher: "", principal: "" };
     const snapshot: CardSnapshot | null = !missingSubjects.length && subjects.length ? {
       templateVersion: 1,
-      school: { ...schoolLabel, address: settings.address, contact: settings.contact, logoId: null },
+      school: { ...schoolLabel, address: settings.address, contact: settings.contact, logoId: settings.logoId },
       student: enrollment.student, classroom: className, term: period.name, session: period.session.name, subjects,
       averageHundredths: Math.round(subjects.reduce((sum, subject) => sum + subject.totalHundredths, 0) / subjects.length),
       position: null,
