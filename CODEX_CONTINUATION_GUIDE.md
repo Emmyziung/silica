@@ -257,10 +257,12 @@ and databases are provisioned.
    transfer, withdrawal, and archival. Platform operators issue term credit
    grants through the existing platform API. School administrators allocate
    those credits in the browser.
-2. Continue with Module 2 in `school-saas-product-execution-plan.md`. The next
-   product work covers result and correction queues, late entry, and
-   publication history.
-3. Keep the external controls in `AUTH_PRODUCTION_READINESS.md` open until
+2. Module 2 is complete. Results includes staff work queues, targeted late
+   entry, corrections, publication history and comparison, term closure
+   blockers, and academic audit history. See `docs/result-lifecycle.md`.
+3. Continue with Module 3 in `school-saas-product-execution-plan.md`. It covers
+   report-card content, printing, and exports from official publications.
+4. Keep the external controls in `AUTH_PRODUCTION_READINESS.md` open until
    deployment evidence, backup restoration, monitoring, and independent
    security testing exist.
 

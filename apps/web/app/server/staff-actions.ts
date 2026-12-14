@@ -289,6 +289,8 @@ export async function saveResult(termId: string, offeringId: string, enrollmentI
     if (!Number.isSafeInteger(revision) || revision < 0 || !Array.isArray(scores) || scores.length > 100) invalid("The marks are invalid.");
     const result = await api.write<Result>(resultPath(termId, offeringId, enrollmentId), "PUT", { revision, scores });
     revalidatePath("/staff/results");
+    revalidatePath("/staff/results/close-blockers");
+    revalidatePath("/staff/results/audit");
     revalidatePath("/staff");
     revalidatePath("/staff/results/" + offeringId + "/" + enrollmentId);
     revalidatePath("/staff/classes/[classId]", "page");
@@ -300,13 +302,17 @@ export async function saveResult(termId: string, offeringId: string, enrollmentI
 export async function transitionResult(termId: string, offeringId: string, enrollmentId: string, action: "submit" | "publish", revision: number) {
   return authorized("staff", action === "publish" ? "admin" : "portal", async (api) => {
     if ((action !== "submit" && action !== "publish") || !Number.isSafeInteger(revision) || revision < 0) invalid("The result action is invalid.");
-    await api.write(resultPath(termId, offeringId, enrollmentId) + "/" + action, "POST", { revision });
+    const result = await api.write<Result>(resultPath(termId, offeringId, enrollmentId) + "/" + action, "POST", { revision });
     revalidatePath("/staff/results");
+    revalidatePath("/staff/results/close-blockers");
+    revalidatePath("/staff/results/audit");
     revalidatePath("/staff");
     revalidatePath("/staff/results/" + offeringId + "/" + enrollmentId);
+    if (action === "publish") revalidatePath("/staff/results/" + offeringId + "/" + enrollmentId + "/history");
     revalidatePath("/staff/results/" + offeringId);
     revalidatePath("/staff/classes/[classId]", "page");
     revalidatePath("/staff/classes/[classId]/students/[enrollmentId]", "page");
+    return result;
   });
 }
 

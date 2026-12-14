@@ -6,6 +6,7 @@ import { useState } from "react";
 import { transitionAcademicTerm } from "../../../server/staff-actions";
 import { returnToSignIn, type PortalFailure } from "../../../server/portal-errors";
 import type { AcademicSession, Term } from "../../staff-api";
+import { resultHref } from "../../result-navigation";
 import { ErrorNotice, Notice } from "../../staff-ui";
 import styles from "./calendar.module.css";
 import { PeriodForm } from "./period-form";
@@ -27,6 +28,7 @@ export function AcademicCalendar({ sessions, terms, activeTermId }: {
   const [editor, setEditor] = useState<string>();
   const [busyTerm, setBusyTerm] = useState<string>();
   const [failure, setFailure] = useState<PortalFailure | Error>();
+  const [blockedTerm, setBlockedTerm] = useState<string>();
   const [message, setMessage] = useState("");
 
   function saved(kind: "session" | "term", name: string) {
@@ -41,6 +43,7 @@ export function AcademicCalendar({ sessions, terms, activeTermId }: {
       `Close ${term.name}? Its academic setup will become read-only. This cannot be undone.`);
     if (!confirmed) return;
     setBusyTerm(term.id);
+    setBlockedTerm(undefined);
     setFailure(undefined);
     setMessage("");
     try {
@@ -48,6 +51,7 @@ export function AcademicCalendar({ sessions, terms, activeTermId }: {
       if (!result.ok) {
         returnToSignIn(result.error);
         setFailure(result.error);
+        if (result.error.code === "ACADEMIC_TERM_CLOSE_BLOCKED") setBlockedTerm(term.id);
         return;
       }
       setMessage(action === "activate" ? `${term.name} is now active.` : `${term.name} has been closed.`);
@@ -68,8 +72,8 @@ export function AcademicCalendar({ sessions, terms, activeTermId }: {
     </header>
 
     <ErrorNotice error={failure} />
-    {failure && "code" in failure && failure.code === "ACADEMIC_TERM_CLOSE_BLOCKED" &&
-      <Link className="staff-button staff-button-secondary" prefetch={false} href="/staff/results">Open Results</Link>}
+    {failure && blockedTerm && <Link className="staff-button staff-button-secondary" prefetch={false}
+      href={resultHref("/staff/results/close-blockers", blockedTerm)}>See unresolved reports</Link>}
     {message && <Notice kind="success">{message}</Notice>}
     {editor === "new-session" && <PeriodForm kind="session" onCancel={() => setEditor(undefined)}
       onSaved={(record) => saved("session", record.name)} />}

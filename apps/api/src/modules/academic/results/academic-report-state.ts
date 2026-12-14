@@ -59,12 +59,15 @@ export function academicReport(enrollment: Enrollment, offerings: ReportOffering
 export type AcademicReport = ReturnType<typeof academicReport>;
 
 export async function loadAcademicReports(
-  db: TenantTransaction, schoolId: string, termId: string, scope: { classId?: string; classIds?: string[]; enrollmentId?: string } = {},
+  db: TenantTransaction, schoolId: string, termId: string, scope: {
+    classId?: string; classIds?: string[]; enrollmentId?: string; enrollmentIds?: string[];
+  } = {},
 ) {
   const classId = scope.classId ?? (scope.classIds ? { in: scope.classIds } : undefined);
+  const enrollmentId = scope.enrollmentId ?? (scope.enrollmentIds ? { in: scope.enrollmentIds } : undefined);
   const where = { schoolId, termId, ...(classId === undefined ? {} : { classId }) };
   const enrollments = await db.academicEnrollment.findMany({
-      where: { ...where, ...(scope.enrollmentId ? { id: scope.enrollmentId } : {}) },
+      where: { ...where, ...(enrollmentId ? { id: enrollmentId } : {}) },
       select: enrollmentFields,
       orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }, { id: "asc" }],
   });

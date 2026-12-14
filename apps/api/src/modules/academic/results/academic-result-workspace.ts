@@ -53,6 +53,7 @@ export function readResultWorkspace(actor: ResultActor, { termId, offeringId, en
     const canPublish = admin && canRead && current?.status === "APPROVED";
     const [report] = canPublish ? await loadAcademicReports(db, schoolId, termId, reviewScope) : [];
     let publicationBlocker: string | null = null;
+    let needsNextTerm = false;
     if (canPublish) {
       publicationBlocker = blocker(() => requireResultWorkflowWindow(term, scope, now));
       if (!publicationBlocker && !scope.published && regularEntryOpen(term, now)) {
@@ -62,6 +63,7 @@ export function readResultWorkspace(actor: ResultActor, { termId, offeringId, en
         publicationBlocker = "Approve the complete student report before publishing.";
       }
       if (!publicationBlocker && !term.resultCorrectionsCloseAt && !await periods.nextTermCorrectionDeadline(term.endsOn)) {
+        needsNextTerm = true;
         publicationBlocker = "Schedule the next academic term before publishing results.";
       }
     }
@@ -76,7 +78,7 @@ export function readResultWorkspace(actor: ResultActor, { termId, offeringId, en
         canEdit: offering.assignments.subjectTeacher && creditCovered && entryBlocker === null,
         canSubmit: offering.assignments.subjectTeacher && current?.status === "DRAFT",
         canRequestCorrection: admin && correctionBlocker === null,
-        canPublish, entryBlocker, correctionBlocker, publicationBlocker,
+        canPublish, entryBlocker, correctionBlocker, publicationBlocker, needsNextTerm,
         correctionRevision: admin && correctionBlocker === null ? current?.revision ?? 0 : null,
       },
     };

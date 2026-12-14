@@ -91,6 +91,7 @@ test("the result workflow works from staff entry through the parent portal", asy
     await admin.setViewportSize({ width: 1440, height: 900 });
 
     await admin.getByRole("link", { name: "Results" }).click();
+    await admin.getByRole("link", { name: "Class subjects" }).click();
     await admin.getByLabel("Cutoff date and time (your device time)").fill(futureLocalDateTime());
     await admin.getByRole("button", { name: "Save cutoff" }).click();
     await expect(admin.getByText("Cutoff saved.")).toBeVisible();
@@ -100,6 +101,7 @@ test("the result workflow works from staff entry through the parent portal", asy
   const teacher = await teacherContext.newPage();
   await test.step("subject teacher saves and submits complete marks", async () => {
     await signInStaff(teacher, accounts.subjectTeacher);
+    await teacher.getByRole("link", { name: "Class subjects" }).click();
     await teacher.getByRole("link", { name: "Open JSS 1A Mathematics" }).click();
     await teacher.getByRole("link", { name: "Open result for Demo Student" }).click();
     await teacher.getByLabel(/^Classwork/u).fill("32");

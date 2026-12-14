@@ -32,9 +32,11 @@ export async function ClassStudentResults({ classId, enrollmentId, selectedTerm 
     <div className="class-review-actions">
       <span className="staff-tag">{reportStatusLabel[status]}</span>
       {canSend && <ActionButton invoke={submitReport.bind(null, term.id, classId, enrollmentId, version)}
-        label="Send to admin" pendingLabel="Sending…" className={buttonVariants()} />}
+        label="Send to admin" pendingLabel="Sending…" className={buttonVariants()} reviewVersion={version} />}
       {canApprove && <ActionButton invoke={approveReport.bind(null, term.id, classId, enrollmentId, version)}
-        label="Approve report" pendingLabel="Approving…" className={buttonVariants()} />}
+        label="Approve report" pendingLabel="Approving…" className={buttonVariants()} reviewVersion={version} />}
+      {admin && <Link className={buttonVariants({ variant: "outline" })} href={resultHref("/staff/results/audit", term.id,
+        { entityType: "ENROLLMENT", entityId: enrollmentId })}>Report audit history</Link>}
     </div>
     {!admin && status === "COLLECTING" && <Notice>
       {submittedCount} of {subjectCount} subjects have submitted marks. You can send the report when they are all in.
@@ -63,6 +65,6 @@ export async function ClassStudentResults({ classId, enrollmentId, selectedTerm 
         </TableBody>
       </Table>
     </div>
-    {canApprove && <ReportRejectionForm reject={reject} subjects={subjects} />}
+    {canApprove && <ReportRejectionForm reject={reject} subjects={subjects} version={version} />}
   </div>;
 }

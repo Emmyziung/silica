@@ -60,6 +60,14 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     await admin("post", path + "/publish").send({ revision: 5 }).expect(409);
     const blockedClose = await admin("post", termPath + "/close").send({}).expect(409);
     expect(blockedClose.body.error.code).toBe("ACADEMIC_TERM_CLOSE_BLOCKED");
+    const closeBlockers = await admin("get", termPath + "/close-blockers").expect(200);
+    expect(closeBlockers.body).toMatchObject({
+      data: [{ enrollmentId: first.enrollmentId, reportVisible: true, subjects: [{ offeringId: first.offeringId, nextAction: "PUBLISH" }] }],
+      meta: { total: 1 },
+    });
+    expect(closeBlockers.body.data[0].subjects[0]).not.toHaveProperty("scores");
+    await teacher("get", termPath + "/close-blockers").expect(403);
+    await outsider("get", termPath + "/close-blockers").expect(404);
     await admin("put", policy).send({ classReviewRequired: false }).expect(200);
     expect((await outsider("get", policy).expect(200)).body.data.classReviewRequired).toBe(true);
 
@@ -76,6 +84,9 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     await reviewReport(classTeacher, report, "send");
     const version = (await admin("get", report).expect(200)).body.data.version;
     await admin("post", report + "/reject").send({ version, reason: "Confirm the exam mark", offeringIds: [first.offeringId] }).expect(200);
+    expect((await admin("get", termPath + "/close-blockers").expect(200)).body.data).toMatchObject([
+      { enrollmentId: first.enrollmentId, subjects: [{ nextAction: "RETURNED" }] },
+    ]);
     expect((await teacher("get", path).expect(200)).body.data).toMatchObject({ status: "DRAFT", revision: 7, correction: { reason: "Confirm the exam mark" } });
     expect((await teacher("post", path + "/submit").send({ revision: 7 }).expect(200)).body.data.classReviewRequired).toBe(false);
     const unnecessarySignOff = await classTeacher("post", report + "/send")
@@ -105,6 +116,8 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     await admin("post", late.path + "/submit").send({ revision: 1 }).expect(200);
     await reviewReport(admin, reportPath(entry, late), "approve");
     await admin("post", path + "/publish").send({ revision: 9 }).expect(409);
+    expect((await admin("get", path + "/workspace").expect(200)).body.data.actions)
+      .toMatchObject({ needsNextTerm: true, publicationBlocker: "Schedule the next academic term before publishing results." });
     const next = await admin("post", "/terms").send({
       name: "Second Term", startsOn: `${nextYear}-01-10`, endsOn: `${nextYear}-04-05`, academicSessionId,
     }).expect(201);
@@ -127,6 +140,7 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     expect(await withTenantTransaction(school.id, (db) => db.academicResult.findFirst({
       where: { enrollmentId: moved.body.data.id, offeringId: late.offeringId },
     }))).toMatchObject({ status: "DRAFT", scores: exam(70) });
+    expect((await admin("get", termPath + "/close-blockers").expect(200)).body.meta.total).toBe(0);
     await admin("post", termPath + "/close").send({}).expect(200);
     await admin("post", `/terms/${next.body.data.id}/activate`).send({}).expect(200);
     expect((await teacher("get", "/result-entry/terms").expect(200)).body.data).toMatchObject([{ id: termId, status: "CLOSED" }]);

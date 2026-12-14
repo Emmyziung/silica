@@ -37,7 +37,7 @@ export type CreditBalance = { purchased: number; activated: number; used: number
 export type Score = { componentKey: string; score: number };
 export type Publication = { version: number; publishedAt: string; scores: Score[]; total: number; grade: string };
 export type Result = {
-  revision: number; scores: Score[]; total: number | null; grade: string | null;
+  id: string; revision: number; scores: Score[]; total: number | null; grade: string | null;
   status: "DRAFT" | "SUBMITTED" | "APPROVED" | "PUBLISHED";
   classReviewRequired: boolean | null; classSignedOffAt: string | null;
   calculationStatus: "COMPLETE" | "INCOMPLETE";
@@ -51,7 +51,8 @@ export type ResultWorkspace = RosterRow & {
   offering: Offering; enrollmentEnded: boolean; officialPublication: Result["officialPublication"];
   actions: {
     canEdit: boolean; canSubmit: boolean; canRequestCorrection: boolean; canPublish: boolean;
-    entryBlocker: string | null; correctionBlocker: string | null; publicationBlocker: string | null; correctionRevision: number | null;
+    entryBlocker: string | null; correctionBlocker: string | null; publicationBlocker: string | null;
+    correctionRevision: number | null; needsNextTerm: boolean;
   };
 };
 export type AssessmentComponent = { key: string; name: string; maximum: number };

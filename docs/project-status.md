@@ -12,10 +12,10 @@ The ordered plan for the remaining work is [Silica Product Completion — Modula
 | --- | --- | --- |
 | Foundation and tenancy | Express API, PostgreSQL, Prisma migrations, restricted runtime roles, RLS, school resolution, audit records, request IDs, validation and rate limits. | Production hosting, monitoring, backup restoration and external security verification. |
 | Authentication | Registration/activation APIs, password login, sessions, CSRF, school-admin MFA, platform-admin passkeys, recovery, invitations, role changes and suspension. Staff and parent sign-in/activation/reset screens exist. | Public school-registration UI, platform-admin UI, account/security settings UI and deployed authentication gates. |
-| Academic setup | Backend support for sessions, terms, classes, subjects, staff, assignments, students, enrollment, transfers, withdrawals, assessment schemes and grading schemes. Web screens cover a School setup readiness hub, classes, subjects, teachers, assignments, students, spreadsheet student import and enrollment. New schools remain empty until an administrator creates their real classes. | Browser controls for sessions/terms, assessment/grading configuration, transfers, withdrawals, archives and full staff-user administration. |
+| Academic setup | The School setup readiness hub links to the academic calendar, assessment and grading schemes, term rules, classes, subjects, teacher assignments, and staff administration. The student workspace supports spreadsheet import, enrollment, transfer, withdrawal, and archival. New schools start without a placeholder class. | First-school onboarding and setup wizard. |
 | Credits | Manual grants in the backend and school-admin allocation/balance screens. A term credit covers a student's subjects and corrections. | Payments, invoices, subscriptions/packaging, automatic grants and platform reconciliation screens. |
-| Result entry | Subject-teacher roster, draft marks, server-calculated totals/grades, submission, cutoff handling, revision conflicts and credit enforcement. | Bulk result entry and larger operational queues/dashboards. |
-| Review and release | Class-teacher report review/send, direct-admin policy, admin rejection of selected subjects, correction/resubmission, approval, bulk approval support, publication and immutable publication history. | Browser queue for corrections, targeted late entry, post-publication correction/version comparison, term-close guidance and admin audit views. |
+| Result entry | Subject-teacher roster, draft marks, server-calculated totals and grades, submission, cutoff and credit guidance, and stale-edit recovery. Results has term filters and counts for subject results, student reports, and corrections. | Bulk result entry and operational reporting. |
+| Review and release | Class-teacher review, direct-admin policy, rejection of selected subjects, targeted late entry, correction and resubmission, approval, publication, official version comparison, term-close blockers, and administrator audit history. | Printable report cards and exports. |
 | Result access | Parent portal for linked children and published subject results. | Student portal, richer term/history views, result notifications and printable/downloadable report cards. |
 | Reporting | Backend result/publication data can be retrieved. | Print layouts, PDFs, batch report cards, school branding and data exports. |
 | Product onboarding | Landing page and a preview of the intended sign-up journey. | Real school sign-up, platform review UI and first-school setup wizard. |
@@ -36,7 +36,7 @@ Subject teacher saves and submits marks
 → linked parent views the published result
 ```
 
-The backend also supports targeted late-entry cases and corrections after publication. Those rules preserve the last official version and can create a later official version, but the complete browser workflow for opening and managing those cases is still outstanding.
+School administrators can open a targeted late-entry case from **Results → Class subjects** or a correction from a published result. A correction uses a working copy while the parent sees the current official version. When the administrator publishes the correction, the parent sees the new official version. Staff can compare official versions in **Publication history** and track reasons and deadlines in **Results → Corrections**. Administrators can open the unresolved reports from a term closure error and review academic events in **Results → Audit history**. See the [result lifecycle guide](result-lifecycle.md).
 
 ## What is in the repository
 
@@ -49,20 +49,21 @@ The browser acceptance test resets only the disposable local `silica_test` datab
 
 ## What remains, in order
 
-1. Complete correction, publication-history and result-lifecycle screens.
-2. Build report cards, printing and exports.
-3. Build real school onboarding and the platform-admin portal.
-4. Add billing, payments, invoices and automatic credits.
-5. Add student access and result notifications.
-6. Add bulk result entry and justified scale features.
-7. Complete production operations, security evidence and backup restoration.
-8. Run a controlled pilot before launch.
+1. Build report cards, printing and exports.
+2. Build real school onboarding and the platform-admin portal.
+3. Add billing, payments, invoices and automatic credits.
+4. Add student access and result notifications.
+5. Add bulk result entry and justified scale features.
+6. Complete production operations, security evidence and backup restoration.
+7. Run a controlled pilot before launch.
 
 Module 1 is complete. New schools start without a placeholder class. In **School setup**, administrators can manage academic sessions and terms, and the calendar links to Results when unresolved reports block term closure. **Grading** manages published schemes and editable drafts. **Term rules** applies school defaults and advanced overrides and previews effective rules by class and subject. **Users** manages administrator and teacher invitations, role changes, and suspension with password and MFA verification for sensitive actions. On **Students**, administrators can transfer or withdraw students and archive profiles after their current placements end.
 
 The readiness hub updates after setup changes and links to the relevant controls. The existing credit flow requires a platform operator to grant credits through the platform API. The school administrator then allocates those credits in **Manage credits**.
 
 Module 1 verification passed web and API typechecks and builds, 177 API tests, 95 standard PostgreSQL integration tests, and 11 tests on the disposable result-entry database. Both local migration targets reported 31 applied migrations. On a fresh disposable PostgreSQL database, Chrome verified the empty-school state, calendar setup, scheme creation and publication, term defaults, and the change from the zero-credit blocker to all six areas ready after an operator grant and school-side allocation. Separate render and Chrome checks covered closed-term grading, teacher access, term closure, form focus, and mobile layout.
+
+Module 2 verification passed web and API builds and typechecks, 177 API tests, 95 standard PostgreSQL integration tests, and 11 disposable result-entry tests. A native Chrome smoke test on disposable PostgreSQL covered credit recovery, stale marks and report versions, rejection and resubmission, term closure and late entry, closed-term republication, version comparison, audit history, and correction expiry. The result-entry integration suite verified that a linked parent sees the current official version during correction and the replacement after publication.
 
 These steps and their completion gates are defined in the [product execution plan](../school-saas-product-execution-plan.md).
 

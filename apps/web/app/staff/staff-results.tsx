@@ -36,6 +36,9 @@ export async function StaffResults({ search, base }: { search: ResultsSearch; ba
           href={resultHref(base, term.id)}>Work queues</Link>
         <Link prefetch={false} className="staff-button staff-button-secondary" aria-current={subjectsView ? "page" : undefined}
           href={resultHref(base, term.id, { view: "subjects" })}>Class subjects</Link>
+        {admin && term.status === "ACTIVE" && <Link prefetch={false} className="staff-button staff-button-secondary"
+          href={resultHref("/staff/results/close-blockers", term.id)}>Term closure blockers</Link>}
+        {admin && <Link prefetch={false} className="staff-button staff-button-secondary" href={resultHref("/staff/results/audit", term.id)}>Audit history</Link>}
       </nav>
       {subjectsView ? <ClassSubjects search={search} base={base} term={term} school={school} admin={admin} /> :
         <ResultQueues search={search} base={base} term={term} admin={admin} timezone={school.timezone} />}

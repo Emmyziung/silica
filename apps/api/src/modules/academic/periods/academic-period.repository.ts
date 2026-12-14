@@ -1,4 +1,5 @@
 import type { AcademicTermStatus } from "../../../generated/prisma/enums.js";
+import type { Prisma } from "../../../generated/prisma/client.js";
 import type { TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { pageWindow, type AcademicPage } from "../academic.schema.js";
 import type { AcademicTermList } from "./academic-period.schema.js";
@@ -74,18 +75,36 @@ export class AcademicPeriodRepository {
     });
   }
 
+  private firstPublicationBlockers(termId: string): Prisma.AcademicResultWhereInput {
+    return {
+      schoolId: this.schoolId, termId,
+      OR: [
+        { status: { in: ["SUBMITTED", "APPROVED"] } },
+        { status: "DRAFT", enrollment: { reportReview: { status: "REJECTED" } } },
+      ],
+      enrollment: { endedAt: null }, publications: { none: {} },
+    };
+  }
+
   pendingFirstPublication(termId: string) {
-    return this.db.academicResult.findFirst({
-      where: {
-        schoolId: this.schoolId, termId,
-        OR: [
-          { status: { in: ["SUBMITTED", "APPROVED"] } },
-          { status: "DRAFT", enrollment: { reportReview: { status: "REJECTED" } } },
-        ],
-        enrollment: { endedAt: null }, publications: { none: {} },
+    return this.db.academicResult.findFirst({ where: this.firstPublicationBlockers(termId), select: { id: true } });
+  }
+
+  async listCloseBlockers(termId: string, page: AcademicPage) {
+    const blocker = this.firstPublicationBlockers(termId);
+    const where = { schoolId: this.schoolId, termId, results: { some: blocker } };
+    const records = await this.db.academicEnrollment.findMany({
+      where, ...pageWindow(page),
+      orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }, { id: "asc" }],
+      select: {
+        id: true, classroom: { select: { id: true, name: true } },
+        student: { select: { id: true, firstName: true, middleName: true, lastName: true, admissionNumber: true } },
+        results: { where: blocker, orderBy: { offeringId: "asc" }, select: {
+          offeringId: true, status: true, rules: { select: { offering: { select: { subject: { select: { name: true } } } } } },
+        } },
       },
-      select: { id: true },
     });
+    return { records, total: await this.db.academicEnrollment.count({ where }) };
   }
 
   async nextTermCorrectionDeadline(endsOn: Date) {

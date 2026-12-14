@@ -25,7 +25,7 @@ export function ClassResultsSheet({ data, termId, admin, selectedTerm }: { data:
   return <>
     {admin && approvalVersion && approvableCount > 0 && <div className="class-review-actions">
       <ActionButton invoke={approveAllReports.bind(null, termId, classroom.id, approvalVersion)} pendingLabel="Approving…"
-        label={`Approve all (${approvableCount})`} className={buttonVariants()} />
+        label={`Approve all (${approvableCount})`} className={buttonVariants()} reviewVersion={approvalVersion} />
     </div>}
     <div className="class-review-table class-review-roster">
       <Table aria-label="Class results">

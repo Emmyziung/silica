@@ -5,6 +5,7 @@ import { listResponse, successResponse } from "../../../shared/http/api-response
 import { requireRoles } from "../../auth/sessions/session.middleware.js";
 import { academicActor } from "../academic-context.js";
 import { academicIdSchema, emptyActionSchema, pageSchema } from "../academic.schema.js";
+import { listAcademicTermCloseBlockers } from "./academic-period-blockers.js";
 import {
   academicPeriodSchema, academicPeriodUpdateSchema, academicTermListSchema, academicTermSchema,
 } from "./academic-period.schema.js";
@@ -57,6 +58,11 @@ export function createAcademicPeriodRouter(): Router {
   router.get("/terms/:id", async (request, response) => {
     const term = await getAcademicTerm(academicActor(request).schoolId, academicIdSchema.parse(request.params.id));
     response.json(successResponse(term));
+  });
+  router.get("/terms/:id/close-blockers", async (request, response) => {
+    const page = pageSchema.parse(request.query);
+    const { records, total } = await listAcademicTermCloseBlockers(academicActor(request).schoolId, academicIdSchema.parse(request.params.id), page);
+    response.json(listResponse(records, { ...page, total }));
   });
   router.patch("/terms/:id", requireJsonContentType, async (request, response) => {
     const term = await editAcademicTerm(academicActor(request).schoolId,

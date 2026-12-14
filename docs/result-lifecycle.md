@@ -1,5 +1,7 @@
 # Silica result lifecycle
 
+**Results** opens on the work queues. Filter subject results, student reports, or corrections by the selected term and available class, subject, and status options. Use **Class subjects** for rosters and entry settings. Closed terms are available in the term picker when the staff member has access.
+
 ## Review and release
 
 1. The school admin sets a teacher entry cutoff. Subject teachers submit marks, and the assigned class teacher sees each submission as it arrives. **Send to admin** becomes available when every applicable subject has submitted complete marks. Explicitly excluded electives do not count.
@@ -18,6 +20,10 @@ In **Results → Class subjects**, open a roster and select **Late-entry candida
 After publication, the same action opens a working copy. The last official version stays available until the correction is approved and published as a new version. The correction deadline is fixed when the first result for the term is published. It falls at midnight at the start of day eight of the next scheduled term, in the school's timezone. Corrections can continue after the original term closes. If a case reaches the deadline unfinished, its last official version remains in force.
 
 Open **Publication history** on a published subject result to see the immutable versions and compare any two sets of component marks, totals, grades, and publication dates.
+
+If a result or report changes before a save, approval, or rejection, load the latest record before submitting again. The marks editor keeps pending edits available for comparison. The rejection form keeps the reason and subject selections that still apply. For a blocked term closure, select **See unresolved reports** in the calendar to find the pending subjects and the next action for each student.
+
+School administrators can open **Results → Audit history** to filter academic event summaries. Result and report screens link to the records' audit histories.
 
 A mid-term transfer keeps the source result and creates a fresh draft from compatible scores. If the source has a published version, the transfer uses those published scores. A correction to the old enrollment changes only its own publication history.
 
@@ -40,6 +46,10 @@ These paths are relative to `/api/v1/academic/result-entry` on the school's host
 | `POST …/results/:enrollmentId/request-correction` | Send the current revision and a `reason`. Use revision `0` when a result is missing. |
 | `GET …/results/:enrollmentId/workspace` | Read the authorized editor state for one student and subject. This includes available actions, case details, and the official publication reference even when working marks are hidden. |
 | `GET …/results/:enrollmentId/publications` | Read the immutable publication history, newest first. A result's `status` describes the working copy, and `officialPublication` identifies the currently published version. |
+| `GET …/results/:enrollmentId/publications/:version` | Read a specific official snapshot for comparison. |
+| `GET …/offerings/:offeringId/late-entry-candidates` | Find eligible students with missing results or unfinished drafts after the cutoff. School administrators only. |
+
+School administrators can use `GET /api/v1/academic/terms/:termId/close-blockers` for the paginated list of student reports and subjects that currently prevent closure. It uses the same condition as the close action.
 
 Percent is the mean of the submitted totals for all applicable subjects, rounded to two decimal places. Position uses that percentage within the current class. Complete reports tied at the same percentage share a position. Positions can change as more reports are completed.
 

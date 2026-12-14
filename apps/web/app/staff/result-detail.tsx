@@ -34,19 +34,23 @@ export async function ResultDetail({ offeringId, enrollmentId, selectedTerm }: {
       <Link prefetch={false} className="staff-back" href={resultHref("/staff/results/" + data.offering.id, term.id)}>Class roster</Link>
       {data.publication && <Link prefetch={false} className="staff-back"
         href={resultHref(`/staff/results/${data.offering.id}/${enrollmentId}/history`, term.id)}>Publication history</Link>}
+      {identity.role === "SCHOOL_ADMIN" && <Link prefetch={false} className="staff-back" href={resultHref("/staff/results/audit", term.id,
+        data.row.result ? { entityType: "RESULT", entityId: data.row.result.id } : { entityType: "ENROLLMENT", entityId: enrollmentId })}>Audit history</Link>}
     </div>
     <header className="staff-page-heading">
       <div><p className="staff-kicker">{data.offering.classroom.name} · {data.offering.subject.name}</p>
         <h1>{studentName(data.row.student)}</h1><p>{data.row.student.admissionNumber} · {term.name}</p></div>
-      <ResultStatus result={data.row.result} />
+      {data.row.result ? <ResultStatus result={data.row.result} /> :
+        data.row.officialPublication ? <span className="staff-tag staff-tag-published">Official version {data.row.officialPublication.version}</span> :
+        data.row.correction ? <span className="staff-tag">Correction case</span> : <ResultStatus result={null} />}
     </header>
     {identity.role === "SCHOOL_ADMIN" && <ResultCorrectionForm
       request={requestResultCorrection.bind(null, term.id, data.offering.id, enrollmentId)}
       published={Boolean(data.publication)} revision={data.row.actions.correctionRevision} />}
     {identity.role === "SCHOOL_ADMIN" && data.publication && !data.row.correction && data.row.actions.correctionBlocker &&
       <Notice>{data.row.actions.correctionBlocker}</Notice>}
-    {data.rules ? <ResultEditor key={term.id + "/" + enrollmentId} data={{ ...data, rules: data.rules }} termId={term.id} enrollmentId={enrollmentId}
-      admin={identity.role === "SCHOOL_ADMIN"} timeZone={school.timezone} initialTime={Date.now()} /> :
+    {data.rules ? <ResultEditor key={`${term.id}/${offeringId}/${enrollmentId}`} data={{ ...data, rules: data.rules }} termId={term.id} enrollmentId={enrollmentId}
+      admin={identity.role === "SCHOOL_ADMIN"} termActive={term.status === "ACTIVE"} timeZone={school.timezone} initialTime={Date.now()} /> :
       <Notice>Configure both assessment and grading rules before entering marks. {identity.role === "SCHOOL_ADMIN" &&
         <Link href={resultHref("/staff/setup", undefined, { gradingTerm: term.id }) + "#term-grading"}>Open term grading</Link>}</Notice>}
   </div>;

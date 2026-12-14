@@ -75,11 +75,11 @@ Already present: subject submission, class-teacher send, admin rejection of sele
 - [x] Add post-publication correction screens while keeping the current official version visible.
 - [x] Show correction deadlines, expired cases, and the reason for each correction.
 - [x] Add publication-history viewing and comparison between official versions.
-- [ ] Expose term-close blockers and guide the admin to unresolved reports.
-- [ ] Complete browser handling for stale revisions, missing credits, closed windows, and changed report versions.
-- [ ] Add audit-history screens appropriate for school administrators.
+- [x] Expose term-close blockers and guide the admin to unresolved reports.
+- [x] Complete browser handling for stale revisions, missing credits, closed windows, and changed report versions.
+- [x] Add audit-history screens appropriate for school administrators.
 
-**Done when:** Staff can finish the normal workflow, reject and correct before publication, correct an already published result into a new official version, and resolve every lifecycle blocker through the browser.
+**Complete.** Staff use the Results workspace to manage submissions, report review, late entry, corrections, and republication. Administrators can find the reports blocking term closure and review academic events. Parents continue to see the current official result while a correction is in progress.
 
 ---
 
