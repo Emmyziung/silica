@@ -54,7 +54,7 @@ Checkpoint progress:
 - [x] Add term creation, activation, closing, and next-term scheduling screens.
 - [x] Add assessment-scheme creation, preview, publication, and version screens.
 - [x] Add grading-scheme creation, preview, publication, and version screens.
-- [ ] Add term-wide and class/subject grading-configuration screens.
+- [x] Add term-wide and class/subject grading-configuration screens.
 - [ ] Expose student transfer, withdrawal, and archival flows already supported by the backend.
 - [ ] Complete school-user administration for invitations, resend, role changes, and suspension.
 - [ ] Show clear setup blockers when no term, grading configuration, teacher, enrollment, or credit is available.

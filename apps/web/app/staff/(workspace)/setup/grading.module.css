@@ -3,6 +3,7 @@
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
 .heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
 .heading h3, .editor h4 { font-weight: 700; }
+.editor h3, .list > h3 { font-weight: 700; }
 .list, .fields, .schemeBody, .editor { display: grid; gap: .75rem; min-width: 0; }
 .scheme, .editor { border: 1px solid var(--staff-line); background: var(--staff-tint); border-radius: .45rem; }
 .scheme summary { padding: .8rem 1rem; cursor: pointer; overflow-wrap: anywhere; }
@@ -12,6 +13,8 @@
 .preview li { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem; padding: .4rem 0; border-block-end: 1px solid var(--staff-line); overflow-wrap: anywhere; }
 .editor { padding: 1rem; }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, .65fr) auto; gap: .5rem; align-items: end; }
+.sampleScores { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .65rem; }
+.sampleScores legend { margin-block-end: .5rem; font-weight: 700; }
 
 @media (max-width: 72rem) {
   .columns { grid-template-columns: 1fr; }

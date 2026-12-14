@@ -19,6 +19,7 @@ import { AcademicCalendar } from "./academic-calendar";
 import { schemePath, type AssessmentScheme, type GradingScheme } from "./scheme-data";
 import { SchemeManagement } from "./scheme-management";
 import styles from "./setup.module.css";
+import { TermGrading } from "./term-grading";
 
 type Readiness = "ready" | "attention" | "not-started";
 type SetupItem = {
@@ -40,7 +41,7 @@ function progressStatus(ready: boolean, started: boolean): Readiness {
   return ready ? "ready" : started ? "attention" : "not-started";
 }
 
-export default async function SchoolSetupPage() {
+export default async function SchoolSetupPage({ searchParams }: { searchParams: Promise<{ gradingTerm?: string | string[] }> }) {
   const { identity, term } = await pageData("staff", staffContext);
   if (identity.role !== "SCHOOL_ADMIN") return <Notice>School setup is available to school administrators.</Notice>;
 
@@ -67,6 +68,9 @@ export default async function SchoolSetupPage() {
     classId === null && subjectId === null && assessmentSchemeId !== null && gradingSchemeId !== null);
   const publishedAssessment = assessmentSchemes.some(({ publishedAt }) => publishedAt !== null);
   const publishedGrading = gradingSchemes.some(({ publishedAt }) => publishedAt !== null);
+  const { gradingTerm } = await searchParams;
+  const selectedTerm = terms.find(({ id }) => id === gradingTerm) ?? term ??
+    terms.find(({ status }) => status === "DRAFT") ?? terms.at(-1);
   const structureReady = classes.length > 0 && subjects.length > 0;
 
   const items: SetupItem[] = [
@@ -90,9 +94,13 @@ export default async function SchoolSetupPage() {
       id: "grading",
       title: "Assessment and grading",
       description: "Publish the school’s mark structure and grade bands, then apply them to the active term.",
-      detail: defaultGrading ? "The active term has school-wide assessment and grading rules." : publishedAssessment && publishedGrading ? "Published schemes exist, but the active term still needs a default." : "Published assessment and grading schemes are still required.",
+      detail: defaultGrading ? "The active term has school-wide assessment and grading rules." :
+        publishedAssessment && publishedGrading ? term ? "Assign both published schemes as school-wide defaults." :
+          "Published schemes are available. Activate a term to complete grading setup." : "Publish an assessment scheme and a grading scheme.",
       status: progressStatus(defaultGrading, publishedAssessment || publishedGrading || gradingConfigurations.length > 0),
-      action: { href: "#grading-management", label: "Manage schemes" },
+      action: publishedAssessment && publishedGrading ?
+        { href: term ? "/staff/setup#term-grading" : "#academic-calendar", label: term ? "Configure active term" : "Open calendar" } :
+        { href: "#grading-management", label: "Manage schemes" },
     },
     {
       id: "users",
@@ -132,6 +140,7 @@ export default async function SchoolSetupPage() {
 
     <nav className={styles.sections} aria-label="School setup sections">
       <a href="#academic-calendar">Calendar</a><a href="#structure">Structure</a><a href="#grading-management">Grading</a>
+      <a href="#term-grading">Term rules</a>
       <a href="#users">Users</a><a href="#enrollment">Enrollment</a><a href="#credits">Credits</a>
     </nav>
 
@@ -150,5 +159,6 @@ export default async function SchoolSetupPage() {
 
     <AcademicCalendar sessions={sessions} terms={terms} activeTermId={term?.id} />
     <SchemeManagement assessments={assessmentSchemes} grading={gradingSchemes} />
+    <TermGrading term={selectedTerm} terms={terms} assessments={assessmentSchemes} grading={gradingSchemes} />
   </div>;
 }
