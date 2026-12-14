@@ -49,21 +49,20 @@ The browser acceptance test resets only the disposable local `silica_test` datab
 
 ## What remains, in order
 
-1. Complete self-service school setup screens.
-2. Complete correction, publication-history and result-lifecycle screens.
-3. Build report cards, printing and exports.
-4. Build real school onboarding and the platform-admin portal.
-5. Add billing, payments, invoices and automatic credits.
-6. Add student access and result notifications.
-7. Add bulk result entry and justified scale features.
-8. Complete production operations, security evidence and backup restoration.
-9. Run a controlled pilot before launch.
+1. Complete correction, publication-history and result-lifecycle screens.
+2. Build report cards, printing and exports.
+3. Build real school onboarding and the platform-admin portal.
+4. Add billing, payments, invoices and automatic credits.
+5. Add student access and result notifications.
+6. Add bulk result entry and justified scale features.
+7. Complete production operations, security evidence and backup restoration.
+8. Run a controlled pilot before launch.
 
-The Module 1 school-facing screens are implemented. Signing in no longer creates a placeholder class. In **School setup**, administrators can manage academic sessions and terms, and the calendar links to Results when unresolved reports block term closure. **Grading** manages published schemes and editable drafts. **Term rules** applies school defaults and advanced overrides and previews effective rules by class and subject. **Users** manages administrator and teacher invitations, role changes, and suspension with password and MFA verification for sensitive actions. On **Students**, administrators can transfer or withdraw students and archive profiles after their current placements end.
+Module 1 is complete. New schools start without a placeholder class. In **School setup**, administrators can manage academic sessions and terms, and the calendar links to Results when unresolved reports block term closure. **Grading** manages published schemes and editable drafts. **Term rules** applies school defaults and advanced overrides and previews effective rules by class and subject. **Users** manages administrator and teacher invitations, role changes, and suspension with password and MFA verification for sensitive actions. On **Students**, administrators can transfer or withdraw students and archive profiles after their current placements end.
 
-The readiness hub updates after setup changes and links to the relevant controls. When a term runs out of credits, the school can see the blocker and allocate credits after a platform operator grants them. The platform grant still requires the existing API. Browser-only setup for a school with zero term credits remains open.
+The readiness hub updates after setup changes and links to the relevant controls. The existing credit flow requires a platform operator to grant credits through the platform API. The school administrator then allocates those credits in **Manage credits**.
 
-Module 1 verification passed web and API typechecks and builds, 177 API tests, 95 standard PostgreSQL integration tests, and 11 tests on the disposable result-entry database. Both local migration targets reported 31 applied migrations. Production rendering was checked for empty and ready schools, the credit blocker, closed-term grading, and teacher access. In Chrome with a local fixture API, the calendar passed form focus, session creation, draft term scheduling, activation, closure, sidebar refresh, and mobile-width layout checks.
+Module 1 verification passed web and API typechecks and builds, 177 API tests, 95 standard PostgreSQL integration tests, and 11 tests on the disposable result-entry database. Both local migration targets reported 31 applied migrations. On a fresh disposable PostgreSQL database, Chrome verified the empty-school state, calendar setup, scheme creation and publication, term defaults, and the change from the zero-credit blocker to all six areas ready after an operator grant and school-side allocation. Separate render and Chrome checks covered closed-term grading, teacher access, term closure, form focus, and mobile layout.
 
 These steps and their completion gates are defined in the [product execution plan](../school-saas-product-execution-plan.md).
 

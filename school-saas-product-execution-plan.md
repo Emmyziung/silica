@@ -43,7 +43,7 @@ For every module:
 
 ## Module 1 — Complete self-service school setup
 
-**Goal:** A school administrator can configure a new school without database seeds or direct API calls.
+**Goal:** A school administrator can configure a new school without database seeds or direct API calls. The platform operator issues the initial term credit grant through the existing platform API.
 
 Checkpoint progress:
 
@@ -58,10 +58,9 @@ Checkpoint progress:
 - [x] Expose student transfer, withdrawal, and archival flows already supported by the backend.
 - [x] Complete school-user administration for invitations, resend, role changes, and suspension.
 - [x] Show clear setup blockers when no term, grading configuration, teacher, enrollment, or credit is available.
+- [x] Verify that the school administrator can allocate operator-granted credits and reach ready status in the browser.
 
-**Done when:** A newly approved school can create its academic structure, configure grading, invite staff, enroll students, and become ready for result entry entirely through the browser.
-
-The school-facing setup screens are implemented. Schools can allocate term credits in the browser after a platform operator grants them. The grant still uses the existing platform API, so the zero-credit browser acceptance check remains open.
+**Complete.** A newly approved school can create its academic structure, configure grading, invite staff, and enroll students in the browser. After the platform operator grants term credits, the school administrator allocates them in **Manage credits** and sees the updated status in **School setup**. Payments and automatic grants remain in Module 5.
 
 ---
 
