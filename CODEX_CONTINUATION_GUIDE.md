@@ -252,11 +252,11 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Continue Module 1 of `school-saas-product-execution-plan.md` with
-   assessment and grading scheme editors. School setup already includes
-   readiness checks and management for academic sessions and terms.
-2. Continue afterward with term grading configuration, student lifecycle, and
-   school-user setup in the checkpoint order recorded in the product plan.
+1. Continue Module 1 of `school-saas-product-execution-plan.md` with term
+   grading configuration. School setup already includes readiness checks,
+   calendar management, and editors for assessment and grading schemes.
+2. Continue afterward with student lifecycle and school-user setup in the
+   checkpoint order recorded in the product plan.
 3. Keep the external controls in `AUTH_PRODUCTION_READINESS.md` open until
    deployment evidence, backup restoration, monitoring, and independent
    security testing exist.

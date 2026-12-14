@@ -16,9 +16,10 @@ import type {
 import { termPath } from "../../staff-api";
 import { Notice } from "../../staff-ui";
 import { AcademicCalendar } from "./academic-calendar";
+import { schemePath, type AssessmentScheme, type GradingScheme } from "./scheme-data";
+import { SchemeManagement } from "./scheme-management";
 import styles from "./setup.module.css";
 
-type Scheme = { id: string; publishedAt: string | null };
 type Readiness = "ready" | "attention" | "not-started";
 type SetupItem = {
   id: string;
@@ -51,8 +52,8 @@ export default async function SchoolSetupPage() {
     all<Classroom>("academic/classes"),
     all<Subject>("academic/subjects"),
     all<StaffProfile>("academic/staff"),
-    all<Scheme>("academic/assessment-schemes"),
-    all<Scheme>("academic/grading-schemes"),
+    all<AssessmentScheme>(schemePath("assessment")),
+    all<GradingScheme>(schemePath("grading")),
     activeTermPath ? all<Enrollment>(activeTermPath + "/enrollments") : [],
     activeTermPath ? all<GradingConfiguration>(activeTermPath + "/grading-configuration") : [],
     activeTermPath ? all<CreditActivation>(activeTermPath + "/credits/students") : [],
@@ -91,6 +92,7 @@ export default async function SchoolSetupPage() {
       description: "Publish the school’s mark structure and grade bands, then apply them to the active term.",
       detail: defaultGrading ? "The active term has school-wide assessment and grading rules." : publishedAssessment && publishedGrading ? "Published schemes exist, but the active term still needs a default." : "Published assessment and grading schemes are still required.",
       status: progressStatus(defaultGrading, publishedAssessment || publishedGrading || gradingConfigurations.length > 0),
+      action: { href: "#grading-management", label: "Manage schemes" },
     },
     {
       id: "users",
@@ -129,7 +131,7 @@ export default async function SchoolSetupPage() {
     </header>
 
     <nav className={styles.sections} aria-label="School setup sections">
-      <a href="#academic-calendar">Calendar</a><a href="#structure">Structure</a><a href="#grading">Grading</a>
+      <a href="#academic-calendar">Calendar</a><a href="#structure">Structure</a><a href="#grading-management">Grading</a>
       <a href="#users">Users</a><a href="#enrollment">Enrollment</a><a href="#credits">Credits</a>
     </nav>
 
@@ -147,5 +149,6 @@ export default async function SchoolSetupPage() {
     </ol>
 
     <AcademicCalendar sessions={sessions} terms={terms} activeTermId={term?.id} />
+    <SchemeManagement assessments={assessmentSchemes} grading={gradingSchemes} />
   </div>;
 }
