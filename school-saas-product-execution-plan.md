@@ -57,9 +57,11 @@ Checkpoint progress:
 - [x] Add term-wide and class/subject grading-configuration screens.
 - [x] Expose student transfer, withdrawal, and archival flows already supported by the backend.
 - [x] Complete school-user administration for invitations, resend, role changes, and suspension.
-- [ ] Show clear setup blockers when no term, grading configuration, teacher, enrollment, or credit is available.
+- [x] Show clear setup blockers when no term, grading configuration, teacher, enrollment, or credit is available.
 
 **Done when:** A newly approved school can create its academic structure, configure grading, invite staff, enroll students, and become ready for result entry entirely through the browser.
+
+The school-facing setup screens are implemented. Schools can allocate term credits in the browser after a platform operator grants them. The grant still uses the existing platform API, so the zero-credit browser acceptance check remains open.
 
 ---
 

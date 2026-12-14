@@ -69,7 +69,7 @@ export function StaffUserControls({ users, timezone, currentUserId }: { users: S
     <ErrorNotice error={error} />
     {message && <Notice kind="success">{message}</Notice>}
     {busy && <p role="status">Saving account change…</p>}
-    <form className="staff-stack" id="invite-staff" method="post" onSubmit={invite} ref={invitationForm}>
+    <form className="staff-stack" id="invite-staff" method="post" onSubmit={invite} ref={invitationForm} tabIndex={-1}>
       <h3>Invite a staff member</h3>
       <fieldset className="staff-form-grid" disabled={locked}>
         <label>Role<select value={recipientRole} onChange={(event) => setRecipientRole(event.target.value === "SCHOOL_ADMIN" ? "SCHOOL_ADMIN" : "TEACHER")}>

@@ -252,12 +252,15 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Finish the Module 1 readiness and accessibility review and run its full
-   verification gate. School setup includes calendar management, grading,
-   and staff account administration. Students supports transfer, withdrawal,
-   and archival.
-2. Continue with Module 2 in `school-saas-product-execution-plan.md` after
-   completing the Module 1 acceptance checks.
+1. The school-facing Module 1 implementation is ready for acceptance review.
+   School setup includes calendar management, grading, staff account
+   administration, and live readiness. Students supports transfer,
+   withdrawal, and archival.
+2. Resolve the browser-only acceptance criterion for a school with zero
+   credits. The Credits screen allocates operator-granted credits, and the
+   platform grant is currently issued through the platform API. Record the
+   agreed treatment in `school-saas-product-execution-plan.md` before marking
+   Module 1 complete.
 3. Keep the external controls in `AUTH_PRODUCTION_READINESS.md` open until
    deployment evidence, backup restoration, monitoring, and independent
    security testing exist.

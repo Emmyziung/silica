@@ -59,7 +59,11 @@ The browser acceptance test resets only the disposable local `silica_test` datab
 8. Complete production operations, security evidence and backup restoration.
 9. Run a controlled pilot before launch.
 
-Module 1 is in progress. Signing in no longer creates a placeholder class. In **School setup**, administrators can manage academic sessions and terms, and the calendar links to Results when unresolved reports block term closure. **Grading** manages published schemes and editable drafts. **Term rules** applies school defaults and advanced overrides and previews the effective rules by class and subject. **Users** manages administrator and teacher invitations, role changes, and suspension with password and MFA verification for sensitive actions. On **Students**, administrators can transfer or withdraw students and archive profiles after their current placements end.
+The Module 1 school-facing screens are implemented. Signing in no longer creates a placeholder class. In **School setup**, administrators can manage academic sessions and terms, and the calendar links to Results when unresolved reports block term closure. **Grading** manages published schemes and editable drafts. **Term rules** applies school defaults and advanced overrides and previews effective rules by class and subject. **Users** manages administrator and teacher invitations, role changes, and suspension with password and MFA verification for sensitive actions. On **Students**, administrators can transfer or withdraw students and archive profiles after their current placements end.
+
+The readiness hub updates after setup changes and links to the relevant controls. When a term runs out of credits, the school can see the blocker and allocate credits after a platform operator grants them. The platform grant still requires the existing API. Browser-only setup for a school with zero term credits remains open.
+
+Module 1 verification passed web and API typechecks and builds, 177 API tests, 95 standard PostgreSQL integration tests, and 11 tests on the disposable result-entry database. Both local migration targets reported 31 applied migrations. Production rendering was checked for empty and ready schools, the credit blocker, closed-term grading, and teacher access. In Chrome with a local fixture API, the calendar passed form focus, session creation, draft term scheduling, activation, closure, sidebar refresh, and mobile-width layout checks.
 
 These steps and their completion gates are defined in the [product execution plan](../school-saas-product-execution-plan.md).
 

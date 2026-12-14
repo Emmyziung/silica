@@ -8,7 +8,7 @@ import { disconnectDatabase } from "../../../infrastructure/database/lifecycle.j
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { compromisedPasswordChecker } from "../../auth/password/compromised-password.service.js";
 import { emailOutboxCryptography } from "../../email/email-outbox.crypto.js";
-import { client, createLifecycleFixture, issueSession, reportPath, reviewReport, schoolFixture } from "./academic-result-workflow.fixture.js";
+import { client, createLifecycleFixture, issueSession, publish, reportPath, reviewReport, schoolFixture } from "./academic-result-workflow.fixture.js";
 
 const exam = [{ componentKey: "exam", score: 74 }];
 const cutoff = () => new Date(Date.now() + 3_600_000).toISOString();
@@ -16,16 +16,14 @@ const cutoff = () => new Date(Date.now() + 3_600_000).toISOString();
 describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("staff onboarding and parent access", () => {
   afterAll(disconnectDatabase);
 
-  it("creates one starter class and onboards a teacher into configured class subjects", async () => {
+  it("sets up an empty school, including grading rules and allocation of platform-granted credits", async () => {
     expect(new URL(env.DATABASE_URL).pathname).toBe("/silica_result_entry_test");
     const school = await schoolFixture();
     const { issued } = await issueSession({ schoolId: school.id, role: "SCHOOL_ADMIN", email: "admin@example.test" });
     const api = client(issued, school.slug);
-    const initial = await api("post", "/classes/starter").send({}).expect(200);
-    expect(initial.body.data).toMatchObject({ name: "Class 1", parallelGroup: null });
-    await api("post", "/classes/starter").send({}).expect(200, { data: null });
-    const a: string = initial.body.data.id;
-    await api("patch", `/classes/${a}`).send({ name: "JSS 1A", parallelGroup: "JSS 1" }).expect(200);
+    expect((await api("get", "/classes").expect(200)).body.data).toEqual([]);
+    await api("get", "/terms/active").expect(200, { data: null });
+    const a: string = (await api("post", "/classes").send({ name: "JSS 1A", parallelGroup: "JSS 1" }).expect(201)).body.data.id;
     const b: string = (await api("post", "/classes").send({ name: "JSS 1B", parallelGroup: "JSS 1" }).expect(201)).body.data.id;
     const unused: string = (await api("post", "/classes").send({ name: "Unused" }).expect(201)).body.data.id;
     await api("delete", `/classes/${unused}`).expect(200, { data: { id: unused } });
@@ -44,6 +42,15 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("staff onboarding
     await api("put", `/terms/${term}/teacher-subjects`).send(batch).expect(200);
     const assignments = await api("get", `/terms/${term}/assignments`).expect(200);
     expect(assignments.body.meta.total).toBe(2);
+    const assessmentSchemeId = await publish(api, "assessment", {
+      name: "Exam assessment", components: [{ key: "exam", name: "Exam", maximum: 100 }],
+    });
+    const gradingSchemeId = await publish(api, "grading", {
+      name: "Pass marks", passMark: 50, bands: [{ label: "Pass", minimum: 50 }, { label: "Fail", minimum: 0 }],
+    });
+    await api("put", `/terms/${term}/grading-configuration`).send({ assessmentSchemeId, gradingSchemeId }).expect(200);
+    const preview = await api("post", `/terms/${term}/grading-preview`).send({ classId: a, subjectId, scores: exam }).expect(200);
+    expect(preview.body.data.result).toMatchObject({ status: "COMPLETE", total: 74, grade: "Pass" });
 
     const rows = [
       { key: randomUUID(), number: 2, classId: a, student: { firstName: "Bola", middleName: "Ayo", lastName: "Example", parentEmail: "parent@example.test" } },
@@ -68,6 +75,15 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("staff onboarding
       expect.objectContaining({ classId, studentId: imported.body.data.accepted[index].studentId }))));
     expect((await api("get", `/students/${imported.body.data.accepted[0].studentId}`).expect(200)).body.data)
       .toMatchObject({ middleName: "Ayo", parentEmail: "parent@example.test", userId: null });
+    const studentIds = imported.body.data.accepted.map(({ studentId }: { studentId: string }) => studentId);
+    const creditPath = `/terms/${term}/credits`;
+    await api("put", `${creditPath}/students/${studentIds[0]}`).send({}).expect(409);
+    const operator = await issueSession({ schoolId: null, role: "PLATFORM_ADMIN", email: `credit-${randomUUID()}@example.test` });
+    await client(operator.issued)("post", `/schools/${school.id}/terms/${term}/credit-grants`).send({
+      paymentReference: randomUUID(), quantity: studentIds.length,
+    }).expect(201);
+    for (const studentId of studentIds) await api("put", `${creditPath}/students/${studentId}`).send({}).expect(200);
+    expect((await api("get", creditPath).expect(200)).body.data).toMatchObject({ available: 0, activated: studentIds.length });
     await api("delete", `/classes/${a}`).expect(409);
   }, 40_000);
 

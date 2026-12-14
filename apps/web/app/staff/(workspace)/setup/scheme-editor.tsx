@@ -23,7 +23,7 @@ export const defaultGrading: SchemeInput = {
 };
 
 function mark(value: string) {
-  return /^\d+(?:\.\d{1,2})?$/u.test(value) && Number(value) <= 100 ? Math.round(Number(value) * 100) : NaN;
+  return /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/u.test(value) && Number(value) <= 100 ? Math.round(Number(value) * 100) : NaN;
 }
 
 function componentKey(name: string, used: Set<string>) {

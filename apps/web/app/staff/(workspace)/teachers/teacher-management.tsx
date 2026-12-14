@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { assignTeacherSubjects } from "../../../server/staff-actions";
 import { actionData } from "../../../server/portal-errors";
@@ -17,6 +17,8 @@ export function TeacherManagement({ termId, data }: { termId: string | undefined
   const [failure, setFailure] = useState<unknown>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const editorHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (target) editorHeading.current?.focus(); }, [target]);
   const subjectsFor = (id: string) => data.offerings.filter((offering) => offering.classId === id).map(({ subjectId }) => subjectId);
 
   function includeOtherArms(): Selections {
@@ -56,7 +58,7 @@ export function TeacherManagement({ termId, data }: { termId: string | undefined
     {message && <Notice kind="success">{message}</Notice>}
     {!termId && <Notice>Activate a term in School setup to manage teaching assignments.</Notice>}
     {target && termId && <section className="staff-panel staff-stack" id="assign-teacher">
-      <h2>{`Assign ${target.displayName}`}</h2>
+      <h2 ref={editorHeading} tabIndex={-1}>{`Assign ${target.displayName}`}</h2>
       <form method="post" className="staff-stack" onSubmit={(event) => void save(event)}>
         <fieldset disabled={busy} className="staff-stack">
           <fieldset className="staff-stack">

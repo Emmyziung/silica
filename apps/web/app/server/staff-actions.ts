@@ -14,6 +14,7 @@ export type ImportResponse = { accepted: { row: number }[]; errors: { row: numbe
 const classesPage = "/staff/classes";
 const studentsPage = "/staff/students";
 const teachersPage = "/staff/teachers";
+const setupPage = "/staff/setup";
 const refreshClass = (id: string) => revalidatePath(classesPage + "/" + id);
 const classPath = (classId: string) => "academic/classes/" + uuid(classId);
 const studentPath = (id: string) => "academic/students/" + uuid(id);
@@ -98,6 +99,7 @@ export async function createClass(name: string, parallelGroup: string | null) {
     });
     revalidatePath("/staff");
     revalidatePath(classesPage);
+    revalidatePath(setupPage);
     return result;
   });
 }
@@ -117,6 +119,7 @@ export async function deleteClass(id: string) {
     await api.write(classPath(id), "DELETE", {});
     revalidatePath("/staff");
     revalidatePath(classesPage);
+    revalidatePath(setupPage);
     refreshClass(id);
   });
 }
@@ -127,6 +130,7 @@ export async function createSubject(name: string) {
     revalidatePath("/staff");
     revalidatePath(classesPage);
     revalidatePath(teachersPage);
+    revalidatePath(setupPage);
     return subject;
   });
 }
@@ -142,6 +146,7 @@ export async function setClassSubjects(termId: string, classId: string, subjects
     refreshClass(classId);
     revalidatePath(classesPage);
     revalidatePath(teachersPage);
+    revalidatePath(setupPage);
   });
 }
 
@@ -176,6 +181,7 @@ export async function assignTeacherSubjects(termId: string, staffId: string, cla
     await api.write(termPath(uuid(termId)) + "/teacher-subjects", "PUT", { staffId: uuid(staffId), classes: rows });
     revalidatePath(teachersPage);
     revalidatePath("/staff/results");
+    revalidatePath(setupPage);
   });
 }
 
@@ -188,6 +194,7 @@ export async function addStudent(input: StudentInput) {
       admissionNumber: field(input.admissionNumber, 64, "ID number"),
     });
     revalidatePath(studentsPage);
+    revalidatePath(setupPage);
     return student;
   });
 }
@@ -203,6 +210,7 @@ export async function enrollStudent(termId: string, studentId: string, classId: 
     revalidatePath(studentsPage);
     revalidatePath(classesPage);
     revalidatePath("/staff");
+    revalidatePath(setupPage);
     refreshClass(id);
   });
 }
@@ -215,9 +223,11 @@ export async function importStudentBatch(input: ImportInput) {
       uuid(row.classId);
       if (!Number.isSafeInteger(row.number) || row.number < 2) invalid("A spreadsheet row number is invalid.");
     }
-    return api.write<ImportResponse>("academic/students/import", "POST", {
+    const result = await api.write<ImportResponse>("academic/students/import", "POST", {
       expectedActiveTermId: uuid(input.expectedActiveTermId), rows: input.rows,
     });
+    if (result.accepted.length) revalidatePath(setupPage);
+    return result;
   });
 }
 
@@ -253,6 +263,7 @@ export async function allocateCredit(termId: string, studentId: string) {
   return authorized("staff", "admin", async (api) => {
     await api.write(termPath(uuid(termId)) + "/credits/students/" + uuid(studentId), "PUT", {});
     revalidatePath("/staff/credits");
+    revalidatePath(setupPage);
   });
 }
 

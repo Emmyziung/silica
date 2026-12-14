@@ -31,6 +31,8 @@ export default async function CreditsPage() {
     <section className="staff-panel staff-stack">
       <h2>Student credits</h2>
       {enrollments.length === 0 && <Notice>No students are enrolled this term.</Notice>}
+      {balance.available === 0 && enrollments.some(({ studentId }) => !credits.has(studentId)) &&
+        <Notice>Ask your platform operator to grant more credits for this term.</Notice>}
       <ul className="staff-list">{enrollments.map(({ id, studentId, classId }) => {
         const credit = credits.get(studentId);
         return <li className="staff-list-row" key={id}>
