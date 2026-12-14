@@ -14,7 +14,7 @@ After a correction, publish the corrected subject result and issue the replaceme
 
 ## School settings
 
-The card always includes the school and student names, admission number, class, session and term, published subject and component marks, grades, overall average, grading legend, issue date, and version. Use **Report card settings** to set the school contacts, logo, comment sections, signatories, and signature lines.
+The card always includes the school and student names, admission number, class, session and term, published subject and component marks, grades, overall average, grading legend, issue date, and version. The marks grid uses one row per subject, with separate score and obtainable-mark cells for each assessment, followed by total and grade. Use **Report card settings** to set the school contacts, logo, comment sections, signatories, and signature lines.
 
 Class positions are off by default. When enabled, Silica establishes a cohort from the active placements when it issues the first ranked class batch for that term. All members need complete published results. Ties share a position. An established cohort retains its membership and is reissued together when ranks change. Previous enrollments outside that cohort can have individual cards without positions. Older terms without a ranked release can still have unranked cards.
 

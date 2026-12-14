@@ -1,8 +1,31 @@
+import { Fragment } from "react";
 import { studentName } from "../staff/staff-api";
 import type { CardSnapshot, IssuedCard } from "./card-api";
 import styles from "./report-card.module.css";
 
 const marks = new Intl.NumberFormat("en-NG", { maximumFractionDigits: 2 });
+
+function assessmentColumns(subjects: CardSnapshot["subjects"]) {
+  const columns = new Map<string, { key: string; label: string; order: number }>();
+  const rows = subjects.map((subject) => {
+    const occurrences = new Map<string, number>();
+    const assessments = new Map(subject.components.map((component) => {
+      const name = component.name.trim().replace(/\s+/gu, " ");
+      const normalized = name.toLowerCase();
+      const occurrence = (occurrences.get(normalized) ?? 0) + 1;
+      occurrences.set(normalized, occurrence);
+      const key = JSON.stringify([normalized, occurrence]);
+      if (!columns.has(key)) {
+        const label = occurrence === 1 ? name : `${name} (${occurrence})`;
+        const order = /^(exam|examination)$/u.test(normalized) ? 0 : /^tests?$/u.test(normalized) ? 1 : 2;
+        columns.set(key, { key, label, order });
+      }
+      return [key, component];
+    }));
+    return { subject, assessments };
+  });
+  return { columns: [...columns.values()].sort((a, b) => a.order - b.order), rows };
+}
 
 export function ReportCardDocument({ snapshot, issue, logo }: {
   snapshot: CardSnapshot; issue?: Pick<IssuedCard, "issuedAt" | "version">; logo?: string | undefined;
@@ -10,8 +33,10 @@ export function ReportCardDocument({ snapshot, issue, logo }: {
   const { school, student, classroom, session, term, subjects, averageHundredths, position, comments, signatories } = snapshot;
   const schemes = [...new Map(subjects.map(({ grading }) => [grading.id, grading])).values()];
   const schemeNumbers = new Map(schemes.map(({ id }, index) => [id, index + 1]));
+  const { columns, rows } = assessmentColumns(subjects);
   const issuedDate = issue && new Intl.DateTimeFormat("en-NG", { dateStyle: "long", timeZone: school.timezone }).format(new Date(issue.issuedAt));
-  return <article className={styles.document} aria-label={"Report card for " + studentName(student)} data-report-card>
+  return <article className={styles.document} aria-label={"Report card for " + studentName(student)} data-report-card
+    data-wide-marks={columns.length > 4 || undefined}>
     <header className={styles.heading}>
       {logo && <img src={logo} width={58} height={58} className={styles.logo} alt="" />}
       <div className={styles.school}>
@@ -31,17 +56,36 @@ export function ReportCardDocument({ snapshot, issue, logo }: {
       <div><dt>Session</dt><dd>{session}</dd></div>
       <div><dt>Term</dt><dd>{term}</dd></div>
     </dl>
-    <table className={styles.marks} aria-label="Published subject marks">
-      <thead><tr><th scope="col">Subject</th><th scope="col">Component marks</th><th scope="col">Total / 100</th><th scope="col">Grade</th></tr></thead>
-      <tbody>{subjects.map(({ resultId, name, grade, totalHundredths, components, grading }) => <tr key={resultId}>
-        <th scope="row">{name}</th>
-        <td><ul className={styles.components}>{components.map(({ name: component, maximum, score }, index) =>
-          <li key={index}><span>{component}</span><span>{score === null ? "—" : marks.format(score)} / {marks.format(maximum)}</span></li>,
-        )}</ul></td>
-        <td className={styles.total}>{marks.format(totalHundredths / 100)}</td>
-        <td>{grade}{schemes.length > 1 && <sup aria-label={grading.name}>{schemeNumbers.get(grading.id)}</sup>}</td>
-      </tr>)}</tbody>
-    </table>
+    <div className={styles.marksScroll} role="region" aria-label="Subject marks table" tabIndex={0}>
+      <table className={styles.marks} aria-label="Published subject marks">
+        <colgroup className={styles.subjectColumn} />
+        {columns.map(({ key }) => <colgroup key={key} span={2} />)}
+        <colgroup span={2} />
+        <thead>
+          <tr>
+            <th className={styles.subjectCell} scope="col" rowSpan={2}>Subject</th>
+            {columns.map(({ key, label }) => <th key={key} scope="colgroup" colSpan={2}>{label}</th>)}
+            <th scope="col" rowSpan={2}>Total / 100</th>
+            <th scope="col" rowSpan={2}>Grade</th>
+          </tr>
+          <tr>{columns.map(({ key }) => <Fragment key={key}>
+            <th scope="col">Score</th><th scope="col">Obtainable</th>
+          </Fragment>)}</tr>
+        </thead>
+        <tbody>{rows.map(({ subject: { resultId, name, grade, totalHundredths, grading }, assessments }) => <tr key={resultId}>
+          <th className={styles.subjectCell} scope="row">{name}</th>
+          {columns.map(({ key }) => {
+            const component = assessments.get(key);
+            return <Fragment key={key}>
+              <td>{component?.score == null ? "—" : marks.format(component.score)}</td>
+              <td>{component ? marks.format(component.maximum) : "—"}</td>
+            </Fragment>;
+          })}
+          <td className={styles.total}>{marks.format(totalHundredths / 100)}</td>
+          <td>{grade}{schemes.length > 1 && <sup aria-label={grading.name}>{schemeNumbers.get(grading.id)}</sup>}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
     <dl className={styles.summary}>
       <div><dt>Overall average</dt><dd>{marks.format(averageHundredths / 100)}%</dd></div>
       {position && <div><dt>Class position</dt><dd>{position.rank} of {position.size}</dd></div>}
