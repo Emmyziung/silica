@@ -166,6 +166,7 @@ model School {
   academicCreditGrants     AcademicCreditGrant[]
   academicCreditActivations AcademicCreditActivation[]
   academicReviewPolicy     AcademicReviewPolicy?
+  reportCardSettings       AcademicReportCardSettings?
 
   @@index([status])
   @@map("schools")
@@ -214,6 +215,8 @@ model AcademicTerm {
   gradingConfigurations AcademicTermGrading[]
   creditGrants AcademicCreditGrant[]
   creditActivations AcademicCreditActivation[]
+  reportCardCohorts AcademicReportCardCohort[]
+  reportCardBatches AcademicReportCardBatch[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, academicSessionId, name])
@@ -232,6 +235,8 @@ model AcademicClass {
   teachingAssignments AcademicTeachingAssignment[]
   enrollments AcademicEnrollment[]
   gradingConfigurations AcademicTermGrading[]
+  reportCardCohorts AcademicReportCardCohort[]
+  reportCardBatches AcademicReportCardBatch[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, name])
@@ -429,6 +434,8 @@ model AcademicEnrollment {
   resultCorrections AcademicResultCorrection[]
   offeringExclusions AcademicOfferingExclusion[]
   reportReview AcademicReportReview?
+  reportCardComments AcademicReportCardComments?
+  reportCards AcademicReportCard[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, termId, classId, studentId, id], map: "academic_enrollment_result_scope_key")
@@ -554,6 +561,72 @@ model AcademicReportReview {
   @@map("academic_report_reviews")
 }
 
+model AcademicReportCardSettings {
+  schoolId String @id @map("school_id") @db.Uuid
+  definition Json @db.JsonB
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@map("academic_report_card_settings")
+}
+
+model AcademicReportCardComments {
+  schoolId String @map("school_id") @db.Uuid
+  enrollmentId String @map("enrollment_id") @db.Uuid
+  teacher String @default("") @db.VarChar(500)
+  principal String @default("") @db.VarChar(500)
+
+  enrollment AcademicEnrollment @relation(fields: [schoolId, enrollmentId], references: [schoolId, id], onDelete: Restrict)
+
+  @@id([schoolId, enrollmentId])
+  @@map("academic_report_card_comments")
+}
+
+model AcademicReportCard {
+  schoolId String @map("school_id") @db.Uuid
+  enrollmentId String @map("enrollment_id") @db.Uuid
+  version Int
+  issuedAt DateTime @default(now()) @map("issued_at") @db.Timestamptz(3)
+  issuedById String @map("issued_by_id") @db.Uuid
+  fingerprint String @db.VarChar(64)
+  snapshot Json @db.JsonB
+
+  enrollment AcademicEnrollment @relation(fields: [schoolId, enrollmentId], references: [schoolId, id], onDelete: Restrict)
+  issuedBy User @relation(fields: [schoolId, issuedById], references: [schoolId, id], onDelete: Restrict)
+
+  @@id([schoolId, enrollmentId, version])
+  @@map("academic_report_cards")
+}
+
+model AcademicReportCardCohort {
+  schoolId String @map("school_id") @db.Uuid
+  termId String @map("term_id") @db.Uuid
+  classId String @map("class_id") @db.Uuid
+  enrollmentIds String[] @map("enrollment_ids") @db.Uuid
+
+  term AcademicTerm @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
+  classroom AcademicClass @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
+
+  @@id([schoolId, termId, classId])
+  @@map("academic_report_card_cohorts")
+}
+
+model AcademicReportCardBatch {
+  schoolId String @map("school_id") @db.Uuid
+  id String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  termId String @map("term_id") @db.Uuid
+  classId String @map("class_id") @db.Uuid
+  fingerprint String @db.VarChar(64)
+  cards Json @db.JsonB
+
+  term AcademicTerm @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
+  classroom AcademicClass @relation(fields: [schoolId, classId], references: [schoolId, id], onDelete: Restrict)
+
+  @@id([schoolId, id])
+  @@unique([schoolId, termId, classId, fingerprint], map: "academic_report_card_batches_fingerprint_key")
+  @@map("academic_report_card_batches")
+}
+
 model AcademicResultCorrection {
   schoolId     String    @map("school_id") @db.Uuid
   termId       String    @map("term_id") @db.Uuid
@@ -627,6 +700,7 @@ model User {
   academicEnrollmentsEnded    AcademicEnrollment[] @relation("AcademicEnrollmentEndedBy")
   academicReportsSent         AcademicReportReview[] @relation("AcademicReportSentBy")
   academicReportsDecided      AcademicReportReview[] @relation("AcademicReportDecidedBy")
+  issuedReportCards           AcademicReportCard[]
 
   @@index([schoolId, status])
   @@index([schoolId, normalizedEmail])

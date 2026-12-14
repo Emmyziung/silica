@@ -1,0 +1,126 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, describe, expect, it } from "vitest";
+import { disconnectDatabase } from "../../../infrastructure/database/lifecycle.js";
+import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
+import { client, createLifecycleFixture, issueSession, reportPath, reviewReport } from "../results/academic-result-workflow.fixture.js";
+import { defaultCardSettings } from "./report-card.schema.js";
+
+const exam = (score: number) => [{ componentKey: "exam", score }];
+
+describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic report cards", () => {
+  afterAll(disconnectDatabase);
+
+  it("issues published snapshots once, freezes ranked classes and batches, and enforces staff and guardian scope", async () => {
+    const { school, outsiderSchool, admin, teacher, classTeacher, outsider, platform, termId, termPath,
+      entry, first, late, academicSessionId, nextYear } = await createLifecycleFixture();
+    const settings = "/report-cards/settings";
+    const classroom = `/report-cards/terms/${termId}/classes/${first.classId}`;
+    const student = classroom + "/students/" + first.enrollmentId;
+    const guardianSession = await issueSession({ schoolId: school.id, role: "GUARDIAN", email: "cards-parent@example.test" });
+    const guardian = client(guardianSession.issued, school.slug, "guardian");
+    const parentCards = "/students/" + first.studentId + "/report-cards";
+    await withTenantTransaction(school.id, (db) => db.academicGuardianLink.create({
+      data: { schoolId: school.id, studentId: first.studentId, guardianUserId: guardianSession.userId },
+    }));
+
+    const elective = (await admin("post", "/subjects").send({ name: "Music" }).expect(201)).body.data.id;
+    const offerings = await admin("put", `${termPath}/classes/${first.classId}/subjects`).send({ subjects: [
+      { subjectId: first.subjectId, optional: false }, { subjectId: elective, optional: true },
+    ] }).expect(200);
+    const music = offerings.body.data.find(({ subjectId }: { subjectId: string }) => subjectId === elective).id;
+    await admin("put", `${entry}/offerings/${music}/roster/${first.enrollmentId}/participation`).send({ included: false }).expect(200);
+
+    expect((await admin("get", student).expect(200)).body.data.candidate)
+      .toMatchObject({ snapshot: null, missingSubjects: ["English"] });
+    expect((await guardian("get", parentCards).expect(200)).body.data).toEqual([]);
+    await classTeacher("get", student).expect(404);
+    await teacher("get", classroom).expect(403);
+    await outsider("get", classroom).expect(404);
+    await admin("post", student + "/issue", false).send({ preview: "0".repeat(64) }).expect(403);
+    await admin("post", student + "/issue").send({ preview: "0".repeat(64) }).expect(409);
+    await classTeacher("put", settings).send(defaultCardSettings).expect(403);
+
+    await admin("put", entry + "/lifecycle").send({ teacherEntryClosesAt: new Date(Date.now() + 3_600_000).toISOString() }).expect(200);
+    await teacher("put", first.path).send({ revision: 0, scores: exam(72) }).expect(201);
+    await teacher("post", first.path + "/submit").send({ revision: 1 }).expect(200);
+    await reviewReport(classTeacher, reportPath(entry, first), "send");
+    await reviewReport(admin, reportPath(entry, first), "approve");
+    expect((await admin("get", student).expect(200)).body.data.candidate.snapshot).toBeNull();
+    await admin("post", "/terms").send({
+      name: "Next term", academicSessionId, startsOn: `${nextYear}-01-10`, endsOn: `${nextYear}-04-05`,
+    }).expect(201);
+    await withTenantTransaction(school.id, (db) => db.academicTerm.update({
+      where: { id: termId }, data: { teacherEntryClosesAt: new Date(0) },
+    }));
+    await admin("post", first.path + "/publish").send({ revision: 3 }).expect(200);
+
+    const originalPreview = (await admin("get", student).expect(200)).body.data.candidate.preview;
+    await admin("put", student + "/comments").send({ teacher: "Good work", principal: "Keep reading" }).expect(200);
+    const stale = await admin("post", student + "/issue").send({ preview: originalPreview }).expect(409);
+    expect(stale.body.error.code).toBe("REPORT_CARD_PREVIEW_CHANGED");
+    const { preview } = (await admin("get", student).expect(200)).body.data.candidate;
+    const firstIssues = await Promise.all([
+      admin("post", student + "/issue").send({ preview }).expect(200),
+      admin("post", student + "/issue").send({ preview }).expect(200),
+    ]);
+    expect(firstIssues.map(({ body }) => body.data.issued).sort()).toEqual([0, 1]);
+
+    const { body: { data: version1 } } = await admin("get", student + "/versions/1").expect(200);
+    expect(version1.snapshot).toMatchObject({
+      subjects: [{ name: "English", totalHundredths: 7200, version: 1, components: [{ name: "Exam", maximum: 100, score: 72 }] }],
+      averageHundredths: 7200, position: null, comments: { teacher: "Good work" },
+    });
+    await classTeacher("get", student + "/versions/1").expect(200);
+    await teacher("get", student + "/versions/1").expect(403);
+    await outsider("get", student + "/versions/1").expect(404);
+    await guardian("get", `/students/${late.studentId}/report-cards`).expect(404);
+    await guardian("get", parentCards + "/" + late.enrollmentId).expect(404);
+    expect((await guardian("get", parentCards + "/" + first.enrollmentId).expect(200)).body.data).toEqual(version1);
+    expect(await withTenantTransaction(outsiderSchool.id, (db) => db.academicReportCard.count())).toBe(0);
+    await expect(withTenantTransaction(school.id, (db) => db.academicReportCard.updateMany({ data: { snapshot: {} } }))).rejects.toThrow();
+
+    const secondId = (await admin("post", "/students").send({ firstName: "Ada", lastName: "Student", admissionNumber: "002" }).expect(201)).body.data.id;
+    const secondEnrollment = (await admin("post", termPath + "/enrollments").send({ studentId: secondId, classId: first.classId }).expect(201)).body.data.id;
+    const second = { enrollmentId: secondEnrollment, classId: first.classId };
+    const secondPath = first.offeringPath + "/results/" + secondEnrollment;
+    await admin("put", `${entry}/offerings/${music}/roster/${secondEnrollment}/participation`).send({ included: false }).expect(200);
+    await platform("post", `/schools/${school.id}${termPath}/credit-grants`).send({ paymentReference: randomUUID(), quantity: 1 }).expect(201);
+    await admin("put", termPath + "/credits/students/" + secondId).send({}).expect(200);
+    await admin("put", settings).send({ ...defaultCardSettings, showPosition: true, address: "New address" }).expect(200);
+    const blocked = (await admin("get", classroom).expect(200)).body.data;
+    expect(blocked.cohortReady).toBe(false);
+    await admin("post", classroom + "/issue").send({ preview: blocked.batchPreview }).expect(409);
+
+    await admin("post", secondPath + "/request-correction").send({ revision: 0, reason: "Enter a missing score" }).expect(200);
+    await teacher("put", secondPath).send({ revision: 0, scores: exam(72) }).expect(201);
+    await teacher("post", secondPath + "/submit").send({ revision: 1 }).expect(200);
+    await reviewReport(classTeacher, reportPath(entry, second), "send");
+    await reviewReport(admin, reportPath(entry, second), "approve");
+    await admin("post", secondPath + "/publish").send({ revision: 3 }).expect(200);
+    const ranked = (await admin("get", classroom).expect(200)).body.data;
+    expect((await admin("post", classroom + "/issue").send({ preview: ranked.batchPreview }).expect(200)).body.data.issued).toBe(2);
+    const batchId = (await classTeacher("post", classroom + "/batches").send({}).expect(200)).body.data.id;
+    const batchPath = "/report-cards/batches/" + batchId;
+    const priorBatch = (await admin("get", batchPath).expect(200)).body.data;
+    expect(priorBatch.cards.map(({ snapshot }: typeof version1) => snapshot.position)).toEqual([{ rank: 1, size: 2 }, { rank: 1, size: 2 }]);
+    await outsider("get", batchPath).expect(404);
+    await teacher("get", batchPath).expect(403);
+
+    await admin("post", first.path + "/request-correction").send({ revision: 4, reason: "Correct the official score" }).expect(200);
+    await teacher("put", first.path).send({ revision: 5, scores: exam(88) }).expect(200);
+    expect((await admin("get", student).expect(200)).body.data.candidate.snapshot.averageHundredths).toBe(7200);
+    expect((await guardian("get", parentCards + "/" + first.enrollmentId).expect(200)).body.data.version).toBe(2);
+    await teacher("post", first.path + "/submit").send({ revision: 6 }).expect(200);
+    await reviewReport(classTeacher, reportPath(entry, first), "send");
+    await reviewReport(admin, reportPath(entry, first), "approve");
+    await admin("post", first.path + "/publish").send({ revision: 8 }).expect(200);
+    const corrected = (await admin("get", classroom).expect(200)).body.data;
+    expect((await admin("post", classroom + "/issue").send({ preview: corrected.batchPreview }).expect(200)).body.data.issued).toBe(2);
+    expect((await guardian("get", parentCards + "/" + first.enrollmentId).expect(200)).body.data)
+      .toMatchObject({ version: 3, snapshot: { averageHundredths: 8800, position: { rank: 1, size: 2 } } });
+    expect((await admin("get", batchPath).expect(200)).body.data).toEqual(priorBatch);
+    expect((await admin("get", student + "/versions/1").expect(200)).body.data).toEqual(version1);
+    await withTenantTransaction(school.id, (db) => db.academicGuardianLink.deleteMany({ where: { studentId: first.studentId } }));
+    await guardian("get", parentCards + "/" + first.enrollmentId).expect(404);
+  }, 45_000);
+});

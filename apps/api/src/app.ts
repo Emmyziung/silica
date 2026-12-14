@@ -17,6 +17,7 @@ import { createAcademicRouter } from "./modules/academic/academic.routes.js";
 import { createPlatformAcademicCreditRouter } from "./modules/academic/credits/academic-credit.routes.js";
 import { createActiveAcademicTermRouter } from "./modules/academic/periods/academic-period.routes.js";
 import { createAcademicResultRouter } from "./modules/academic/results/academic-result.routes.js";
+import { createAcademicReportCardRouter } from "./modules/academic/report-cards/report-card.routes.js";
 import { createGuardianRouter } from "./modules/academic/students/academic-guardian.routes.js";
 import { createPostmarkWebhookRouter } from "./modules/email/postmark-webhook.routes.js";
 import { createCsrfTokenController } from "./modules/auth/csrf/csrf.controller.js";
@@ -191,6 +192,7 @@ export function createApp(options: AppOptions = {}): Express {
     createTenantUserRouter(tenantCsrfOrigin, tenantAuthentication),
     createGuardianRouter(tenantAuthentication),
     createAcademicResultRouter(tenantAuthentication),
+    createAcademicReportCardRouter(tenantAuthentication),
     createActiveAcademicTermRouter(tenantAuthentication),
     createAcademicRouter(tenantAuthentication),
     createSchoolRouter(tenantAuthentication),

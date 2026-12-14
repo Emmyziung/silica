@@ -12,7 +12,7 @@ import { sessionCookieName } from "../../auth/sessions/session.constants.js";
 import { sessionService } from "../../auth/sessions/session.service.js";
 import type { IssuedSession } from "../../auth/sessions/session.types.js";
 
-type Actor = { schoolId: string | null; role: "PLATFORM_ADMIN" | "SCHOOL_ADMIN" | "TEACHER"; email: string };
+type Actor = { schoolId: string | null; role: "PLATFORM_ADMIN" | "SCHOOL_ADMIN" | "TEACHER" | "GUARDIAN"; email: string };
 type Method = "get" | "post" | "put" | "patch" | "delete";
 export async function issueSession({ schoolId, role, email }: Actor, recoveryCode = false) {
   const now = new Date();
@@ -26,10 +26,10 @@ export async function issueSession({ schoolId, role, email }: Actor, recoveryCod
     }
     const authentication = {
       schoolId, userId: user.id, role, passwordAuthenticatedAt: now,
-      mfaAuthenticatedAt: role === "TEACHER" ? null : now,
+      mfaAuthenticatedAt: requiredPasskeys ? now : null,
     };
     const issued = await sessionService.issue({ ...authentication,
-      mfaMethod: role === "TEACHER" ? null : "PASSKEY" }, db);
+      mfaMethod: requiredPasskeys ? "PASSKEY" : null }, db);
     const alternate = recoveryCode
       ? await sessionService.issue({ ...authentication, mfaMethod: "RECOVERY_CODE" }, db) : null;
     return { userId: user.id, issued, alternate };
@@ -37,12 +37,12 @@ export async function issueSession({ schoolId, role, email }: Actor, recoveryCod
   return schoolId ? withTenantTransaction(schoolId, seed) : managementDatabase.$transaction(seed);
 }
 
-export function client(issued: IssuedSession, slug?: string) {
+export function client(issued: IssuedSession, slug?: string, prefix = slug ? "academic" : "platform") {
   const api = request(createApp({ allowDevelopmentTenantHeader: true }));
   const origin = slug ? env.TENANT_APP_ORIGIN_TEMPLATE.replace("{schoolSlug}", slug) : env.PLATFORM_APP_ORIGIN;
   const csrf = csrfTokenService.issue({ audience: origin, sessionId: issued.context.sessionId });
   return (method: Method, path: string, withCsrf = true) => {
-    const operation = api[method](`/api/v1/${slug ? "academic" : "platform"}${path}`)
+    const operation = api[method](`/api/v1/${prefix}${path}`)
       .set("origin", origin).set("sec-fetch-site", "same-origin")
       .set("cookie", `${sessionCookieName(env.NODE_ENV)}=${issued.token}; ${csrfCookieName(env.NODE_ENV)}=${csrf}`);
     if (slug) operation.set("x-school-slug", slug);
