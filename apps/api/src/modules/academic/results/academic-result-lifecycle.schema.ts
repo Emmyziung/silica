@@ -21,6 +21,14 @@ export const academicReviewPolicySchema = z.strictObject({ classReviewRequired: 
 export const academicResultCutoffSchema = z.strictObject({ teacherEntryClosesAt: z.iso.datetime({ offset: true }) });
 
 export const academicResultQueueSchema = pageSchema.extend({
-  kind: z.enum(["results", "corrections"]).default("results"),
+  kind: z.enum(["results", "reports", "corrections"]).default("results"),
   status: z.enum(["DRAFT", "SUBMITTED", "APPROVED", "PUBLISHED"]).optional(),
-}).refine(({ kind, status }) => kind === "results" || status === undefined);
+  reportStatus: z.enum(["COLLECTING", "READY_TO_SEND", "AWAITING_ADMIN", "APPROVED", "REJECTED"]).optional(),
+  correctionState: z.enum(["OPEN", "EXPIRED", "RESOLVED", "ALL"]).optional(),
+  classId: academicIdSchema.optional(),
+  subjectId: academicIdSchema.optional(),
+}).refine(({ kind, status, reportStatus, correctionState, subjectId }) =>
+  (!status || kind === "results") && (!reportStatus || kind === "reports") &&
+  (!correctionState || kind === "corrections") && (!subjectId || kind !== "reports"));
+
+export type ResultQueueQuery = z.infer<typeof academicResultQueueSchema>;

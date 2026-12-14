@@ -8,15 +8,16 @@ import { ClassResultsSheet } from "./class-results-sheet";
 import { ClassSettings } from "./class-settings";
 import type { Contact } from "./class-contacts";
 import { reportClassPath, type ClassReports } from "./report-api";
+import { resultTermContext } from "../result-term";
 
-export async function StaffClassDetail({ classId, page }: { classId: string; page: number }) {
-  const { identity, term } = await pageData("staff", staffContext);
+export async function StaffClassDetail({ classId, page, selectedTerm }: { classId: string; page: number; selectedTerm?: string | undefined }) {
+  const { identity, term } = selectedTerm ? await resultTermContext(selectedTerm) : await pageData("staff", staffContext);
   const admin = identity.role === "SCHOOL_ADMIN";
   const reports = term ? await pageData("staff", () => read<ClassReports>(`${reportClassPath(term.id, classId)}?page=${page}`)) : null;
-  if (!admin) return term && reports ? <div className="class-detail">
-    <ClassBreadcrumb classroom={reports.classroom} admin={false} />
+  if (!admin || term?.status === "CLOSED") return term && reports ? <div className="class-detail">
+    <ClassBreadcrumb classroom={reports.classroom} admin={admin} termId={selectedTerm} />
     <header className="class-review-heading"><h1>{reports.classroom.name}</h1><p>{term.name} results</p></header>
-    <ClassResultsSheet data={reports} termId={term.id} admin={false} />
+    <ClassResultsSheet data={reports} termId={term.id} admin={admin} selectedTerm={selectedTerm} />
   </div> : <Notice>Activate a term to view class reports.</Notice>;
   const id = encodeURIComponent(classId);
   const path = term ? termPath(term.id) : undefined;
@@ -37,7 +38,7 @@ export async function StaffClassDetail({ classId, page }: { classId: string; pag
       <h1>{classroom.name}</h1>
       <p>{term ? `${term.name} results` : "No active term"}</p>
     </header>
-    {term && reports && <ClassResultsSheet data={reports} termId={term.id} admin />}
+    {term && reports && <ClassResultsSheet data={reports} termId={term.id} admin selectedTerm={selectedTerm} />}
     <details className="class-settings">
       <summary>Class setup</summary>
       <ClassSettings classroom={classroom} termId={term?.id} classes={classes} subjects={subjects} offerings={offerings}

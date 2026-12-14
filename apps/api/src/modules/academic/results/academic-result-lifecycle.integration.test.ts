@@ -19,6 +19,9 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
       entry, first, late, academicSessionId, nextYear } = await createLifecycleFixture();
     const path = first.path;
     const report = reportPath(entry, first);
+    expect((await teacher("get", "/result-entry/terms").expect(200)).body.data).toMatchObject([{ id: termId, status: "ACTIVE" }]);
+    expect((await outsider("get", "/result-entry/terms").expect(200)).body.data).toEqual([]);
+    await outsider("get", path + "/workspace").expect(404);
 
     expect((await admin("get", policy).expect(200)).body.data.classReviewRequired).toBe(true);
     await teacher("put", policy).send({ classReviewRequired: false }).expect(403);
@@ -26,6 +29,12 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     await admin("put", entry + "/lifecycle").send({ teacherEntryClosesAt: "2020-01-01T00:00:00Z" }).expect(409);
     await admin("put", entry + "/lifecycle").send({ teacherEntryClosesAt: new Date(Date.now() + 60 * 60_000).toISOString() }).expect(200);
     await teacher("put", path).send({ revision: 0, scores: exam(65) }).expect(201);
+    expect((await admin("get", path + "/workspace").expect(200)).body.data).toMatchObject({
+      result: null, officialPublication: null, actions: { canRequestCorrection: false, correctionRevision: null },
+    });
+    expect((await teacher("get", path + "/workspace").expect(200)).body.data).toMatchObject({
+      result: { scores: exam(65) }, actions: { canEdit: true, canSubmit: true },
+    });
     await teacher("put", path).send({ revision: 1, scores: [] }).expect(200);
     await teacher("post", path + "/submit").send({ revision: 2 }).expect(409);
     await teacher("put", path).send({ revision: 2, scores: exam(65) }).expect(200);
@@ -36,7 +45,12 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     await admin("get", report).expect(404);
     await admin("post", path + "/approve").send({ revision: 4 }).expect(404);
     await teacher("get", report).expect(403);
+    expect((await teacher("get", entry + "/queue?kind=reports").expect(200)).body.meta.total).toBe(0);
+    expect((await classTeacher("get", entry + "/queue?kind=reports&reportStatus=READY_TO_SEND").expect(200)).body.data)
+      .toMatchObject([{ enrollmentId: first.enrollmentId, classroom: { id: first.classId }, canSend: true }]);
     await reviewReport(classTeacher, report, "send");
+    expect((await admin("get", entry + "/queue?kind=reports&reportStatus=AWAITING_ADMIN&pageSize=1").expect(200)).body)
+      .toMatchObject({ data: [{ enrollmentId: first.enrollmentId, canApprove: true }], meta: { total: 1 } });
     await reviewReport(admin, report, "approve");
     expect((await teacher("put", path).send({ revision: 5, scores: exam(65) }).expect(200)).body.data)
       .toMatchObject({ status: "APPROVED", revision: 5 });
@@ -74,6 +88,11 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     ]));
     const classQueue = await classTeacher("get", entry + "/queue?kind=corrections").expect(200);
     expect(classQueue.body.data.map(({ enrollmentId }: { enrollmentId: string }) => enrollmentId)).toEqual([first.enrollmentId]);
+    const cases = await admin("get", entry + "/queue?kind=corrections&correctionState=OPEN&pageSize=1&page=2").expect(200);
+    expect(cases.body.meta.total).toBe(2);
+    expect(cases.body.data).toHaveLength(1);
+    expect((await admin("get", entry + `/queue?kind=corrections&classId=${late.classId}&correctionState=OPEN`).expect(200)).body)
+      .toMatchObject({ data: [{ enrollmentId: late.enrollmentId, result: null, correction: { state: "OPEN" } }], meta: { total: 1 } });
     await admin("put", late.path).send({ revision: 0, scores: exam(51) }).expect(201);
     await admin("post", late.path + "/submit").send({ revision: 1 }).expect(200);
     await reviewReport(admin, reportPath(entry, late), "approve");
@@ -102,6 +121,9 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     }))).toMatchObject({ status: "DRAFT", scores: exam(70) });
     await admin("post", termPath + "/close").send({}).expect(200);
     await admin("post", `/terms/${next.body.data.id}/activate`).send({}).expect(200);
+    expect((await teacher("get", "/result-entry/terms").expect(200)).body.data).toMatchObject([{ id: termId, status: "CLOSED" }]);
+    expect((await admin("get", path + "/workspace").expect(200)).body.data)
+      .toMatchObject({ result: null, officialPublication: { version: 1 }, enrollmentEnded: true, correction: { expired: false } });
     expect((await admin("get", policy).expect(200)).body.data.classReviewRequired).toBe(false);
     await admin("put", policy).send({ classReviewRequired: true }).expect(200);
     await teacher("post", path + "/submit").send({ revision: 12 }).expect(200);
@@ -123,6 +145,9 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     await teacher("post", path + "/submit").send({ revision: 16 }).expect(409);
     await admin("post", late.path + "/request-correction").send({ revision: 4, reason: "Expired case" }).expect(409);
     await admin("get", path).expect(404);
+    expect((await admin("get", entry + "/queue?kind=corrections&correctionState=EXPIRED").expect(200)).body.data).toMatchObject([
+      { enrollmentId: first.enrollmentId, result: null, officialPublication: { version: 2 }, correction: { state: "EXPIRED", expired: true } },
+    ]);
     expect((await teacher("get", path).expect(200)).body.data).toMatchObject({ officialPublication: { version: 2 }, correction: { expired: true } });
     expect(await managementDatabase.securityEvent.count({ where: { schoolId: school.id, eventType: "academic.result_published" } })).toBe(3);
   }, 40_000);

@@ -1,4 +1,5 @@
 import type { AcademicResultStatus } from "../../../generated/prisma/enums.js";
+import type { Prisma } from "../../../generated/prisma/client.js";
 import type { TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { pageWindow, type AcademicPage } from "../academic.schema.js";
 import { academicResultFields, AcademicResultRepository } from "./academic-result.repository.js";
@@ -6,6 +7,9 @@ import { academicResultFields, AcademicResultRepository } from "./academic-resul
 type CaseTarget = { classId: string; studentId: string; id: string };
 type Result = NonNullable<Awaited<ReturnType<AcademicResultRepository["result"]>>>;
 const caseFields = { offeringId: true, enrollmentId: true, studentId: true, reason: true, openedAt: true } as const;
+const student = { select: { id: true, firstName: true, middleName: true, lastName: true, admissionNumber: true } } as const;
+const queueOffering = { select: { classId: true, subjectId: true, classroom: { select: { name: true } }, subject: { select: { name: true } } } } as const;
+type QueueScope = { classId?: string | undefined; subjectId?: string | undefined };
 
 export class AcademicResultLifecycleRepository {
   constructor(private readonly db: TenantTransaction, private readonly schoolId: string, private readonly termId: string) {}
@@ -58,23 +62,49 @@ export class AcademicResultLifecycleRepository {
     return { records, total: await this.db.academicResultPublication.count({ where }) };
   }
 
-  async results(page: AcademicPage, userId: string, schoolAdmin: boolean, status?: AcademicResultStatus, visibleIds?: string[]) {
+  async results(page: AcademicPage, userId: string, schoolAdmin: boolean, status?: AcademicResultStatus, visibleIds?: string[], scope: QueueScope = {}) {
     const offering = new AcademicResultRepository(this.db, this.schoolId, this.termId).visibleOfferings(userId, schoolAdmin);
-    const where = { schoolId: this.schoolId, termId: this.termId, ...(status ? { status } : {}), rules: { offering },
+    const where = { schoolId: this.schoolId, termId: this.termId, ...(status ? { status } : {}), rules: { offering: {
+      ...offering, ...(scope.classId ? { classId: scope.classId } : {}), ...(scope.subjectId ? { subjectId: scope.subjectId } : {}),
+    } },
       ...(visibleIds ? { enrollmentId: { in: visibleIds } } : {}) };
     const records = await this.db.academicResult.findMany({
-      where, ...pageWindow(page), orderBy: [{ updatedAt: "desc" }, { id: "asc" }], select: academicResultFields,
+      where, ...pageWindow(page), orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      select: { ...academicResultFields, enrollment: { select: { student, endedAt: true } }, rules: { select: { offering: queueOffering } } },
     });
     return { records, total: await this.db.academicResult.count({ where }) };
   }
 
-  async corrections(page: AcademicPage, userId: string, schoolAdmin: boolean) {
+  async corrections(page: AcademicPage, userId: string, schoolAdmin: boolean, scope: QueueScope & {
+    state?: "OPEN" | "EXPIRED" | "RESOLVED" | "ALL" | undefined;
+    termActive: boolean;
+    publicationExpired: boolean;
+  }) {
     const offering = new AcademicResultRepository(this.db, this.schoolId, this.termId).visibleOfferings(userId, schoolAdmin);
-    const where = { schoolId: this.schoolId, termId: this.termId, closedAt: null, offering };
+    // The publication must match both sides of the correction target. Another
+    // published subject on this enrollment must not affect this case.
+    const allForState = scope.state === "OPEN" || scope.state === "EXPIRED";
+    const where: Prisma.AcademicResultCorrectionWhereInput = {
+      schoolId: this.schoolId, termId: this.termId,
+      ...(scope.state === "ALL" ? {} : { closedAt: scope.state === "RESOLVED" ? { not: null } : null }),
+      offering: { ...offering, ...(scope.classId ? { classId: scope.classId } : {}), ...(scope.subjectId ? { subjectId: scope.subjectId } : {}) },
+    };
     const records = await this.db.academicResultCorrection.findMany({
-      where, ...pageWindow(page), orderBy: [{ openedAt: "desc" }, { offeringId: "asc" }, { enrollmentId: "asc" }],
-      select: { ...caseFields, enrollment: { select: { endedAt: true } } },
+      where, ...(allForState ? {} : pageWindow(page)), orderBy: [{ openedAt: "desc" }, { offeringId: "asc" }, { enrollmentId: "asc" }],
+      select: { ...caseFields, closedAt: true, offering: queueOffering, enrollment: { select: {
+        endedAt: true, student,
+        results: { where: { publications: { some: {} } }, select: { offeringId: true } },
+      } } },
     });
+    if (allForState) {
+      const filtered = records.filter(({ offeringId, enrollment }) => {
+        const published = enrollment.results.some((result) => result.offeringId === offeringId);
+        const expired = published ? scope.publicationExpired : !scope.termActive || enrollment.endedAt !== null;
+        return expired === (scope.state === "EXPIRED");
+      });
+      const { skip, take } = pageWindow(page);
+      return { records: filtered.slice(skip, skip + take), total: filtered.length };
+    }
     return { records, total: await this.db.academicResultCorrection.count({ where }) };
   }
 

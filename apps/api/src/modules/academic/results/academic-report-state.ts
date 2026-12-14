@@ -59,9 +59,10 @@ export function academicReport(enrollment: Enrollment, offerings: ReportOffering
 export type AcademicReport = ReturnType<typeof academicReport>;
 
 export async function loadAcademicReports(
-  db: TenantTransaction, schoolId: string, termId: string, scope: { classId?: string; enrollmentId?: string } = {},
+  db: TenantTransaction, schoolId: string, termId: string, scope: { classId?: string; classIds?: string[]; enrollmentId?: string } = {},
 ) {
-  const where = { schoolId, termId, ...(scope.classId ? { classId: scope.classId } : {}) };
+  const classId = scope.classId ?? (scope.classIds ? { in: scope.classIds } : undefined);
+  const where = { schoolId, termId, ...(classId === undefined ? {} : { classId }) };
   const enrollments = await db.academicEnrollment.findMany({
       where: { ...where, ...(scope.enrollmentId ? { id: scope.enrollmentId } : {}) },
       select: enrollmentFields,

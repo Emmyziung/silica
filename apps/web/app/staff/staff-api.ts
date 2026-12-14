@@ -14,7 +14,7 @@ export type Term = AcademicSession & {
 };
 export type ResultWindows = { teacherEntryClosesAt: string | null; resultCorrectionsCloseAt: string | null };
 export type Offering = {
-  id: string; classId: string; classroom: { name: string }; subject: { name: string }; optional: boolean;
+  id: string; classId: string; subjectId: string; classroom: { name: string }; subject: { name: string }; optional: boolean;
   assignments: { subjectTeacher: boolean; classTeacher: boolean };
 };
 export type Student = { id: string; admissionNumber: string; firstName: string; middleName: string | null; lastName: string };
@@ -46,6 +46,13 @@ export type Result = {
 export type RosterRow = {
   enrollmentId: string; student: Student; creditCovered: boolean; result: Result | null;
   correction?: { reason: string; expiresAt: string | null; expired: boolean } | null;
+};
+export type ResultWorkspace = RosterRow & {
+  offering: Offering; enrollmentEnded: boolean; officialPublication: Result["officialPublication"];
+  actions: {
+    canEdit: boolean; canSubmit: boolean; canRequestCorrection: boolean; canPublish: boolean;
+    entryBlocker: string | null; correctionBlocker: string | null; publicationBlocker: string | null; correctionRevision: number | null;
+  };
 };
 export type AssessmentComponent = { key: string; name: string; maximum: number };
 export type Rules = { assessment: { name: string; components: AssessmentComponent[] }; grading: { name: string } };

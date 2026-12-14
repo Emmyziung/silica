@@ -3,7 +3,7 @@ import { SignOutButton } from "../sign-out-button";
 import { pageData, staffContext } from "../server/session";
 import { StaffIcon } from "./staff-icon";
 import { StaffNav } from "./staff-nav";
-import { Notice, StaffBrand } from "./staff-ui";
+import { StaffBrand } from "./staff-ui";
 
 export async function StaffWorkspace({ children }: { children: ReactNode }) {
   const { school, identity, term } = await pageData("staff", staffContext);
@@ -28,7 +28,7 @@ export async function StaffWorkspace({ children }: { children: ReactNode }) {
         <StaffNav admin={admin} />
       </aside>
       <main className="staff-content" id="staff-content" tabIndex={-1}>
-        {!term && !admin ? <><h1>No active term</h1><Notice>Ask your school administrator to activate a term before you work with school results.</Notice></> : children}
+        {children}
       </main>
     </div>
   </div>;

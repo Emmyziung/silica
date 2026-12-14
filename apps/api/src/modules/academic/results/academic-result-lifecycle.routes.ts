@@ -14,7 +14,8 @@ import {
   academicResultTargetSchema, academicReviewPolicySchema,
 } from "./academic-result-lifecycle.schema.js";
 import { requestAcademicResultCorrection, resultLifecycleActions, transitionAcademicResult } from "./academic-result-lifecycle.service.js";
-import { listAcademicCorrectionQueue, listAcademicResultPublications, listAcademicResultQueue } from "./academic-result-reads.js";
+import { listAcademicCorrectionQueue, listAcademicResultPublications, listAcademicResultQueue, listResultEntryTerms } from "./academic-result-reads.js";
+import { listAcademicReportQueue } from "./academic-report.service.js";
 import {
   configureAcademicResultCutoff, configureAcademicReviewPolicy, readAcademicResultWindows, readAcademicReviewPolicy,
 } from "./academic-result-settings.js";
@@ -74,17 +75,19 @@ export function createAcademicResultLifecycleRouter() {
     const { records, total } = await listAcademicResultPublications(academicActor(request), academicResultTargetSchema.parse(request.params), page);
     response.json(listResponse(records, { ...page, total }));
   });
+  router.get(resultEntryPath + "/terms", async (request, response) => {
+    const page = pageSchema.parse(request.query);
+    const { records, total } = await listResultEntryTerms(academicActor(request), page);
+    response.json(listResponse(records, { ...page, total }));
+  });
   router.get(resultEntryTermPath + "/queue", async (request, response) => {
-    const { kind, status, ...page } = academicResultQueueSchema.parse(request.query);
+    const { kind, status, reportStatus, correctionState, classId, subjectId, ...page } = academicResultQueueSchema.parse(request.query);
     const actor = academicActor(request);
     const termId = academicIdSchema.parse(request.params.termId);
-    if (kind === "corrections") {
-      const { records, total } = await listAcademicCorrectionQueue(actor, termId, page);
-      response.json(listResponse(records, { ...page, total }));
-    } else {
-      const { records, total } = await listAcademicResultQueue(actor, termId, page, status);
-      response.json(listResponse(records, { ...page, total }));
-    }
+    const result = kind === "corrections" ? await listAcademicCorrectionQueue(actor, termId, page, { classId, subjectId, correctionState }) :
+      kind === "reports" ? await listAcademicReportQueue(actor, termId, page, { classId, reportStatus }) :
+        await listAcademicResultQueue(actor, termId, page, status, { classId, subjectId });
+    response.json(listResponse<unknown>(result.records, { ...page, total: result.total }));
   });
 
   return router;

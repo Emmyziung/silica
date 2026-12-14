@@ -3,16 +3,18 @@ import { buttonVariants } from "../../../components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../../components/ui/table";
 import { read } from "../../server/express";
 import { approveReport, rejectReport, submitReport } from "../../server/report-actions";
-import { pageData, staffContext } from "../../server/session";
+import { pageData } from "../../server/session";
 import { ActionButton } from "../action-button";
 import { studentName } from "../staff-api";
 import { Notice } from "../staff-ui";
+import { resultTermContext } from "../result-term";
+import { resultHref } from "../result-navigation";
 import { ClassBreadcrumb } from "./class-breadcrumb";
 import { ReportRejectionForm } from "./report-rejection-form";
 import { reportClassPath, reportStatusLabel, type StudentReport } from "./report-api";
 
-export async function ClassStudentResults({ classId, enrollmentId }: { classId: string; enrollmentId: string }) {
-  const { identity, term } = await pageData("staff", staffContext);
+export async function ClassStudentResults({ classId, enrollmentId, selectedTerm }: { classId: string; enrollmentId: string; selectedTerm?: string | undefined }) {
+  const { identity, term } = await resultTermContext(selectedTerm);
   if (!term) return <Notice>Activate a term to open results.</Notice>;
   const path = `${reportClassPath(term.id, classId)}/${encodeURIComponent(enrollmentId)}`;
   const report = await pageData("staff", () => read<StudentReport>(path));
@@ -23,7 +25,7 @@ export async function ClassStudentResults({ classId, enrollmentId }: { classId: 
   const reject = rejectReport.bind(null, term.id, classId, enrollmentId, version);
 
   return <div className="class-detail">
-    <ClassBreadcrumb classroom={classroom} student={name} admin={admin} />
+    <ClassBreadcrumb classroom={classroom} student={name} admin={admin} termId={selectedTerm} />
     <header className="class-review-heading">
       <h1>{name}</h1><p>{term.name} results{report.endedAt && " · Previous enrollment"}</p>
     </header>
@@ -49,13 +51,13 @@ export async function ClassStudentResults({ classId, enrollmentId }: { classId: 
         <TableBody>
           {subjects.length === 0 && <TableRow><TableCell colSpan={4}>There are no subjects for this report.</TableCell></TableRow>}
           {subjects.map(({ offeringId, name: subject, submitted, mark, grade, published, canPublish }) => <TableRow key={offeringId}>
-            <th scope="row">{submitted && !report.endedAt ? <Link prefetch={false} className="class-review-student"
-              href={`/staff/results/${offeringId}/${enrollmentId}`}>{subject}</Link> : subject}</th>
+            <th scope="row">{(submitted || published || returned.has(offeringId)) ? <Link prefetch={false} className="class-review-student"
+              href={resultHref(`/staff/results/${offeringId}/${enrollmentId}`, term.id)}>{subject}</Link> : subject}</th>
             <TableCell>{mark ?? "—"}</TableCell>
             <TableCell>{grade ?? "—"}</TableCell>
             <TableCell>{returned.has(offeringId) ? (submitted ? "Correction submitted" : "Correction requested") :
-              canPublish && !report.endedAt ? <Link prefetch={false} className="class-review-student"
-                href={`/staff/results/${offeringId}/${enrollmentId}`}>Publish subject</Link> :
+              canPublish ? <Link prefetch={false} className="class-review-student"
+                href={resultHref(`/staff/results/${offeringId}/${enrollmentId}`, term.id)}>Publish subject</Link> :
                 published ? "Published" : submitted ? "Submitted" : admin && status === "REJECTED" ? "—" : "Waiting for marks"}</TableCell>
           </TableRow>)}
         </TableBody>

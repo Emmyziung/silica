@@ -25,7 +25,8 @@ These paths are relative to `/api/v1/academic/result-entry` on the school's host
 | --- | --- |
 | `GET /review-policy`, `PUT /review-policy` | Read or update the school-wide setting with `{ "classReviewRequired": true }` or `false`. |
 | `GET /terms/:termId/lifecycle`, `PUT /terms/:termId/lifecycle` | Read the deadlines. A school admin can set a future `teacherEntryClosesAt` using an ISO timestamp with a timezone offset before the regular window closes. |
-| `GET /terms/:termId/queue` | List school or assigned results. Filter by `status` or use `kind=corrections` to see correction cases, including late-entry requests with no result yet. Both views support pagination. |
+| `GET /terms` | List active and closed result terms. For teachers the list follows current subject and class assignments in each term. |
+| `GET /terms/:termId/queue` | List results, student reports, or correction cases. Use `kind=results`, `reports`, or `corrections`. Filter by class, applicable subject, and the status for the selected queue. Counts cover all matching pages. |
 | `GET /terms/:termId/report-classes` | List the authenticated class teacher's assigned classes. |
 | `GET /terms/:termId/classes/:classId/reports` | List eligible reports, percentages, provisional positions, and the class-wide approval version. |
 | `GET /terms/:termId/classes/:classId/reports/:enrollmentId` | Read a student report with subject marks, review state, and the current report version. |
@@ -33,6 +34,7 @@ These paths are relative to `/api/v1/academic/result-entry` on the school's host
 | `POST /terms/:termId/classes/:classId/reports/approve-all` | Approve the ready reports in one transaction. Send the class list's `approvalVersion` as `version`. |
 | `POST /terms/:termId/offerings/:offeringId/results/:enrollmentId/:action` | Run subject `submit` or `publish` with the current `revision`. |
 | `POST …/results/:enrollmentId/request-correction` | Send the current revision and a `reason`. Use revision `0` when a result is missing. |
+| `GET …/results/:enrollmentId/workspace` | Read the authorized editor state for one student and subject. This includes available actions, case details, and the official publication reference even when working marks are hidden. |
 | `GET …/results/:enrollmentId/publications` | Read the immutable publication history, newest first. A result's `status` describes the working copy, and `officialPublication` identifies the currently published version. |
 
 Percent is the mean of the submitted totals for all applicable subjects, rounded to two decimal places. Position uses that percentage within the current class. Complete reports tied at the same percentage share a position. Positions can change as more reports are completed.

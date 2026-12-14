@@ -19,6 +19,7 @@ import {
 } from "./academic-result-lifecycle.routes.js";
 import { academicResultTargetSchema } from "./academic-result-lifecycle.schema.js";
 import { academicResultWriteSchema } from "./academic-result.schema.js";
+import { readResultWorkspace } from "./academic-result-workspace.js";
 import { academicResultRoster, academicResultRules, getAcademicResult, getAcademicResultOffering, listAcademicResultOfferings, saveAcademicResult } from "./academic-result.service.js";
 
 const rosterPage = pageSchema.extend({ participation: z.enum(["included", "excluded"]).default("included") });
@@ -76,6 +77,10 @@ export function createAcademicResultRouter(authenticate: RequestHandler): Router
   router.get(offering + "/rules", async (request, response) => {
     response.json(successResponse(await academicResultRules(academicActor(request), academicIdSchema.parse(request.params.termId),
       academicIdSchema.parse(request.params.offeringId))));
+  });
+  router.get(result + "/workspace", async (request, response) => {
+    const target = academicResultTargetSchema.parse(request.params);
+    response.json(successResponse(await readResultWorkspace(academicActor(request), target)));
   });
   router.get(result, async (request, response) => {
     response.json(successResponse(await getAcademicResult(academicActor(request), academicIdSchema.parse(request.params.termId),

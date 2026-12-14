@@ -1,27 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { saveResult, transitionResult } from "../server/staff-actions";
 import { actionData } from "../server/portal-errors";
 import { formatDate } from "./staff-api";
-import type { Offering, Publication, ResultWindows, RosterRow, Rules, Score } from "./staff-api";
+import type { Offering, Publication, ResultWindows, ResultWorkspace, Rules, Score } from "./staff-api";
 import { ErrorNotice, Notice } from "./staff-ui";
 
-type Loaded = { offering: Offering; row: RosterRow; rules: Rules; windows: ResultWindows; publication: Publication | null; mayPublishReport: boolean };
+type Loaded = { offering: Offering; row: ResultWorkspace; rules: Rules; windows: ResultWindows; publication: Publication | null };
 type Action = "submit" | "publish";
 const actions: Record<Action, { label: string; success: string }> = {
   submit: { label: "Submit marks", success: "Marks submitted." },
   publish: { label: "Publish result", success: "Official result published." },
 };
 
-export function ResultEditor({ data, termId, enrollmentId, timeZone, initialTime }: {
-  data: Loaded; termId: string; enrollmentId: string; timeZone: string; initialTime: number;
+export function ResultEditor({ data, termId, enrollmentId, timeZone, initialTime, admin }: {
+  data: Loaded; termId: string; enrollmentId: string; timeZone: string; initialTime: number; admin: boolean;
 }) {
   const router = useRouter();
   const [notice, setNotice] = useState<string>();
-  const { row: { result, creditCovered, correction }, offering, rules, windows, publication, mayPublishReport } = data;
+  const { row: { result, creditCovered, correction, actions: allowed }, offering, rules, windows, publication } = data;
   const [now, setNow] = useState(initialTime);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,14 +33,13 @@ export function ResultEditor({ data, termId, enrollmentId, timeZone, initialTime
   const { subjectTeacher } = offering.assignments;
   const correctionOpen = Boolean(correction && !correction.expired && (!correction.expiresAt || now < Date.parse(correction.expiresAt)));
   const regularEdit = Boolean(cutoff && !closed && !publication);
-  const canEdit = subjectTeacher && creditCovered && (regularEdit || (correctionOpen && (!result || result.status === "DRAFT")));
+  const canEdit = allowed.canEdit && (regularEdit || correctionOpen);
   const action = result && (
-    result.status === "DRAFT" && subjectTeacher ? "submit" :
-    result.status === "APPROVED" && mayPublishReport ? "publish" : null
+    allowed.canSubmit ? "submit" : allowed.canPublish ? "publish" : null
   );
-  const actionBlocked = !cutoff || (
+  const actionBlocked = (
     (action === "submit" && ((!regularEdit && !correctionOpen) || dirty || result?.calculationStatus !== "COMPLETE")) ||
-    (action === "publish" && !closed)
+    (action === "publish" && (Boolean(allowed.publicationBlocker) || Boolean(correction?.expiresAt && !correctionOpen)))
   );
   const scoreMap = new Map(result?.scores.map(({ componentKey, score }) => [componentKey, score]));
   const officialScores = new Map(publication?.scores.map(({ componentKey, score }) => [componentKey, score]));
@@ -86,12 +86,16 @@ export function ResultEditor({ data, termId, enrollmentId, timeZone, initialTime
   return <>
     <ErrorNotice error={error} />
     {notice && <Notice kind="success">{notice}</Notice>}
+    {correction && <Notice>{correctionOpen ? "Correction requested" : "Correction window closed"}. {correction.reason}
+      {correctionDeadline && <span>Deadline {formatDate(correctionDeadline, timeZone)} ({timeZone}).</span>}
+    </Notice>}
     {conflict && <div className="staff-actions"><button className="staff-button staff-button-secondary" onClick={() => { setError(undefined); setDirty(false); router.refresh(); }}>Reload result</button></div>}
     {(!publication || result?.status !== "PUBLISHED") && <section className="staff-panel staff-stack" aria-labelledby="marks-title">
       <div><p className="staff-kicker">{rules.assessment.name}</p><h2 id="marks-title">Assessment marks</h2></div>
-      {!creditCovered && <Notice>This student needs a term credit before marks can be entered.</Notice>}
+      {!creditCovered && <Notice>This student needs a term credit before marks can be entered. {admin ?
+        <Link href="/staff/credits">Manage credits</Link> : "Ask your school administrator to allocate it."}</Notice>}
       {!cutoff && <Notice>The school administrator must set a score-entry cutoff.</Notice>}
-      {correction && <Notice>{correctionOpen ? "Correction requested" : "Correction window closed"}. {correction.reason}</Notice>}
+      {subjectTeacher && allowed.entryBlocker && <Notice>{allowed.entryBlocker}</Notice>}
       {cutoff && <p>Entry {closed ? "closed" : "closes"} {formatDate(cutoff, timeZone)} ({timeZone}).</p>}
       {canEdit ? <form method="post" onSubmit={save} className="staff-stack" onChange={() => setDirty(true)}>
         <fieldset key={result?.revision ?? 0} className="staff-form-grid" disabled={busy || conflict}>
@@ -109,7 +113,7 @@ export function ResultEditor({ data, termId, enrollmentId, timeZone, initialTime
       <h2 id="review-title">Review &amp; publication</h2>
       {action === "submit" && dirty && <Notice>Save your changes before submitting.</Notice>}
       {action === "submit" && result?.calculationStatus !== "COMPLETE" && <Notice>All required marks must be saved before submission.</Notice>}
-      {action === "publish" && actionBlocked && <Notice>Publication opens after the score-entry cutoff.</Notice>}
+      {action === "publish" && actionBlocked && <Notice>{allowed.publicationBlocker ?? "The correction window is closed."}</Notice>}
       {confirmPublish ? <div className="staff-confirm">
         <p>Publish this result as the official version?</p>
         <div className="staff-actions">

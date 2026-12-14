@@ -9,6 +9,7 @@ import { ActionButton } from "../action-button";
 import { studentName } from "../staff-api";
 import { PageControls } from "../staff-ui";
 import { reportStatusLabel, type ClassReports, type ReportStatus } from "./report-api";
+import { resultHref } from "../result-navigation";
 
 function ReviewBadge({ status }: { status: ReportStatus }) {
   if (status !== "APPROVED" && status !== "REJECTED") return <span className="sr-only">{reportStatusLabel[status]}</span>;
@@ -18,7 +19,7 @@ function ReviewBadge({ status }: { status: ReportStatus }) {
   </span>;
 }
 
-export function ClassResultsSheet({ data, termId, admin }: { data: ClassReports; termId: string; admin: boolean }) {
+export function ClassResultsSheet({ data, termId, admin, selectedTerm }: { data: ClassReports; termId: string; admin: boolean; selectedTerm?: string | undefined }) {
   const { classroom, reports, approvalVersion, approvableCount, page, pageSize, total } = data;
   const href = `/staff/classes/${classroom.id}`;
   return <>
@@ -41,7 +42,7 @@ export function ClassResultsSheet({ data, termId, admin }: { data: ClassReports;
           </TableCell></TableRow>}
           {reports.map(({ enrollmentId, student, endedAt, percent, position, status, subjectCount, submittedCount }) => {
             const name = studentName(student);
-            const result = `${href}/students/${enrollmentId}`;
+            const result = resultHref(`${href}/students/${enrollmentId}`, selectedTerm);
             return <TableRow key={enrollmentId}>
               <th scope="row">
                 <Link prefetch={false} href={result} className="class-review-student">{name}</Link>
@@ -63,6 +64,6 @@ export function ClassResultsSheet({ data, termId, admin }: { data: ClassReports;
         </TableBody>
       </Table>
     </div>
-    <PageControls page={page} pageSize={pageSize} total={total} pageHref={(number) => `${href}?page=${number}`} />
+    <PageControls page={page} pageSize={pageSize} total={total} pageHref={(number) => resultHref(href, selectedTerm, { page: String(number) })} />
   </>;
 }

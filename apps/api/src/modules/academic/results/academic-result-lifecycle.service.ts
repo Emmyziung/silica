@@ -10,6 +10,16 @@ import { academicResultView, resultCorrectionView } from "./academic-result-valu
 export const resultLifecycleActions = ["submit", "publish"] as const;
 type LifecycleAction = typeof resultLifecycleActions[number];
 
+export function requireCorrectionAvailable(term: Parameters<typeof requireResultWorkflowWindow>[0],
+  scope: Parameters<typeof requireResultWorkflowWindow>[1], needsDraft: boolean, visible: boolean, now: Date,
+) {
+  requireResultWorkflowWindow(term, { ...scope, correctionOpen: true }, now);
+  if (!needsDraft && !visible) throw new ConflictError({ message: "Review the submitted student report before returning marks for correction." });
+  if (needsDraft && (scope.correctionOpen || regularEntryOpen(term, now))) {
+    throw new ConflictError({ message: "This draft already has an entry window available." });
+  }
+}
+
 export function transitionAcademicResult(actor: ResultActor, target: ResultTarget, action: LifecycleAction, revision: number) {
   return withResultMutation(actor, target, async (context) => {
     const { db, term, periods, offering, enrollment, repository, lifecycle, now, scope, correction } = context;
@@ -67,14 +77,10 @@ export function requestAcademicResultCorrection(actor: ResultActor, target: Resu
   return withResultMutation(actor, target, async (context) => {
     const { db, term, repository, lifecycle, offering, enrollment, current, scope, now } = context;
     requireResultRevision(current, revision);
-    requireResultWorkflowWindow(term, { ...scope, correctionOpen: true }, now);
     const needsDraft = !current || current.status === "DRAFT";
     const visible = scope.published || (!needsDraft &&
       await adminCanReadCurrentMarks(db, actor.schoolId, term.id, { classId: offering.classId, enrollmentId: enrollment.id }));
-    if (!needsDraft && !visible) throw new ConflictError({ message: "Review the submitted student report before returning marks for correction." });
-    if (needsDraft && (scope.correctionOpen || regularEntryOpen(term, now))) {
-      throw new ConflictError({ message: "This draft already has an entry window available." });
-    }
+    requireCorrectionAvailable(term, scope, needsDraft, visible, now);
 
     const correction = await lifecycle.openCorrection(offering.id, enrollment, reason, now);
     const updated = current

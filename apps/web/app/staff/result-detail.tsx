@@ -1,38 +1,44 @@
 import Link from "next/link";
-import { list, read } from "../server/express";
-import { pageData, staffContext } from "../server/session";
+import { list, PortalError, read } from "../server/express";
+import { pageData } from "../server/session";
 import { entryPath, studentName } from "./staff-api";
-import type { Offering, Publication, ResultWindows, RosterRow, Rules } from "./staff-api";
+import type { Publication, ResultWindows, ResultWorkspace, Rules } from "./staff-api";
 import { Notice, ResultStatus } from "./staff-ui";
 import { ResultEditor } from "./result-editor";
-import { reportClassPath, type StudentReport } from "./classes/report-api";
+import { resultHref } from "./result-navigation";
+import { resultTermContext } from "./result-term";
 
-export async function ResultDetail({ offeringId, enrollmentId }: { offeringId: string; enrollmentId: string }) {
-  const { term, school, identity } = await pageData("staff", staffContext);
+export async function ResultDetail({ offeringId, enrollmentId, selectedTerm }: { offeringId: string; enrollmentId: string; selectedTerm?: string | undefined }) {
+  const { term, school, identity } = await resultTermContext(selectedTerm);
   if (!term) return <Notice>Activate a term to open results.</Notice>;
   const termEntry = entryPath(term.id);
   const offeringPath = termEntry + "/offerings/" + encodeURIComponent(offeringId);
   const enrollment = encodeURIComponent(enrollmentId);
   const data = await pageData("staff", async () => {
-    const [offering, row, rules, windows] = await Promise.all([
-      read<Offering>(offeringPath), read<RosterRow>(offeringPath + "/roster/" + enrollment),
-      read<Rules>(offeringPath + "/rules"), read<ResultWindows>(termEntry + "/lifecycle"),
+    const result = offeringPath + "/results/" + enrollment;
+    const [row, rules, windows] = await Promise.all([
+      read<ResultWorkspace>(result + "/workspace"), read<Rules>(offeringPath + "/rules").catch((error: unknown) => {
+        if (error instanceof PortalError && error.status === 409) return null;
+        throw error;
+      }), read<ResultWindows>(termEntry + "/lifecycle"),
     ]);
-    const publication = row.result?.officialPublication
-      ? (await list<Publication>(offeringPath + "/results/" + enrollment + "/publications", 1, 1)).data[0] ?? null : null;
-    const mayPublishReport = identity.role === "SCHOOL_ADMIN" && row.result?.status === "APPROVED" &&
-      (await read<StudentReport>(reportClassPath(term.id, offering.classId) + "/" + enrollment)).status === "APPROVED";
-    return { offering, row, rules, windows, publication, mayPublishReport };
+    const publication = row.officialPublication ? (await list<Publication>(result + "/publications", 1, 1)).data[0] ?? null : null;
+    return { offering: row.offering, row, rules, windows, publication };
   });
 
   return <div className="staff-stack staff-page">
-    <Link prefetch={false} className="staff-back" href={"/staff/results/" + data.offering.id}>Class roster</Link>
+    <div className="staff-actions">
+      <Link prefetch={false} className="staff-back" href={resultHref("/staff/results", term.id, { queue: data.row.correction ? "corrections" : "results" })}>Results queues</Link>
+      <Link prefetch={false} className="staff-back" href={resultHref("/staff/results/" + data.offering.id, term.id)}>Class roster</Link>
+    </div>
     <header className="staff-page-heading">
       <div><p className="staff-kicker">{data.offering.classroom.name} · {data.offering.subject.name}</p>
         <h1>{studentName(data.row.student)}</h1><p>{data.row.student.admissionNumber} · {term.name}</p></div>
       <ResultStatus result={data.row.result} />
     </header>
-    <ResultEditor key={enrollmentId} data={data} termId={term.id} enrollmentId={enrollmentId}
-      timeZone={school.timezone} initialTime={Date.now()} />
+    {data.rules ? <ResultEditor key={term.id + "/" + enrollmentId} data={{ ...data, rules: data.rules }} termId={term.id} enrollmentId={enrollmentId}
+      admin={identity.role === "SCHOOL_ADMIN"} timeZone={school.timezone} initialTime={Date.now()} /> :
+      <Notice>Configure both assessment and grading rules before entering marks. {identity.role === "SCHOOL_ADMIN" &&
+        <Link href={resultHref("/staff/setup", undefined, { gradingTerm: term.id }) + "#term-grading"}>Open term grading</Link>}</Notice>}
   </div>;
 }

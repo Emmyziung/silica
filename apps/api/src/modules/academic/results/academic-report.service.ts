@@ -2,12 +2,13 @@ import type { Prisma } from "../../../generated/prisma/client.js";
 import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../../shared/errors/http-errors.js";
 import { auditAcademicAction } from "../academic-audit.js";
-import type { AcademicPage } from "../academic.schema.js";
+import { pageWindow, type AcademicPage } from "../academic.schema.js";
 import { lockAcademicAccount, requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
 import { AcademicPeriodRepository } from "../periods/academic-period.repository.js";
 import { adminCanSeeReport, loadAcademicReports, reviewVersion, type AcademicReport } from "./academic-report-state.js";
 import type { ResultActor } from "./academic-result-context.js";
 import { AcademicResultLifecycleRepository } from "./academic-result-lifecycle.repository.js";
+import type { ResultQueueQuery } from "./academic-result-lifecycle.schema.js";
 import { requireResultWorkflowWindow, resultClock } from "./academic-result-policy.js";
 import { AcademicResultRepository } from "./academic-result.repository.js";
 
@@ -118,6 +119,29 @@ export function listClassReports(actor: ResultActor, scope: ReportClass, { page,
         .map((report) => reportSummary(report, positions.get(report.enrollment.id) ?? null, admin, window)),
     };
   });
+}
+
+export function listAcademicReportQueue(actor: ResultActor, termId: string, page: AcademicPage, scope: Pick<ResultQueueQuery, "classId" | "reportStatus">) {
+  return withTenantTransaction(actor.schoolId, async (db) => {
+    const term = requireAcademicRecord(await new AcademicPeriodRepository(db, actor.schoolId).term(termId));
+    const admin = actor.role === "SCHOOL_ADMIN";
+    const classrooms = await db.academicClass.findMany({
+      where: { schoolId: actor.schoolId, ...(scope.classId ? { id: scope.classId } : {}),
+        ...(!admin ? { teachingAssignments: { some: {
+          schoolId: actor.schoolId, termId, subjectOfferingId: null, endedAt: null, staff: { userId: actor.userId },
+        } } } : {}),
+      }, select: { id: true, name: true },
+    });
+    const reports = await loadAcademicReports(db, actor.schoolId, termId, { classIds: classrooms.map(({ id }) => id) });
+    const visible = reports.filter((report) => (!scope.reportStatus || report.status === scope.reportStatus) &&
+      (admin ? adminCanSeeReport(report) : !report.enrollment.endedAt || report.enrollment.results.length > 0));
+    const { skip, take } = pageWindow(page);
+    const now = await resultClock(db);
+    const byId = new Map(classrooms.map((classroom) => [classroom.id, classroom]));
+    return { total: visible.length, records: visible.slice(skip, skip + take).map((report) => ({
+      ...reportSummary(report, null, admin, { term, now }), classroom: byId.get(report.enrollment.classId)!,
+    })) };
+  }, "RepeatableRead");
 }
 
 export function readStudentReport(actor: ResultActor, scope: ReportClass, enrollmentId: string) {
