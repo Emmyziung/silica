@@ -5,6 +5,8 @@ export class TenantUserInvitationDeniedError extends Error {
   }
 }
 
+export class TenantUserInvitationStepUpRequiredError extends TenantUserInvitationDeniedError {}
+
 export class TenantUserInvitationUnavailableError extends Error {
   constructor() {
     super("The tenant user invitation could not be completed.");

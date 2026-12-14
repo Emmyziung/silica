@@ -14,6 +14,7 @@ import {
   tenantSessionSchool,
 } from "../auth/sessions/session.middleware.js";
 import { protectAuthenticationResponse } from "../auth/auth-response.js";
+import { RecentAuthenticationRequiredError } from "../auth/mfa/mfa.errors.js";
 import { verifiedCsrfProof } from "../auth/csrf/csrf.middleware.js";
 import { PasswordScreeningUnavailableError } from "../auth/password/compromised-password.service.js";
 import { CompromisedPasswordError } from "../auth/password/password.service.js";
@@ -21,6 +22,7 @@ import { enforceProtectedRate, type ProtectedRateCheck } from "../auth/rate-limi
 import {
   InvalidAccountActivationError,
   TenantUserInvitationDeniedError,
+  TenantUserInvitationStepUpRequiredError,
   TenantUserInvitationUnavailableError,
 } from "./tenant-user.errors.js";
 import { tenantUserService, type TenantUserService } from "./tenant-user.service.js";
@@ -33,6 +35,10 @@ function tenantUserHttpError(error: unknown): unknown {
       message: "The account activation request is invalid or has expired.",
       cause: error,
     });
+  }
+
+  if (error instanceof TenantUserInvitationStepUpRequiredError) {
+    return new RecentAuthenticationRequiredError();
   }
 
   if (error instanceof TenantUserInvitationDeniedError) {

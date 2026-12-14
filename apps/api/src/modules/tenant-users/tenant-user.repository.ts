@@ -13,6 +13,7 @@ import { InvalidAuthenticationChallengeError } from "../auth/challenges/authenti
 import {
   InvalidAccountActivationError,
   TenantUserInvitationDeniedError,
+  TenantUserInvitationStepUpRequiredError,
 } from "./tenant-user.errors.js";
 
 const RECENT_AUTHENTICATION_MILLISECONDS = 10 * 60 * 1_000;
@@ -176,14 +177,15 @@ async function lockInvitationAuthorization(
 }
 
 function assertInvitationStepUp(authorization: InvitationAuthorizationRow, targetRole: UserRole, at: Date): void {
+  if (targetRole !== UserRole.SCHOOL_ADMIN) return;
   if (
-    targetRole === UserRole.SCHOOL_ADMIN &&
-    (!isRecent(authorization.passwordAuthenticatedAt, at) ||
-      !isRecent(authorization.mfaAuthenticatedAt, at) ||
-      (authorization.mfaAuthenticatedAt?.getTime() ?? 0) <
-        authorization.passwordAuthenticatedAt.getTime() ||
-      authorization.factorCount < 1)
+    !isRecent(authorization.passwordAuthenticatedAt, at) ||
+    !isRecent(authorization.mfaAuthenticatedAt, at) ||
+    (authorization.mfaAuthenticatedAt?.getTime() ?? 0) < authorization.passwordAuthenticatedAt.getTime()
   ) {
+    throw new TenantUserInvitationStepUpRequiredError();
+  }
+  if (authorization.factorCount < 1) {
     throw new TenantUserInvitationDeniedError();
   }
 }

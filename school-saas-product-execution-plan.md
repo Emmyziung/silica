@@ -56,7 +56,7 @@ Checkpoint progress:
 - [x] Add grading-scheme creation, preview, publication, and version screens.
 - [x] Add term-wide and class/subject grading-configuration screens.
 - [x] Expose student transfer, withdrawal, and archival flows already supported by the backend.
-- [ ] Complete school-user administration for invitations, resend, role changes, and suspension.
+- [x] Complete school-user administration for invitations, resend, role changes, and suspension.
 - [ ] Show clear setup blockers when no term, grading configuration, teacher, enrollment, or credit is available.
 
 **Done when:** A newly approved school can create its academic structure, configure grading, invite staff, enroll students, and become ready for result entry entirely through the browser.

@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { inviteTeacher, assignTeacherSubjects } from "../../../server/staff-actions";
+import { assignTeacherSubjects } from "../../../server/staff-actions";
 import { actionData } from "../../../server/portal-errors";
 import type { Classroom, ClassSubject, StaffProfile, Subject } from "../../staff-api";
 import { ErrorNotice, Notice } from "../../staff-ui";
@@ -35,34 +36,30 @@ export function TeacherManagement({ termId, data }: { termId: string | undefined
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
+    if (!target || !termId) return;
     const classes = Object.entries(includeOtherArms()).filter(([, subjectIds]) => subjectIds.length).map(([classId, subjectIds]) => ({ classId, subjectIds }));
     setBusy(true); setFailure(undefined); setMessage("");
     try {
-      const teacher = target ?? actionData(await inviteTeacher(String(fields.get("displayName")), String(fields.get("email"))));
-      setTarget(teacher);
-      if (termId && classes.length) actionData(await assignTeacherSubjects(termId, teacher.id, classes));
-      setMessage(target ? "Teaching assignments saved." : "The teacher’s invitation is queued.");
+      actionData(await assignTeacherSubjects(termId, target.id, classes));
+      setMessage("Teaching assignments saved.");
       setTarget(undefined);
       setSelections({});
-      form.reset();
     } catch (problem) { setFailure(problem); } finally { setBusy(false); }
   }
 
   return <div className="staff-page staff-stack">
-    <h1>Teachers</h1>
+    <header className="staff-page-heading">
+      <h1>Teachers</h1>
+      <Link prefetch={false} className="staff-button staff-button-secondary" href="/staff/setup#invite-staff">Invite staff in School setup</Link>
+    </header>
     <ErrorNotice error={failure} />
     {message && <Notice kind="success">{message}</Notice>}
-    <section className="staff-panel staff-stack" id="invite-teacher">
-      <h2>{target ? `Assign ${target.displayName}` : "Add teacher"}</h2>
+    {!termId && <Notice>Activate a term in School setup to manage teaching assignments.</Notice>}
+    {target && termId && <section className="staff-panel staff-stack" id="assign-teacher">
+      <h2>{`Assign ${target.displayName}`}</h2>
       <form method="post" className="staff-stack" onSubmit={(event) => void save(event)}>
         <fieldset disabled={busy} className="staff-stack">
-          {!target && <div className="staff-form-grid">
-            <label>Name<input name="displayName" required maxLength={100} /></label>
-            <label>Email address<input name="email" type="email" required /></label>
-          </div>}
-          {termId && <fieldset className="staff-stack">
+          <fieldset className="staff-stack">
             <legend>Classes and subjects</legend>
             {!data.classes.length && <p>Add a class and its subjects before assigning a teacher.</p>}
             {data.classes.map((classroom) => {
@@ -86,20 +83,20 @@ export function TeacherManagement({ termId, data }: { termId: string | undefined
                 </div>}
               </div>;
             })}
-          </fieldset>}
+          </fieldset>
           <div className="staff-actions">
-            <button className="staff-button" disabled={Boolean(target) && !Object.values(selections).some((ids) => ids.length)}>{busy ? "Saving…" : target ? "Save assignments" : "Invite teacher"}</button>
-            {target && <button type="button" className="staff-text-button" onClick={() => { setTarget(undefined); setSelections({}); setFailure(undefined); }}>Back to invitations</button>}
+            <button className="staff-button" disabled={!Object.values(selections).some((ids) => ids.length)}>{busy ? "Saving…" : "Save assignments"}</button>
+            <button type="button" className="staff-text-button" onClick={() => { setTarget(undefined); setSelections({}); setFailure(undefined); }}>Cancel</button>
           </div>
         </fieldset>
       </form>
-    </section>
+    </section>}
     <section className="staff-panel staff-stack">
       <h2>Teachers</h2>
       {data.teachers.length === 0 && <Notice>No teachers have been added.</Notice>}
       <ul className="staff-list">{data.teachers.map((teacher) => <li className="staff-list-row" key={teacher.id}>
         <strong>{teacher.displayName}</strong>
-        {termId && <a className="staff-button staff-button-secondary" href="#invite-teacher" onClick={() => { setTarget(teacher); setSelections({}); setFailure(undefined); }}>Assign classes</a>}
+        {termId && <button type="button" className="staff-button staff-button-secondary" disabled={busy} onClick={() => { setTarget(teacher); setSelections({}); setFailure(undefined); }}>Assign classes</button>}
       </li>)}</ul>
     </section>
   </div>;

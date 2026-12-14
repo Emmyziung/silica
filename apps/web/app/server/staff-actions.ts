@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { authorized, field, invalid, uuid } from "./action-support";
 import { entryPath, termPath } from "../staff/staff-api";
-import type { AcademicSession, Classroom, Result, Score, StaffProfile, StudentProfile, Subject, TeachingAssignment, Term } from "../staff/staff-api";
+import type { AcademicSession, Classroom, Result, Score, StudentProfile, Subject, TeachingAssignment, Term } from "../staff/staff-api";
 
 type SubjectSelection = { subjectId: string; optional: boolean };
 type ClassSelection = { classId: string; subjectIds: string[] };
@@ -163,16 +163,6 @@ export async function setClassTeacher(termId: string, classId: string, staffId: 
     refreshClass(id);
     revalidatePath("/staff");
     revalidatePath(classesPage);
-  });
-}
-
-export async function inviteTeacher(displayName: string, email: string) {
-  return authorized("staff", "admin", async (api) => {
-    const teacher = await api.write<StaffProfile>("academic/staff/invite", "POST", {
-      displayName: field(displayName, 100, "Name").trim(), email: field(email, 320, "Email").trim(),
-    });
-    revalidatePath(teachersPage);
-    return teacher;
   });
 }
 

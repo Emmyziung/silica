@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { UserRole } from "../../generated/prisma/enums.js";
 import { requireJsonContentType } from "../../middleware/require-json.js";
-import { successResponse } from "../../shared/http/api-response.js";
+import { listResponse, successResponse } from "../../shared/http/api-response.js";
 import { protectAuthenticationResponse } from "../auth/auth-response.js";
 import { authenticatedCsrfBinding } from "../auth/csrf/csrf-origin.js";
 import { createCsrfProtection } from "../auth/csrf/csrf.middleware.js";
@@ -13,12 +13,14 @@ import type { ProtectedRateCheck } from "../auth/rate-limits/protected-rate-limi
 import {
   authenticatedContext,
   requireRoles,
+  tenantSessionSchool,
 } from "../auth/sessions/session.middleware.js";
 import {
   createAccountActivationController,
   createTenantUserActivationResendController,
   createTenantUserInvitationController,
 } from "./tenant-user.controller.js";
+import { listTenantStaffUsers, userDirectoryQuery } from "./tenant-user-directory.js";
 import { tenantUserService, type TenantUserService } from "./tenant-user.service.js";
 import { tenantUserAccessService, type TenantUserAccessService } from "./tenant-user-access.service.js";
 
@@ -50,6 +52,14 @@ export function createTenantUserRouter(
   const router = Router();
   const csrf = createCsrfProtection(authenticatedCsrfBinding(resolveOrigin));
   const administrators = requireRoles(UserRole.SCHOOL_ADMIN);
+
+  router.get("/users", authenticate, administrators, async (request, response) => {
+    protectAuthenticationResponse(response);
+    const schoolId = tenantSessionSchool(request);
+    const query = userDirectoryQuery.parse(request.query);
+    const { records, total } = await listTenantStaffUsers(schoolId, query);
+    response.json(listResponse(records, { page: query.page, pageSize: query.pageSize, total }));
+  });
 
   router.post(
     "/users",

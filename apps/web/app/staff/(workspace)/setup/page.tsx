@@ -19,6 +19,7 @@ import { AcademicCalendar } from "./academic-calendar";
 import { schemePath, type AssessmentScheme, type GradingScheme } from "./scheme-data";
 import { SchemeManagement } from "./scheme-management";
 import styles from "./setup.module.css";
+import { StaffUsers, type StaffUsersSearch } from "./staff-users";
 import { TermGrading } from "./term-grading";
 
 type Readiness = "ready" | "attention" | "not-started";
@@ -41,8 +42,8 @@ function progressStatus(ready: boolean, started: boolean): Readiness {
   return ready ? "ready" : started ? "attention" : "not-started";
 }
 
-export default async function SchoolSetupPage({ searchParams }: { searchParams: Promise<{ gradingTerm?: string | string[] }> }) {
-  const { identity, term } = await pageData("staff", staffContext);
+export default async function SchoolSetupPage({ searchParams }: { searchParams: Promise<StaffUsersSearch & { gradingTerm?: string | string[] }> }) {
+  const { identity, term, school } = await pageData("staff", staffContext);
   if (identity.role !== "SCHOOL_ADMIN") return <Notice>School setup is available to school administrators.</Notice>;
 
   const activeTermPath = term ? termPath(term.id) : undefined;
@@ -68,7 +69,8 @@ export default async function SchoolSetupPage({ searchParams }: { searchParams: 
     classId === null && subjectId === null && assessmentSchemeId !== null && gradingSchemeId !== null);
   const publishedAssessment = assessmentSchemes.some(({ publishedAt }) => publishedAt !== null);
   const publishedGrading = gradingSchemes.some(({ publishedAt }) => publishedAt !== null);
-  const { gradingTerm } = await searchParams;
+  const search = await searchParams;
+  const { gradingTerm } = search;
   const selectedTerm = terms.find(({ id }) => id === gradingTerm) ?? term ??
     terms.find(({ status }) => status === "DRAFT") ?? terms.at(-1);
   const structureReady = classes.length > 0 && subjects.length > 0;
@@ -108,7 +110,7 @@ export default async function SchoolSetupPage({ searchParams }: { searchParams: 
       description: "Invite staff and make sure teaching responsibilities can be assigned.",
       detail: `${teachers.length} teaching ${teachers.length === 1 ? "profile is" : "profiles are"} available.`,
       status: progressStatus(teachers.length > 0, false),
-      action: { href: "/staff/teachers", label: teachers.length > 0 ? "Review teachers" : "Add a teacher" },
+      action: { href: "#school-users", label: "Manage staff accounts" },
     },
     {
       id: "enrollment",
@@ -141,7 +143,7 @@ export default async function SchoolSetupPage({ searchParams }: { searchParams: 
     <nav className={styles.sections} aria-label="School setup sections">
       <a href="#academic-calendar">Calendar</a><a href="#structure">Structure</a><a href="#grading-management">Grading</a>
       <a href="#term-grading">Term rules</a>
-      <a href="#users">Users</a><a href="#enrollment">Enrollment</a><a href="#credits">Credits</a>
+      <a href="#school-users">Users</a><a href="#enrollment">Enrollment</a><a href="#credits">Credits</a>
     </nav>
 
     {ready === items.length ? <Notice kind="success">This school has the core setup required for result entry.</Notice> :
@@ -160,5 +162,6 @@ export default async function SchoolSetupPage({ searchParams }: { searchParams: 
     <AcademicCalendar sessions={sessions} terms={terms} activeTermId={term?.id} />
     <SchemeManagement assessments={assessmentSchemes} grading={gradingSchemes} />
     <TermGrading term={selectedTerm} terms={terms} assessments={assessmentSchemes} grading={gradingSchemes} />
+    <StaffUsers search={search} currentUserId={identity.userId} timezone={school.timezone} />
   </div>;
 }

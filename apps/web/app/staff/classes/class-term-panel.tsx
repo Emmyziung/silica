@@ -38,7 +38,7 @@ export function ClassTermPanel({ classroom, classes, termId, subjects, offerings
           {teachers.map(({ id, displayName }) => <option key={id} value={id}>{displayName}</option>)}
         </select></label>
         <button className="staff-button" disabled={busy}>Save class teacher</button>
-      </form> : <p><Link prefetch={false} className="staff-back" href="/staff/teachers#invite-teacher">Add a teacher</Link></p>}
+      </form> : <p><Link prefetch={false} className="staff-back" href="/staff/setup#invite-staff">Invite a teacher</Link></p>}
     </section>
     <ClassContacts termId={termId} classId={classroom.id} contacts={contacts} />
   </>;

@@ -1,0 +1,27 @@
+.users { scroll-margin-top: 1rem; }
+.heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .75rem; }
+.account { align-items: flex-start; }
+.identity { min-width: 0; }
+.identity p { overflow-wrap: anywhere; }
+.accountFields { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; font-size: .8rem; }
+.accountFields dt { font-weight: 700; }
+.accountFields dd { color: var(--staff-muted); }
+.dialog {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  display: none;
+  gap: 1rem;
+  width: min(calc(100% - 2rem), 30rem);
+  max-height: calc(100% - 2rem);
+  margin: auto;
+  overflow: auto;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--staff-line);
+  border-radius: .5rem;
+  background: #fff;
+  color: var(--staff-navy);
+}
+.dialog[open] { display: grid; }
+.dialog::backdrop { background: rgb(27 42 65 / .55); }
+.dialog h3 { font-weight: 750; }

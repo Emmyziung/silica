@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { UserRole, UserStatus } from "../../generated/prisma/enums.js";
-import { ConflictError, ForbiddenError } from "../../shared/errors/http-errors.js";
+import { BadRequestError, ConflictError, ForbiddenError } from "../../shared/errors/http-errors.js";
 import type { AuthenticatedRequestContext } from "../auth/sessions/session.types.js";
 import {
   assertCanRemoveSchoolAdministrator,
@@ -56,6 +56,15 @@ export class TenantUserAccessService {
 
         await assertCanRemoveSchoolAdministrator(transaction, actor.schoolId, target);
         const subject = { userId, schoolId: actor.schoolId };
+        if (target.role === UserRole.SCHOOL_ADMIN && request.role === UserRole.TEACHER) {
+          const profile = await transaction.academicStaff.findUnique({
+            where: { schoolId_userId: subject }, select: { id: true },
+          });
+          if (!profile) {
+            if (!request.displayName) throw new BadRequestError({ message: "Enter a display name for the new teaching profile." });
+            await transaction.academicStaff.create({ data: { ...subject, displayName: request.displayName } });
+          }
+        }
         if (target.role === UserRole.SCHOOL_ADMIN) {
           await transaction.passkeyCredential.deleteMany({ where: subject });
           await transaction.totpCredential.deleteMany({ where: subject });
