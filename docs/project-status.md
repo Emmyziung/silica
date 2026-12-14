@@ -59,7 +59,7 @@ The browser acceptance test resets only the disposable local `silica_test` datab
 8. Complete production operations, security evidence and backup restoration.
 9. Run a controlled pilot before launch.
 
-Module 1 is in progress. Signing in no longer creates a placeholder class. In **School setup**, administrators can manage academic sessions and terms, and the calendar links to Results when unresolved reports block term closure. Under **Grading**, administrators can publish assessment and grading schemes and copy them into new drafts. **Term rules** applies school defaults and advanced overrides, shows the effective rules and calculation preview by class and subject, and displays closed-term settings read-only. Student lifecycle actions are the next checkpoint.
+Module 1 is in progress. Signing in no longer creates a placeholder class. In **School setup**, administrators can manage academic sessions and terms, and the calendar links to Results when unresolved reports block term closure. **Grading** manages published schemes and editable drafts. **Term rules** applies school defaults and advanced overrides and previews the effective rules by class and subject. On **Students**, administrators can transfer or withdraw students and archive profiles after their current placements end. School-user administration is the next checkpoint.
 
 These steps and their completion gates are defined in the [product execution plan](../school-saas-product-execution-plan.md).
 

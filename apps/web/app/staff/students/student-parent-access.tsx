@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, ReactNode } from "react";
 import { studentName } from "../staff-api";
 import { updateParentEmail, setParentAccess } from "../../server/staff-actions";
 import { actionData } from "../../server/portal-errors";
 import type { StudentProfile } from "../staff-api";
 import { ErrorNotice } from "../staff-ui";
 
-export function StudentParentAccess({ student, classroom }: { student: StudentProfile; classroom: string | undefined }) {
+export function StudentParentAccess({ student, classroom, children }: { student: StudentProfile; classroom: string | undefined; children?: ReactNode }) {
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const status = student.guardianLink?.guardian.status;
@@ -28,6 +28,7 @@ export function StudentParentAccess({ student, classroom }: { student: StudentPr
 
   return <li className="staff-list-row">
     <div><strong>{displayName}</strong><p>{[student.admissionNumber, classroom].filter(Boolean).join(" · ")}</p></div>
+    <div className="staff-stack">
     <details>
       <summary>{status === "ACTIVE" ? "Parent access active" : status === "INVITED" ? "Parent invitation pending" : status ? "Parent access suspended" : student.parentEmail ? "Parent access pending approval" : "Parent email needed"}</summary>
       <div className="staff-stack staff-form-top">
@@ -46,5 +47,7 @@ export function StudentParentAccess({ student, classroom }: { student: StudentPr
         }}>Remove parent access</button>}
       </div>
     </details>
+    {children}
+    </div>
   </li>;
 }

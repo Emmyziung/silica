@@ -22,7 +22,7 @@ export function StudentEnrollmentForm({ classrooms, students, enrollments, termI
   const [failure, setFailure] = useState<unknown>();
   const [notice, setNotice] = useState("");
   const enrolled = new Set(enrollments.map(({ studentId }) => studentId));
-  const available = students.filter(({ id }) => !enrolled.has(id));
+  const available = students.filter(({ id, archivedAt }) => !archivedAt && !enrolled.has(id));
 
   useEffect(() => { setAutomatic(localStorage.getItem(idPreferenceKey) === "true"); }, []);
   async function refreshPreview() {

@@ -18,7 +18,7 @@ export type Offering = {
   assignments: { subjectTeacher: boolean; classTeacher: boolean };
 };
 export type Student = { id: string; admissionNumber: string; firstName: string; middleName: string | null; lastName: string };
-export type StudentProfile = Student & { parentEmail: string | null; guardianLink: { guardian: { status: string } } | null };
+export type StudentProfile = Student & { parentEmail: string | null; archivedAt: string | null; guardianLink: { guardian: { status: string } } | null };
 export type Classroom = { id: string; name: string; parallelGroup: string | null };
 export type StaffProfile = { id: string; displayName: string };
 export type ClassSubject = { id: string; classId: string; subjectId: string; optional: boolean };
