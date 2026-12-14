@@ -1,0 +1,107 @@
+.summary {
+  display: grid;
+  min-width: 8rem;
+  padding: .8rem 1rem;
+  border: 1px solid var(--staff-line);
+  border-radius: .55rem;
+  background: #fff;
+  text-align: right;
+}
+
+.summary strong {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  line-height: 1;
+}
+
+.summary span {
+  margin-top: .25rem;
+  color: var(--staff-muted);
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  padding-bottom: .85rem;
+  border-bottom: 1px solid var(--staff-line);
+}
+
+.sections a {
+  min-height: 2.25rem;
+  padding: .38rem .7rem;
+  border: 1px solid var(--staff-line);
+  border-radius: 999px;
+  background: #fff;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.sections a:hover { background: var(--staff-tint); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  align-content: start;
+  scroll-margin-top: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--staff-line);
+  border-top: 3px solid #8090a9;
+  border-radius: .55rem;
+  background: #fff;
+}
+
+.card[data-status="ready"] { border-top-color: #287453; }
+.card[data-status="attention"] { border-top-color: #b06b22; }
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.number {
+  display: grid;
+  width: 1.8rem;
+  height: 1.8rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--staff-tint);
+  color: var(--staff-muted);
+  font-size: .78rem;
+  font-weight: 800;
+}
+
+.status {
+  padding: .25rem .55rem;
+  border-radius: 999px;
+  background: #eef1f6;
+  color: var(--staff-muted);
+  font-size: .72rem;
+  font-weight: 800;
+}
+
+.card[data-status="ready"] .status { background: #e9f5ef; color: #1d5b40; }
+.card[data-status="attention"] .status { background: #fff3e4; color: #83501a; }
+
+.cardBody { display: grid; gap: .55rem; }
+.cardBody > p { color: var(--staff-muted); }
+.cardBody .detail { color: var(--staff-navy); font-size: .84rem; font-weight: 680; }
+.card :global(.staff-button) { width: fit-content; align-self: end; }
+.upcoming { align-self: end; color: var(--staff-muted); font-size: .8rem; font-weight: 650; }
+
+@media (max-width: 46rem) {
+  .grid { grid-template-columns: 1fr; }
+  .summary { text-align: left; }
+}

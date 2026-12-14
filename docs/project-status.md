@@ -12,7 +12,7 @@ The ordered plan for the remaining work is [Silica Product Completion — Modula
 | --- | --- | --- |
 | Foundation and tenancy | Express API, PostgreSQL, Prisma migrations, restricted runtime roles, RLS, school resolution, audit records, request IDs, validation and rate limits. | Production hosting, monitoring, backup restoration and external security verification. |
 | Authentication | Registration/activation APIs, password login, sessions, CSRF, school-admin MFA, platform-admin passkeys, recovery, invitations, role changes and suspension. Staff and parent sign-in/activation/reset screens exist. | Public school-registration UI, platform-admin UI, account/security settings UI and deployed authentication gates. |
-| Academic setup | Backend support for sessions, terms, classes, subjects, staff, assignments, students, enrollment, transfers, withdrawals, assessment schemes and grading schemes. Web screens cover classes, subjects, teachers, assignments, students, spreadsheet student import and enrollment. | Browser screens for sessions/terms, assessment/grading configuration, transfers, withdrawals, archives and full user administration. |
+| Academic setup | Backend support for sessions, terms, classes, subjects, staff, assignments, students, enrollment, transfers, withdrawals, assessment schemes and grading schemes. Web screens cover a School setup readiness hub, classes, subjects, teachers, assignments, students, spreadsheet student import and enrollment. New schools remain empty until an administrator creates their real classes. | Browser controls for sessions/terms, assessment/grading configuration, transfers, withdrawals, archives and full staff-user administration. |
 | Credits | Manual grants in the backend and school-admin allocation/balance screens. A term credit covers a student's subjects and corrections. | Payments, invoices, subscriptions/packaging, automatic grants and platform reconciliation screens. |
 | Result entry | Subject-teacher roster, draft marks, server-calculated totals/grades, submission, cutoff handling, revision conflicts and credit enforcement. | Bulk result entry and larger operational queues/dashboards. |
 | Review and release | Class-teacher report review/send, direct-admin policy, admin rejection of selected subjects, correction/resubmission, approval, bulk approval support, publication and immutable publication history. | Browser queue for corrections, targeted late entry, post-publication correction/version comparison, term-close guidance and admin audit views. |
@@ -58,6 +58,8 @@ The browser acceptance test resets only the disposable local `silica_test` datab
 7. Add bulk result entry and justified scale features.
 8. Complete production operations, security evidence and backup restoration.
 9. Run a controlled pilot before launch.
+
+Module 1 is now in progress. Its setup foundation is complete: administrators can see readiness blockers in one place, and signing in no longer creates a placeholder class. Calendar and grading controls are the next checkpoint.
 
 These steps and their completion gates are defined in the [product execution plan](../school-saas-product-execution-plan.md).
 

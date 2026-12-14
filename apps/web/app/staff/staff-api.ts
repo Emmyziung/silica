@@ -5,7 +5,13 @@ export interface Page<T> {
 
 export type Identity = { userId: string; schoolId: string; role: "SCHOOL_ADMIN" | "TEACHER" | "STUDENT" | "GUARDIAN" | "PLATFORM_ADMIN" };
 export type School = { id: string; slug: string; name: string; timezone: string };
-export type Term = { id: string; name: string; startsOn: string; endsOn: string };
+export type AcademicSession = { id: string; name: string; startsOn: string; endsOn: string };
+export type Term = AcademicSession & {
+  academicSessionId?: string;
+  status?: "DRAFT" | "ACTIVE" | "CLOSED";
+  teacherEntryClosesAt?: string | null;
+  resultCorrectionsCloseAt?: string | null;
+};
 export type ResultWindows = { teacherEntryClosesAt: string | null; resultCorrectionsCloseAt: string | null };
 export type Offering = {
   id: string; classId: string; classroom: { name: string }; subject: { name: string }; optional: boolean;
@@ -19,6 +25,15 @@ export type ClassSubject = { id: string; classId: string; subjectId: string; opt
 export type Subject = { id: string; name: string };
 export type TeachingAssignment = { id: string; classId: string; staffId: string; subjectOfferingId: string | null; endedAt: string | null };
 export type Enrollment = { id: string; studentId: string; classId: string; endedAt: string | null };
+export type GradingConfiguration = {
+  id: string;
+  classId: string | null;
+  subjectId: string | null;
+  assessmentSchemeId: string | null;
+  gradingSchemeId: string | null;
+};
+export type CreditActivation = { studentId: string; createdAt: string; usedAt: string | null };
+export type CreditBalance = { purchased: number; activated: number; used: number; available: number };
 export type Score = { componentKey: string; score: number };
 export type Publication = { version: number; publishedAt: string; scores: Score[]; total: number; grade: string };
 export type Result = {

@@ -56,12 +56,6 @@ async function completeSession(api: ActionConnection, portal: Portal, session: P
     throw new PortalError(403, "FORBIDDEN", portal === "parent" ?
       "This sign-in is for parent accounts." : "This sign-in is for school staff.");
   }
-  if (session.role === "SCHOOL_ADMIN") {
-    await api.write("academic/classes/starter", "POST", {}).catch((error: unknown) => {
-      if (error instanceof PortalError && error.status === 401) throw error;
-      console.error("Starter class setup failed", error instanceof PortalError ? error.code : "UNKNOWN");
-    });
-  }
   api.commitCookies();
 }
 
