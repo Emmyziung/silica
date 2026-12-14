@@ -1,0 +1,210 @@
+# Silica Product Completion — Modular Execution Plan
+
+## Purpose
+
+This is the controlling execution plan for turning the completed core results backend and current staff/parent preview into a usable, deployable SaaS product.
+
+It continues from the backend plans rather than replacing their architecture, tenancy, authentication, or security rules:
+
+- `school-saas-backend-plan.md`
+- `school-saas-backend-execution-plan.md`
+- `school-saas-authentication-plan.md`
+- `school-saas-security-standard.md`
+- `AUTH_PRODUCTION_READINESS.md`
+
+The current implementation status is summarized in `docs/project-status.md`.
+
+## Current baseline
+
+Already built:
+
+- multi-tenant Express/PostgreSQL backend with RLS, authentication, MFA, auditing, academic setup, credits, grading, results, review, publication, and correction rules;
+- Next.js landing page, staff portal, and parent result portal;
+- browser screens for classes, subjects, teacher assignments, students, student import, enrollment, parent access, manual credit allocation, score entry, class-teacher review, admin rejection/approval, publication, and parent result viewing;
+- a repeatable browser workflow from staff sign-in through parent result viewing.
+
+This baseline is not the finished SaaS. Some backend capabilities still lack product screens, and reporting, billing, onboarding, operations, and deployment remain incomplete.
+
+## Permanent execution rules
+
+For every module:
+
+1. Confirm the user journey and acceptance criteria before changing the schema or UI.
+2. Reuse existing backend rules instead of duplicating business logic in Next.js.
+3. Keep tenant and identity values server-derived.
+4. Add focused tests for new rules and extend browser coverage for new user journeys.
+5. Preserve audit history and published records.
+6. Run the relevant build, typecheck, tests, and migration checks before marking a module complete.
+7. Update `docs/project-status.md` and this checklist at each completed checkpoint.
+8. Do not introduce Redis, queues, or object storage until a completed feature actually needs them.
+
+---
+
+## Module 1 — Complete self-service school setup
+
+**Goal:** A school administrator can configure a new school without database seeds or direct API calls.
+
+- [ ] Add academic-session creation and management screens.
+- [ ] Add term creation, activation, closing, and next-term scheduling screens.
+- [ ] Add assessment-scheme creation, preview, publication, and version screens.
+- [ ] Add grading-scheme creation, preview, publication, and version screens.
+- [ ] Add term-wide and class/subject grading-configuration screens.
+- [ ] Expose student transfer, withdrawal, and archival flows already supported by the backend.
+- [ ] Complete school-user administration for invitations, resend, role changes, and suspension.
+- [ ] Show clear setup blockers when no term, grading configuration, teacher, enrollment, or credit is available.
+
+**Done when:** A newly approved school can create its academic structure, configure grading, invite staff, enroll students, and become ready for result entry entirely through the browser.
+
+---
+
+## Module 2 — Complete the result lifecycle in the browser
+
+**Goal:** Every supported result state and recovery path is usable without direct API calls.
+
+Already present: subject submission, class-teacher send, admin rejection of selected subjects, teacher correction/resubmission, approval, publication, and parent viewing.
+
+- [ ] Add staff result and correction queues with useful filters and counts.
+- [ ] Add the admin action for opening a targeted late-entry or correction case.
+- [ ] Add post-publication correction screens while keeping the current official version visible.
+- [ ] Show correction deadlines, expired cases, and the reason for each correction.
+- [ ] Add publication-history viewing and comparison between official versions.
+- [ ] Expose term-close blockers and guide the admin to unresolved reports.
+- [ ] Complete browser handling for stale revisions, missing credits, closed windows, and changed report versions.
+- [ ] Add audit-history screens appropriate for school administrators.
+
+**Done when:** Staff can finish the normal workflow, reject and correct before publication, correct an already published result into a new official version, and resolve every lifecycle blocker through the browser.
+
+---
+
+## Module 3 — Report cards, printing, and exports
+
+**Goal:** Published results become useful school documents, not only portal records.
+
+- [ ] Agree on the report-card content: school identity, student details, term, subjects, components, totals, grades, averages, positions, comments, signatures, and grading legend.
+- [ ] Decide which fields are configurable per school and which are fixed.
+- [ ] Build a print-friendly HTML report card first.
+- [ ] Add single-student and whole-class printing.
+- [ ] Generate deterministic PDFs only after the print layout is accepted.
+- [ ] Add school branding and logo upload with safe file validation.
+- [ ] Add CSV/XLSX exports for permitted result and roster data.
+- [ ] Protect unpublished information and enforce tenant/role access on every report and export.
+- [ ] Introduce object storage only if generated files or uploaded branding must persist outside the application server.
+
+**Done when:** A school can preview, print, download, and batch-generate accurate report cards from immutable published data.
+
+---
+
+## Module 4 — School onboarding and platform operations
+
+**Goal:** Schools can enter the product and platform operators can manage them without CLI/API-only workflows.
+
+- [ ] Replace the landing-page sign-up preview with the real school-registration flow.
+- [ ] Connect email verification, resend, approval state, and activation screens.
+- [ ] Build a protected platform-admin portal using the existing passkey requirements.
+- [ ] Add platform queues for pending schools and approval/rejection decisions.
+- [ ] Add school suspension/reactivation controls and security-event visibility.
+- [ ] Add manual credit-grant and reconciliation screens as the fallback before automated billing.
+- [ ] Build a first-login school setup checklist that leads into Module 1.
+- [ ] Provide clear pending, rejected, suspended, and recovery states.
+
+**Done when:** A school can register, be reviewed, activate its administrator, and reach a guided setup flow without direct operator database/API work.
+
+---
+
+## Module 5 — Billing, payments, and automatic credits
+
+**Goal:** Replace manual credit grants with an auditable commercial workflow while retaining a controlled operator fallback.
+
+- [ ] Confirm the commercial model: per-student term credits, subscription, or a documented combination.
+- [ ] Define products, prices, currencies, tax treatment, refund rules, and credit expiry behavior.
+- [ ] Select a payment provider behind a provider interface.
+- [ ] Add payment initiation and a safe return/status experience.
+- [ ] Verify signed webhooks and make payment processing idempotent.
+- [ ] Convert successful payments into automatic term credit grants transactionally.
+- [ ] Add invoices/receipts and school billing history.
+- [ ] Add failed, pending, duplicate, reversed, refunded, and disputed payment handling.
+- [ ] Add platform reconciliation and manual adjustment controls with audit events.
+- [ ] Keep payment data out of application logs and avoid storing card details.
+
+**Done when:** A school can purchase the intended entitlement, see its billing record, receive the correct credits exactly once, and recover safely from provider retries or failures.
+
+---
+
+## Module 6 — Student access and communications
+
+**Goal:** Complete result delivery beyond the existing parent portal.
+
+- [ ] Add the student result portal using school-scoped student accounts.
+- [ ] Improve parent views for multiple children, terms, publication versions, and printable reports.
+- [ ] Notify eligible parents/students when a result is published or replaced.
+- [ ] Use the existing email outbox and delivery-event handling for notifications.
+- [ ] Add safe resend/status behavior without exposing whether unrelated accounts exist.
+- [ ] Decide whether schools may configure notification wording and sender branding.
+
+**Done when:** Authorized parents and students can reliably discover and view newly published results without staff manually distributing links.
+
+---
+
+## Module 7 — Productivity and scale features
+
+**Goal:** Make the product practical for larger schools after the core journeys are complete.
+
+- [ ] Add bulk result entry with validation and per-row error reporting.
+- [ ] Add reusable spreadsheet templates and import previews.
+- [ ] Add bulk teacher/subject/class operations only where real workflows justify them.
+- [ ] Add saved filters and operational dashboards for incomplete setup, missing credits, pending reviews, and corrections.
+- [ ] Add data-retention and export tools required by policy.
+- [ ] Introduce background jobs for genuinely long-running imports, report batches, notifications, or exports.
+- [ ] Add progress, retry, cancellation, and failure visibility for every background job.
+
+**Done when:** Large operations remain understandable, resumable, tenant-safe, and do not block normal web requests.
+
+---
+
+## Module 8 — Production operations and release readiness
+
+**Goal:** Prove the system can be operated safely outside the development laptop.
+
+- [ ] Choose and document the production topology for web, API, PostgreSQL, email, files, and optional workers.
+- [ ] Configure HTTPS, stable tenant domains, trusted proxies, secrets, and WebAuthn origins.
+- [ ] Complete Postmark domain authentication, webhook controls, and real delivery checks.
+- [ ] Add production error monitoring, metrics, structured log collection, uptime checks, and alerts.
+- [ ] Rehearse database migrations, backup creation, and full backup restoration.
+- [ ] Define retention, incident response, access review, and key-rotation procedures.
+- [ ] Run performance and concurrency checks on result entry, publication, report generation, and billing webhooks.
+- [ ] Complete dependency, tenant-isolation, authorization, and secret-exposure reviews.
+- [ ] Complete an independent penetration test and remediate its findings.
+
+**Done when:** Every item in `AUTH_PRODUCTION_READINESS.md` has current evidence and the service can be restored, monitored, and secured by an operator other than its original developer.
+
+---
+
+## Module 9 — Pilot and launch gate
+
+**Goal:** Validate the product with controlled real usage before a broad launch.
+
+- [ ] Select a small pilot school and define support/rollback ownership.
+- [ ] Import only approved pilot data and verify it with the school.
+- [ ] Run one complete term setup, marking, correction, publication, printing, and parent/student access cycle.
+- [ ] Reconcile credits, payments, emails, reports, audit events, and backups.
+- [ ] Record usability problems and distinguish launch blockers from later enhancements.
+- [ ] Fix launch blockers and repeat the affected acceptance paths.
+- [ ] Obtain explicit product, security, and operational launch approval.
+
+**Done when:** A real pilot completes the intended workflow with accepted records, recoverable operations, and no unresolved critical security or data-integrity issue.
+
+## Ordered delivery summary
+
+```text
+Self-service school setup
+→ complete correction/result lifecycle
+→ report cards and exports
+→ public onboarding and platform operations
+→ billing and automatic credits
+→ student access and notifications
+→ scale/productivity features
+→ production readiness
+→ controlled pilot and launch
+```
+
+Do not interpret later-module ideas as permission to skip unfinished earlier dependencies. A module may be designed in advance, but implementation should follow this order unless a newly discovered security or data-integrity issue must take priority.

@@ -1,5 +1,7 @@
 # Multi-Tenant School Results SaaS - Backend Project Plan
 
+> **Status note — 14 December 2026:** The core backend described here is built, and `apps/web` now contains staff and parent portals. This file remains the backend architecture authority. Current implementation status is in `docs/project-status.md`; remaining product work follows `school-saas-product-execution-plan.md`.
+
 ## 1. Project Goal
 
 Build a multi-tenant SaaS platform for schools to manage academic results. Each school acts as an isolated tenant and should be able to manage its own users, students, classes, subjects, academic sessions, terms, assessments, scores, grading rules, approvals, and published results without exposing data to any other school.

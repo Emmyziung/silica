@@ -7,7 +7,7 @@ Multi-tenant school results SaaS organized as a pnpm monorepo.
 ```text
 apps/
 ├── api/    # Express backend
-└── web/    # Next.js marketing page
+└── web/    # Next.js landing page, staff portal, and parent portal
 ```
 
 Additional applications and shared packages will be added only when the implementation requires them.
@@ -77,15 +77,15 @@ The single `apps/api/.env.example` documents every required variable without
 containing real passwords. Runtime code loads only `.env`; Prisma migration
 commands load the separate `.env.migration` file.
 
-The first platform administrator is created later through a masked interactive
+The first platform administrator is created through a masked interactive
 command, never public registration or command-line password arguments:
 
 ```sh
 pnpm admin:create
 ```
 
-Do not run it until the passkey-enrollment endpoints are available, because its
-one-time bootstrap token expires after 15 minutes.
+Its one-time bootstrap token expires after 15 minutes, so begin passkey
+enrollment immediately after running it.
 
 ### Recover a platform administrator who has lost every factor
 
@@ -215,6 +215,9 @@ For continuation on a new laptop or in a fresh Codex conversation, start with
 `CODEX_CONTINUATION_GUIDE.md`. It records the current verified state, locked
 decisions, setup sequence, and ordered next actions without containing secrets.
 
+Current product status is in `docs/project-status.md`. Remaining implementation
+work follows `school-saas-product-execution-plan.md`.
+
 ## Prisma and migrations
 
 Prisma Client is generated during every build. Useful commands from the project
@@ -261,13 +264,25 @@ The database setup command creates the required local environment file. The API
 validates it at startup and listens on port `3000` by default. Verify it at
 `GET /health`.
 
-## Preview the marketing page
+## Run the web app
 
 ```sh
 pnpm --filter @school-saas/web dev
 ```
 
-Open `http://127.0.0.1:3001`. The landing page runs without the API or PostgreSQL.
+Open `http://127.0.0.1:3001` for the landing page. Staff and parent school
+portals use school hostnames such as `http://silica-staff-demo.localhost:3001`
+and require the API and PostgreSQL.
+
+## Run the browser workflow
+
+```sh
+corepack pnpm test:e2e
+```
+
+This guarded command resets only the local `silica_test` database, reapplies
+migrations, seeds synthetic schools and users, and runs the staff-to-parent
+workflow on isolated ports. See `docs/testing/e2e-acceptance-report.md`.
 
 ## API response convention
 

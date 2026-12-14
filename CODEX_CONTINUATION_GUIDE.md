@@ -18,22 +18,23 @@ file or in Git.
 
 Use this exact working instruction:
 
-> Continue the Silica authentication goal from `CODEX_CONTINUATION_GUIDE.md`.
+> Continue Silica from `CODEX_CONTINUATION_GUIDE.md` and
+> `school-saas-product-execution-plan.md`.
 > Read every authority document named in that guide completely before making
 > changes. Inspect the live Git worktree, migrations, package scripts, and test
 > state rather than assuming the handoff is current. Preserve all existing work.
-> Complete the authentication modules in order, use focused tests during
-> development, run the full gates only at module checkpoints, and do not call
-> authentication production-ready until every requirement and external
-> production control is proven.
+> Follow the remaining product modules in order, use focused tests during
+> development, run the full gates at module checkpoints, and keep external
+> production controls open until they are proven in the deployed environment.
 
 ## Project and repository
 
 - Product: multi-tenant school results SaaS.
 - Repository: `git@github.com:Emmyziung/silica.git`.
 - Workspace: pnpm monorepo.
-- Current application: `apps/api`, an Express 5 API written in strict
-  TypeScript.
+- Current applications: `apps/api`, an Express 5 API written in strict
+  TypeScript, and `apps/web`, a Next.js landing page, staff portal, and parent
+  portal.
 - Runtime: Node.js `22.23.2`, pinned by `.nvmrc`.
 - Package manager: pnpm through Corepack.
 - Database: PostgreSQL 17 installed directly on macOS; Docker is not required.
@@ -45,16 +46,19 @@ Use this exact working instruction:
 
 A fresh Codex must read these files completely before implementation:
 
-1. `school-saas-authentication-plan.md` — controlling authority for all
+1. `school-saas-product-execution-plan.md` — controlling delivery order for
+   remaining product work.
+2. `school-saas-authentication-plan.md` — controlling authority for all
    authentication and authorization behavior and module gates.
-2. `school-saas-security-standard.md` — mandatory cross-cutting security and
+3. `school-saas-security-standard.md` — mandatory cross-cutting security and
    OWASP baseline.
-3. `school-saas-backend-plan.md` — overall product, architecture, tenancy,
+4. `school-saas-backend-plan.md` — overall product, architecture, tenancy,
    layering, domain, and code-quality rules.
-4. `school-saas-backend-execution-plan.md` — wider backend delivery order after
+5. `school-saas-backend-execution-plan.md` — wider backend delivery order after
    authentication.
-5. `README.md` — current local setup and commands.
-6. This file — current handoff, operational constraints, and next actions.
+6. `docs/project-status.md` — current built/outstanding product status.
+7. `README.md` — current local setup and commands.
+8. This file — current handoff, operational constraints, and next actions.
 
 If this handoff conflicts with an authority document, follow the authority
 document. If documentation conflicts with the live implementation, do not hide
@@ -151,16 +155,17 @@ The authoritative checklist currently records:
   events with keyed IP digests. The gate passed 151 unit and API tests, 75
   PostgreSQL integration tests, Prisma validation, build, typecheck, both local
   migration checks, and both dependency audits.
-- Module 8 — in progress. The production API requires HTTPS via explicitly
+- Module 8 — local implementation complete; deployed evidence remains open.
+  The production API requires HTTPS via explicitly
   trusted proxy addresses, emits browser security headers, and keeps API
   responses out of caches. The README records the forwarding requirements for
   the deployed edge. Operational logs record route templates and diagnostic
   error codes, and Postmark metadata is limited to the outbox ID and message
   kind. Migrations manage runtime table grants. Tests verified forced row
   security and restricted privileges with both runtime accounts. The local
-  gate passed 163 unit and API tests, 79 PostgreSQL integration tests, both
-  dependency audits, build, typecheck, Prisma validation, and all 16 migrations
-  on both local databases. Shadow replay matched the development schema.
+  checkpoint passed its unit/API and PostgreSQL integration suites, dependency
+  audits, build, typecheck, Prisma validation, and migration checks on both
+  local databases. Shadow replay matched the development schema.
   Production startup verifies database role separation and forced row security.
   A loopback smoke test of the compiled API accepted the restricted accounts
   and rejected swapped accounts before opening its listener. The deployed
@@ -227,8 +232,8 @@ Recent authentication migrations are:
 20260902090000_preserve_initial_administrator_scope_after_onboarding
 ```
 
-All fifteen migrations were applied to the current laptop’s `silica_dev` and
-`silica_test` databases. A fresh database must apply the entire
+All committed migrations were applied to the current laptop’s `silica_dev` and
+`silica_test` databases at the recorded checkpoint. A fresh database must apply the entire
 history from the repository after its local roles and databases are provisioned.
 
 Never edit an applied migration. If database behavior needs another change,
@@ -247,42 +252,16 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Verify the deployment controls in the
-   [production authentication runbook](AUTH_PRODUCTION_READINESS.md).
-2. Verify the independent penetration test and remediation evidence before
-   declaring authentication production-ready.
+1. Read `docs/project-status.md` and confirm it still matches the live code.
+2. Continue with Module 1 of `school-saas-product-execution-plan.md`:
+   self-service session, term, assessment, grading, and school-user setup.
+3. Keep the external controls in `AUTH_PRODUCTION_READINESS.md` open until
+   deployment evidence, backup restoration, monitoring, and independent
+   security testing exist.
 
-## Roadmap after Module 5
-
-### Module 6 — recovery and security-sensitive changes
-
-Implement tenant-resolved recovery, uniform enumeration-safe responses,
-teacher/student reset, privileged administrator recovery, platform secure CLI
-recovery, email changes, password changes, complete session/challenge
-revocation, transactional state changes, and security events. Prove every
-recovery and revocation requirement before marking it complete.
-
-### Module 7 — authorization, throttling, and security auditing
-
-Implement deny-by-default contextual authorization, tenant-safe user creation
-and role changes, last-admin protection, HMAC-keyed PostgreSQL rate-limit
-buckets with the exact documented limits, escalating temporary delays,
-mass-assignment defenses, and append-only security events. Prove anonymous,
-suspended, role, tenant, IDOR, and School A/School B cases.
-
-### Module 8 — browser hardening and production readiness
-
-Implement production HSTS, CSP including `frame-ancestors`, nosniff, strict
-referrer policy, no-store coverage, exact proxy trust, configuration checks,
-secret-exposure review, full RLS tests, dependency audits, and operational
-readiness documentation.
-
-Some production controls cannot be honestly completed through local code alone:
-TLS, stable WebAuthn domains, exact deployed proxy trust, Postmark domain
-authentication, SPF/DKIM/DMARC, webhook IP rules, backup restoration, time
-synchronization, monitoring, alerting, incident procedures, and an independent
-penetration test. Record these as deployment gates; never silently claim they
-have happened.
+Authentication Modules 1–7 and the local implementation portion of Module 8
+are already built. Do not restart those historical modules. Preserve their
+requirements while implementing the remaining product plan.
 
 ## New-laptop setup
 
@@ -348,10 +327,12 @@ latest work, fix those, and reserve the full commands for the milestone gate.
 ```sh
 nvm use
 pnpm dev:api
+pnpm --filter @school-saas/web dev
 pnpm typecheck
 pnpm build
 pnpm test:api
 pnpm test:integration:api
+pnpm test:e2e
 pnpm db:migrate:status
 PRISMA_DATABASE_TARGET=test pnpm --filter @school-saas/api db:migrate:status
 pnpm security:audit
@@ -364,9 +345,10 @@ or use destructive Git resets.
 
 ## Module workflow
 
-For each remaining authentication module:
+For each remaining product module:
 
-1. Derive a concrete requirement checklist from the authority document.
+1. Derive a concrete requirement checklist from
+   `school-saas-product-execution-plan.md` and the relevant authority documents.
 2. Inspect current code, schema, routes, tests, and migrations.
 3. Design boundaries so routes, controllers, schemas, services, repositories,
    cryptography, and domain rules stay separate.

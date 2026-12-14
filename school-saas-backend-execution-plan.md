@@ -61,15 +61,15 @@ The detailed and controlling implementation specification for this module is
 be completed in order and satisfy their verification gates before this backend
 module is marked complete.
 
-- [ ] Create user/account model.
-- [ ] Implement password hashing and login.
-- [ ] Implement authenticated request context.
-- [ ] Associate normal users with a tenant.
-- [ ] Add initial roles: platform admin, school admin, teacher.
-- [ ] Add authentication middleware.
-- [ ] Add basic role middleware.
-- [ ] Verify authenticated user belongs to resolved tenant.
-- [ ] Add auth/authorization tests.
+- [x] Create user/account model.
+- [x] Implement password hashing and login.
+- [x] Implement authenticated request context.
+- [x] Associate normal users with a tenant.
+- [x] Add initial roles: platform admin, school admin, teacher.
+- [x] Add authentication middleware.
+- [x] Add basic role middleware.
+- [x] Verify authenticated user belongs to resolved tenant.
+- [x] Add auth/authorization tests.
 
 **Done when:** Users can authenticate and protected endpoints enforce both tenant membership and permissions.
 
@@ -220,17 +220,22 @@ Use explicit business actions such as `/submit`, `/approve`, and `/publish`; do 
 
 ## Module 9 — Expansion After the Core
 
-Only after the preceding modules are stable, begin larger convenience/scale features such as:
+The core is stable and expansion has started. Current status:
 
-- [ ] Bulk student imports.
+- [x] Bulk student imports.
 - [ ] Bulk result entry.
 - [ ] Result/report-card generation.
 - [ ] Data exports.
-- [ ] Parent/student result access.
-- [ ] Notifications/email.
+- [x] Parent result access.
+- [ ] Student result access.
+- [x] Authentication and account email delivery infrastructure.
+- [ ] Result publication notifications.
 - [ ] Background jobs with Redis/BullMQ when justified.
 - [ ] Object storage for generated/uploaded files.
 - [ ] Production monitoring.
+
+Product-facing expansion, onboarding, billing, reporting, and launch work now follows
+`school-saas-product-execution-plan.md`.
 
 ---
 
@@ -278,4 +283,4 @@ At that point the project has a strong backend foundation and can support fronte
 
 ## This Is Not the End of the Project
 
-Completing this plan establishes the **core academic-results backend**, not the finished SaaS. Additional product work will still be required: frontend experiences, school administration features, reporting, parent/student portals, billing/subscriptions, onboarding, imports/exports, notifications, operational tooling, production infrastructure, and other requirements discovered as the product evolves.
+Completing this plan establishes the **core academic-results backend**, not the finished SaaS. The first staff portal, parent result access, and student import now exist. Remaining product work includes self-service academic configuration, complete correction screens, reporting, the student portal, billing/subscriptions, onboarding, exports, result notifications, operational tooling, production infrastructure, and other requirements discovered as the product evolves. Follow `school-saas-product-execution-plan.md` for the current delivery order.
