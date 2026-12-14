@@ -15,7 +15,10 @@ export default async function ParentReportCard({ params }: { params: Promise<{ s
   return <main className="staff-content staff-page staff-stack" data-report-print>
     <div className={styles.toolbar}>
       <Link prefetch={false} className="staff-back" href={"/parent?student=" + encodeURIComponent(studentId)}>Parent results</Link>
-      <PrintButton label="Print report card" />
+      <div className="staff-actions">
+        <a className="staff-button staff-button-secondary" href={`/parent/report-cards/${encodeURIComponent(studentId)}/${encodeURIComponent(enrollmentId)}/pdf?version=${card.version}`}>Download PDF</a>
+        <PrintButton label="Print report card" />
+      </div>
     </div>
     <ReportCardDocument snapshot={card.snapshot} issue={card} logo={card.logo} />
   </main>;

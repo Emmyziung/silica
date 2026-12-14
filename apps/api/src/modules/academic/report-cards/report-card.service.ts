@@ -108,14 +108,17 @@ export function readCardStudent(actor: ResultActor, scope: CardStudent) {
   }, "RepeatableRead");
 }
 
-export function readIssuedCard(actor: ResultActor, scope: CardStudent, version: number) {
+export function readIssuedCard(actor: ResultActor, scope: CardStudent, version: number, download = false) {
   const { schoolId } = actor;
   return withTenantTransaction(schoolId, async (db) => {
     await requireClassAccess(db, actor, scope);
-    return issuedView(requireAcademicRecord(await db.academicReportCard.findFirst({
+    const card = issuedView(requireAcademicRecord(await db.academicReportCard.findFirst({
       where: { schoolId, version, enrollmentId: scope.enrollmentId, enrollment: { termId: scope.termId, classId: scope.classId } },
       select: issuedFields,
     })));
+    if (download) await auditAcademicAction(db, actor, "academic.report_card_pdf_requested", "ENROLLMENT", scope.enrollmentId,
+      { termId: scope.termId, version, count: 1 });
+    return card;
   }, "RepeatableRead");
 }
 
@@ -133,13 +136,18 @@ export function listGuardianCards(actor: ResultActor, studentId: string) {
   }, "RepeatableRead");
 }
 
-export function readGuardianCard(actor: ResultActor, studentId: string, enrollmentId: string) {
+export function readGuardianCard(actor: ResultActor, studentId: string, enrollmentId: string, downloadVersion?: number) {
   const { schoolId } = actor;
   return withTenantTransaction(schoolId, async (db) => {
     const card = issuedView(requireAcademicRecord(await db.academicReportCard.findFirst({
       where: { schoolId, enrollmentId, enrollment: { studentId, student: { guardianLink: { guardianUserId: actor.userId } } } },
       orderBy: { version: "desc" }, select: issuedFields,
     })));
+    if (downloadVersion !== undefined) {
+      if (card.version !== downloadVersion) throw new ConflictError({ message: "A newer report card was issued. Open the current card and try again." });
+      await auditAcademicAction(db, actor, "academic.report_card_pdf_requested", "ENROLLMENT", enrollmentId,
+        { version: card.version, count: 1 });
+    }
     const { logoId } = card.snapshot.school;
     return logoId ? { ...card, logo: await reportLogoImage(db, schoolId, logoId) } : card;
   }, "RepeatableRead");
@@ -234,7 +242,7 @@ export function prepareCardBatch(actor: ResultActor, scope: CardClass) {
   });
 }
 
-export function readCardBatch(actor: ResultActor, batchId: string) {
+export function readCardBatch(actor: ResultActor, batchId: string, download = false) {
   const { schoolId } = actor;
   return withTenantTransaction(schoolId, async (db) => {
     const batch = requireAcademicRecord(await db.academicReportCardBatch.findUnique({ where: { schoolId_id: { schoolId, id: batchId } } }));
@@ -245,6 +253,9 @@ export function readCardBatch(actor: ResultActor, batchId: string) {
       where: { schoolId, enrollment: { termId, classId }, OR: references }, select: issuedFields,
     });
     const byKey = new Map(records.map((record) => [record.enrollmentId + "/" + record.version, issuedView(record)]));
-    return { termId, classId, cards: references.map(({ enrollmentId, version }) => requireAcademicRecord(byKey.get(enrollmentId + "/" + version))) };
+    const cards = references.map(({ enrollmentId, version }) => requireAcademicRecord(byKey.get(enrollmentId + "/" + version) ?? null));
+    if (download) await auditAcademicAction(db, actor, "academic.report_card_pdf_requested", "CLASS", classId,
+      { termId, batchId, count: cards.length });
+    return { termId, classId, cards };
   }, "RepeatableRead");
 }

@@ -21,6 +21,7 @@ const actions: Record<string, string> = {
   "academic.report_cards_prepared": "Class printout prepared",
   "academic.report_card_branding_changed": "Report card branding changed",
   "academic.report_card_data_exported": "Report card data exported",
+  "academic.report_card_pdf_requested": "Report card PDF requested",
   "academic.result_review_policy_changed": "Review policy changed",
   "academic.result_cutoff_changed": "Entry cutoff changed",
   "academic.credit_granted": "Credits granted",

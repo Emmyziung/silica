@@ -80,11 +80,13 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
       averageHundredths: 7200, position: null, comments: { teacher: "Good work" },
     });
     await classTeacher("get", student + "/versions/1").expect(200);
+    expect((await classTeacher("get", student + "/versions/1?download=pdf").expect(200)).body.data).toEqual(version1);
     await teacher("get", student + "/versions/1").expect(403);
     await outsider("get", student + "/versions/1").expect(404);
     await guardian("get", `/students/${late.studentId}/report-cards`).expect(404);
     await guardian("get", parentCards + "/" + late.enrollmentId).expect(404);
     expect((await guardian("get", parentCards + "/" + first.enrollmentId).expect(200)).body.data).toEqual(version1);
+    expect((await guardian("get", parentCards + "/" + first.enrollmentId + "?download=pdf&version=1").expect(200)).body.data).toEqual(version1);
     expect(await withTenantTransaction(outsiderSchool.id, (db) => db.academicReportCard.count())).toBe(0);
     await expect(withTenantTransaction(school.id, (db) => db.academicReportCard.updateMany({ data: { snapshot: {} } }))).rejects.toThrow();
 
@@ -145,6 +147,10 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
     expect((await admin("post", classroom + "/issue").send({ preview: corrected.batchPreview }).expect(200)).body.data.issued).toBe(2);
     expect((await guardian("get", parentCards + "/" + first.enrollmentId).expect(200)).body.data)
       .toMatchObject({ version: 3, snapshot: { averageHundredths: 8800, position: { rank: 1, size: 2 } } });
+    await guardian("get", parentCards + "/" + first.enrollmentId + "?download=pdf&version=2").expect(409);
+    expect((await admin("get", batchPath + "?download=pdf").expect(200)).body.data).toEqual(priorBatch);
+    const pdfAudit = await admin("get", "/audit-events?action=academic.report_card_pdf_requested").expect(200);
+    expect(pdfAudit.body.meta.total).toBe(3);
     expect((await admin("get", batchPath).expect(200)).body.data).toEqual(priorBatch);
     expect((await admin("get", student + "/versions/1").expect(200)).body.data).toEqual(version1);
     await withTenantTransaction(school.id, (db) => db.academicGuardianLink.deleteMany({ where: { studentId: first.studentId } }));

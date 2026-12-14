@@ -47,7 +47,8 @@ export function createAcademicReportCardRouter(authenticate: RequestHandler) {
   router.get(student, async (request, response) =>
     response.json(successResponse(await readCardStudent(academicActor(request), cardStudentSchema.parse(request.params)))));
   router.get(student + "/versions/:version", async (request, response) =>
-    response.json(successResponse(await readIssuedCard(academicActor(request), cardStudentSchema.parse(request.params), cardVersionSchema.parse(request.params.version)))));
+    response.json(successResponse(await readIssuedCard(academicActor(request), cardStudentSchema.parse(request.params),
+      cardVersionSchema.parse(request.params.version), request.query.download === "pdf"))));
   router.put(student + "/comments", admin, csrf, requireJsonContentType, async (request, response) =>
     response.json(successResponse(await saveCardComments(academicActor(request), cardStudentSchema.parse(request.params), cardCommentsSchema.parse(request.body)))));
   router.post(student + "/issue", admin, csrf, requireJsonContentType, async (request, response) => {
@@ -62,6 +63,6 @@ export function createAcademicReportCardRouter(authenticate: RequestHandler) {
     response.json(successResponse(await prepareCardBatch(academicActor(request), cardClassSchema.parse(request.params))));
   });
   router.get(path + "/batches/:id", async (request, response) =>
-    response.json(successResponse(await readCardBatch(academicActor(request), academicIdSchema.parse(request.params.id)))));
+    response.json(successResponse(await readCardBatch(academicActor(request), academicIdSchema.parse(request.params.id), request.query.download === "pdf"))));
   return router;
 }

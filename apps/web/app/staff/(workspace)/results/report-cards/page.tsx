@@ -141,7 +141,10 @@ async function StudentPrint({ term, classId, enrollment, version }: { term: stri
   return <div className="staff-page staff-stack" data-report-print>
     <div className={printStyles.toolbar}>
       <Link prefetch={false} className="staff-back" href={reportCardsHref(term, classId, { enrollment })}>Student report card</Link>
-      <PrintButton label="Print report card" />
+      <div className="staff-actions">
+        <a className="staff-button staff-button-secondary" href={cardPage + "/pdf?" + new URLSearchParams({ term, classId, enrollment, version })}>Download PDF</a>
+        <PrintButton label="Print report card" />
+      </div>
     </div>
     <ReportCardDocument snapshot={card.snapshot} issue={card} logo={logo} />
   </div>;
@@ -155,7 +158,10 @@ async function ClassPrint({ batchId }: { batchId: string }) {
   return <div className="staff-page staff-stack" data-report-print>
     <div className={printStyles.toolbar}>
       <Link prefetch={false} className="staff-back" href={reportCardsHref(termId, classId)}>Class report cards</Link>
-      <PrintButton label={`Print ${cards.length} report ${cards.length === 1 ? "card" : "cards"}`} />
+      <div className="staff-actions">
+        <a className="staff-button staff-button-secondary" href={cardPage + "/pdf?" + new URLSearchParams({ batch: batchId })}>Download class PDF</a>
+        <PrintButton label={`Print ${cards.length} report ${cards.length === 1 ? "card" : "cards"}`} />
+      </div>
     </div>
     <div className={printStyles.sheet}>{cards.map((card) =>
       <ReportCardDocument key={card.enrollmentId} snapshot={card.snapshot} issue={card} logo={logos.get(card.snapshot.school.logoId)} />,

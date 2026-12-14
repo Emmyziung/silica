@@ -260,11 +260,12 @@ and databases are provisioned.
 2. Module 2 is complete. Results includes staff work queues, targeted late
    entry, corrections, publication history and comparison, term closure
    blockers, and academic audit history. See `docs/result-lifecycle.md`.
-3. Continue Module 3 after the HTML report card layout is accepted. Versioned
-   report cards, class HTML printing, branding, and class exports are in place.
-   The remaining deliverable is server-generated PDFs for single cards and
-   class batches. See `docs/report-cards.md`.
-4. Keep the external controls in `AUTH_PRODUCTION_READINESS.md` open until
+3. Module 3 is complete. Issued report cards use the approved subject marks
+   grid in single and class HTML and PDF output. Branding and CSV/XLSX exports
+   are available in Results. See `docs/report-cards.md` for PDF runtime setup.
+4. Continue with Module 4 in `school-saas-product-execution-plan.md` for school
+   onboarding and platform operations.
+5. Keep the external controls in `AUTH_PRODUCTION_READINESS.md` open until
    deployment evidence, backup restoration, monitoring, and independent
    security testing exist.
 

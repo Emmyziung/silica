@@ -91,15 +91,13 @@ Already present: subject submission, class-teacher send, admin rejection of sele
 - [x] Separate school settings from fixed academic and student fields.
 - [x] Build a print-friendly HTML report card from immutable issued versions.
 - [x] Add single-student and whole-class printing.
-- [ ] Generate deterministic PDFs only after the print layout is accepted.
+- [x] Generate deterministic single-card and class PDFs from the approved marks grid.
 - [x] Add school branding and validated, versioned logo uploads.
 - [x] Add CSV/XLSX exports for permitted result and roster data.
-- [x] Protect unpublished information and enforce tenant and role access for HTML report cards and data exports.
-- [ ] Introduce object storage only if generated files or uploaded branding must persist outside the application server.
+- [x] Protect unpublished information and enforce tenant and role access for HTML, PDF, and data exports.
+- [x] Store versioned logos in PostgreSQL and generate PDFs on demand. Use object storage if persisted output is needed later.
 
-**Done when:** A school can preview, print, download, and batch-generate accurate report cards from immutable published data.
-
-HTML report cards, printing, branding, and exports are available in **Results → Report cards**. Server-generated PDF downloads follow acceptance of the HTML layout. See the [report cards guide](docs/report-cards.md).
+**Complete.** Schools can preview, issue, print, and download report cards and class batches from immutable published data in **Results → Report cards**. They can also export permitted results and roster data. See the [report cards guide](docs/report-cards.md) for use and renderer setup.
 
 ---
 
