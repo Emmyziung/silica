@@ -42,11 +42,11 @@ export async function StaffClasses() {
       <p className="class-directory-count"><StaffIcon name="classes" />{classes.length} {classes.length === 1 ? "class" : "classes"}</p>
     </header>
     <ul className="class-grid" aria-label="Classes">
-      <li><CreateClassButton classes={classes} teachers={teachers} term={term} subjects={subjects} offerings={offerings} /></li>
       {classes.map((classroom, index) => <li key={classroom.id}>
         <ClassCard classroom={classroom} tone={index % 5} studentCount={term ? counts.get(classroom.id) ?? 0 : null}
           teacher={classTeachers.get(classroom.id)} subjects={subjectsByClass.get(classroom.id) ?? []} />
       </li>)}
+      <li className="class-create-item"><CreateClassButton classes={classes} teachers={teachers} term={term} subjects={subjects} offerings={offerings} /></li>
     </ul>
   </section>;
 }
