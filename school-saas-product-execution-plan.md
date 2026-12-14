@@ -32,11 +32,12 @@ For every module:
 1. Confirm the user journey and acceptance criteria before changing the schema or UI.
 2. Reuse existing backend rules instead of duplicating business logic in Next.js.
 3. Keep tenant and identity values server-derived.
-4. Add focused tests for new rules and extend browser coverage for new user journeys.
+4. Add and run focused verification appropriate to the changed rules. Playwright E2E tests are not compulsory for each checkpoint or module; run them only when the user explicitly requests them.
 5. Preserve audit history and published records.
-6. Run the relevant build, typecheck, tests, and migration checks before marking a module complete.
-7. Update `docs/project-status.md` and this checklist at each completed checkpoint.
-8. Do not introduce Redis, queues, or object storage until a completed feature actually needs them.
+6. Run the relevant build, typecheck, focused tests, and migration checks for the work being completed.
+7. At every meaningful verified checkpoint—not only at module completion—make an accurate commit and push it to the configured upstream branch.
+8. Update `docs/project-status.md` and this checklist at each completed checkpoint.
+9. Do not introduce Redis, queues, or object storage until a completed feature actually needs them.
 
 ---
 
