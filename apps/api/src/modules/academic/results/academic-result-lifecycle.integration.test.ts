@@ -141,6 +141,12 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     await admin("post", path + "/publish").send({ revision: 14 }).expect(200);
     const history = await admin("get", path + "/publications").expect(200);
     expect(history.body.data).toMatchObject([{ version: 2, scores: exam(80) }, { version: 1, scores: exam(70) }]);
+    expect((await teacher("get", path + "/publications/1").expect(200)).body.data).toMatchObject({ version: 1, scores: exam(70), total: 70 });
+    expect((await admin("get", path + "/publications/2").expect(200)).body.data).toMatchObject({ version: 2, scores: exam(80), total: 80 });
+    await admin("get", path + "/publications/3").expect(404);
+    await admin("get", path + "/publications/0").expect(400);
+    await teacher("get", late.path + "/publications/1").expect(403);
+    await outsider("get", path + "/publications/1").expect(404);
     await outsider("get", path + "/publications").expect(404);
     expect(await withTenantTransaction(outsiderSchool.id, (db) => db.academicResultPublication.count())).toBe(0);
     await expect(withTenantTransaction(school.id, (db) => db.academicResultPublication.updateMany({ data: { grade: "Other" } }))).rejects.toThrow();

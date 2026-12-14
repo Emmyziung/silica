@@ -199,3 +199,12 @@
   .staff-form-grid { grid-template-columns: 1fr; }
   .staff-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.staff-comparison-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.staff-comparison-table th, .staff-comparison-table td {
+  border-bottom: 1px solid var(--staff-line);
+  padding: .65rem .5rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.staff-comparison-table th { font-weight: 650; }

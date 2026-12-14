@@ -17,6 +17,8 @@ In **Results → Class subjects**, open a roster and select **Late-entry candida
 
 After publication, the same action opens a working copy. The last official version stays available until the correction is approved and published as a new version. The correction deadline is fixed when the first result for the term is published. It falls at midnight at the start of day eight of the next scheduled term, in the school's timezone. Corrections can continue after the original term closes. If a case reaches the deadline unfinished, its last official version remains in force.
 
+Open **Publication history** on a published subject result to see the immutable versions and compare any two sets of component marks, totals, grades, and publication dates.
+
 A mid-term transfer keeps the source result and creates a fresh draft from compatible scores. If the source has a published version, the transfer uses those published scores. A correction to the old enrollment changes only its own publication history.
 
 ## API

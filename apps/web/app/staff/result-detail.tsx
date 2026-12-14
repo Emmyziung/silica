@@ -32,6 +32,8 @@ export async function ResultDetail({ offeringId, enrollmentId, selectedTerm }: {
     <div className="staff-actions">
       <Link prefetch={false} className="staff-back" href={resultHref("/staff/results", term.id, { queue: data.row.correction ? "corrections" : "results" })}>Results queues</Link>
       <Link prefetch={false} className="staff-back" href={resultHref("/staff/results/" + data.offering.id, term.id)}>Class roster</Link>
+      {data.publication && <Link prefetch={false} className="staff-back"
+        href={resultHref(`/staff/results/${data.offering.id}/${enrollmentId}/history`, term.id)}>Publication history</Link>}
     </div>
     <header className="staff-page-heading">
       <div><p className="staff-kicker">{data.offering.classroom.name} · {data.offering.subject.name}</p>

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 
 import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { listResponse, successResponse } from "../../../shared/http/api-response.js";
@@ -14,7 +15,7 @@ import {
   academicResultTargetSchema, academicReviewPolicySchema,
 } from "./academic-result-lifecycle.schema.js";
 import { requestAcademicResultCorrection, resultLifecycleActions, transitionAcademicResult } from "./academic-result-lifecycle.service.js";
-import { listAcademicCorrectionQueue, listAcademicResultPublications, listAcademicResultQueue, listResultEntryTerms } from "./academic-result-reads.js";
+import { listAcademicCorrectionQueue, listAcademicResultPublications, listAcademicResultQueue, listResultEntryTerms, readAcademicResultPublication } from "./academic-result-reads.js";
 import { listAcademicReportQueue } from "./academic-report.service.js";
 import {
   configureAcademicResultCutoff, configureAcademicReviewPolicy, readAcademicResultWindows, readAcademicReviewPolicy,
@@ -74,6 +75,12 @@ export function createAcademicResultLifecycleRouter() {
     const page = pageSchema.parse(request.query);
     const { records, total } = await listAcademicResultPublications(academicActor(request), academicResultTargetSchema.parse(request.params), page);
     response.json(listResponse(records, { ...page, total }));
+  });
+  router.get(resultEntryResultPath + "/publications/:version", async (request, response) => {
+    const { version, ...target } = academicResultTargetSchema.extend({
+      version: z.string().regex(/^[1-9]\d{0,9}$/u).transform(Number).pipe(z.number().int().max(2_147_483_647)),
+    }).parse(request.params);
+    response.json(successResponse(await readAcademicResultPublication(academicActor(request), target, version)));
   });
   router.get(resultEntryPath + "/terms", async (request, response) => {
     const page = pageSchema.parse(request.query);

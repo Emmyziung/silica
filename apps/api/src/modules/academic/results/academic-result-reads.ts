@@ -86,8 +86,21 @@ export function listAcademicResultPublications(actor: ResultActor, { termId, off
     requireAcademicRecord(await repository.enrollment(offering.classId, enrollmentId));
     const result = requireAcademicRecord(await repository.result(offeringId, enrollmentId));
     const { records, total } = await new AcademicResultLifecycleRepository(db, actor.schoolId, termId).listPublications(result.id, page);
-    return { total, records: records.map(({ scores, totalHundredths, ...version }) => ({
-      ...version, scores: academicScoresSchema.parse(scores), total: totalHundredths / 100,
-    })) };
+    return { total, records: records.map(publicationView) };
+  }, "RepeatableRead");
+}
+
+function publicationView({ scores, totalHundredths, ...version }:
+  NonNullable<Awaited<ReturnType<AcademicResultLifecycleRepository["publication"]>>>) {
+  return { ...version, scores: academicScoresSchema.parse(scores), total: totalHundredths / 100 };
+}
+
+export function readAcademicResultPublication(actor: ResultActor, { termId, offeringId, enrollmentId }: ResultTarget, version: number) {
+  return withTenantTransaction(actor.schoolId, async (db) => {
+    const { repository, offering } = await readableOffering(db, actor, termId, offeringId);
+    requireAcademicRecord(await repository.enrollment(offering.classId, enrollmentId));
+    const result = requireAcademicRecord(await repository.result(offeringId, enrollmentId));
+    const record = requireAcademicRecord(await new AcademicResultLifecycleRepository(db, actor.schoolId, termId).publication(result.id, version));
+    return publicationView(record);
   }, "RepeatableRead");
 }

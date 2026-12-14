@@ -158,6 +158,14 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("staff onboarding
     await admin("post", "/terms").send({ name: "Second Term", startsOn: `${nextYear}-01-10`, endsOn: `${nextYear}-04-05`, academicSessionId }).expect(201);
     await admin("post", `${first.path}/publish`).send({ revision: 3 }).expect(200);
     expect((await parent(`students/${first.studentId}/results`).expect(200)).body.data.results).toMatchObject([{ total: 74, grade: "Pass", version: 1 }]);
+    await admin("post", `${first.path}/request-correction`).send({ revision: 4, reason: "Confirm the final exam mark" }).expect(200);
+    await teacher("put", first.path).send({ revision: 5, scores: [{ componentKey: "exam", score: 82 }] }).expect(200);
+    await teacher("post", `${first.path}/submit`).send({ revision: 6 }).expect(200);
+    await reviewReport(classTeacher, reportPath(entry, first), "send");
+    await reviewReport(admin, reportPath(entry, first), "approve");
+    expect((await parent(`students/${first.studentId}/results`).expect(200)).body.data.results).toMatchObject([{ total: 74, grade: "Pass", version: 1 }]);
+    await admin("post", `${first.path}/publish`).send({ revision: 8 }).expect(200);
+    expect((await parent(`students/${first.studentId}/results`).expect(200)).body.data.results).toMatchObject([{ total: 82, grade: "Pass", version: 2 }]);
     await admin("delete", `/students/${first.studentId}/guardian`).expect(200);
     await parent(`students/${first.studentId}/results`).expect(404);
     await parent(`students/${late.studentId}/results`).expect(200);

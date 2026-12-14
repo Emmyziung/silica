@@ -9,6 +9,7 @@ type Result = NonNullable<Awaited<ReturnType<AcademicResultRepository["result"]>
 const caseFields = { offeringId: true, enrollmentId: true, studentId: true, reason: true, openedAt: true } as const;
 const student = { select: { id: true, firstName: true, middleName: true, lastName: true, admissionNumber: true } } as const;
 const queueOffering = { select: { classId: true, subjectId: true, classroom: { select: { name: true } }, subject: { select: { name: true } } } } as const;
+const publicationFields = { version: true, resultRevision: true, publishedAt: true, scores: true, grade: true, passed: true, totalHundredths: true } as const;
 type QueueScope = { classId?: string | undefined; subjectId?: string | undefined };
 
 export class AcademicResultLifecycleRepository {
@@ -55,11 +56,15 @@ export class AcademicResultLifecycleRepository {
   async listPublications(resultId: string, page: AcademicPage) {
     const where = { schoolId: this.schoolId, resultId };
     const records = await this.db.academicResultPublication.findMany({ where, ...pageWindow(page),
-      orderBy: { version: "desc" }, select: {
-        version: true, resultRevision: true, publishedAt: true, scores: true, grade: true, passed: true, totalHundredths: true,
-      },
+      orderBy: { version: "desc" }, select: publicationFields,
     });
     return { records, total: await this.db.academicResultPublication.count({ where }) };
+  }
+
+  publication(resultId: string, version: number) {
+    return this.db.academicResultPublication.findUnique({
+      where: { schoolId_resultId_version: { schoolId: this.schoolId, resultId, version } }, select: publicationFields,
+    });
   }
 
   async results(page: AcademicPage, userId: string, schoolAdmin: boolean, status?: AcademicResultStatus, visibleIds?: string[], scope: QueueScope = {}) {
