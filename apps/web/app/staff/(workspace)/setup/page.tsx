@@ -15,6 +15,7 @@ import type {
 } from "../../staff-api";
 import { termPath } from "../../staff-api";
 import { Notice } from "../../staff-ui";
+import { AcademicCalendar } from "./academic-calendar";
 import styles from "./setup.module.css";
 
 type Scheme = { id: string; publishedAt: string | null };
@@ -74,6 +75,7 @@ export default async function SchoolSetupPage() {
       description: "Create academic sessions and terms, then activate the term your school is working in.",
       detail: term ? `${term.name} is active.` : terms.length > 0 ? `${terms.length} term${terms.length === 1 ? " is" : "s are"} scheduled, but none is active.` : "No academic term has been created yet.",
       status: progressStatus(Boolean(term), sessions.length > 0 || terms.length > 0),
+      action: { href: "#academic-calendar", label: term ? "Manage calendar" : "Set up calendar" },
     },
     {
       id: "structure",
@@ -127,7 +129,7 @@ export default async function SchoolSetupPage() {
     </header>
 
     <nav className={styles.sections} aria-label="School setup sections">
-      <a href="#calendar">Calendar</a><a href="#structure">Structure</a><a href="#grading">Grading</a>
+      <a href="#academic-calendar">Calendar</a><a href="#structure">Structure</a><a href="#grading">Grading</a>
       <a href="#users">Users</a><a href="#enrollment">Enrollment</a><a href="#credits">Credits</a>
     </nav>
 
@@ -143,5 +145,7 @@ export default async function SchoolSetupPage() {
           <p className={styles.upcoming}>Management controls are being added in this module.</p>}
       </li>)}
     </ol>
+
+    <AcademicCalendar sessions={sessions} terms={terms} activeTermId={term?.id} />
   </div>;
 }

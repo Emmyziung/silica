@@ -7,10 +7,10 @@ export type Identity = { userId: string; schoolId: string; role: "SCHOOL_ADMIN" 
 export type School = { id: string; slug: string; name: string; timezone: string };
 export type AcademicSession = { id: string; name: string; startsOn: string; endsOn: string };
 export type Term = AcademicSession & {
-  academicSessionId?: string;
-  status?: "DRAFT" | "ACTIVE" | "CLOSED";
-  teacherEntryClosesAt?: string | null;
-  resultCorrectionsCloseAt?: string | null;
+  academicSessionId: string;
+  status: "DRAFT" | "ACTIVE" | "CLOSED";
+  teacherEntryClosesAt: string | null;
+  resultCorrectionsCloseAt: string | null;
 };
 export type ResultWindows = { teacherEntryClosesAt: string | null; resultCorrectionsCloseAt: string | null };
 export type Offering = {

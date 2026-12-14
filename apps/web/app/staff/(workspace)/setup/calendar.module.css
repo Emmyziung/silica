@@ -1,0 +1,81 @@
+.calendar { scroll-margin-top: 1rem; }
+
+.calendarHeading,
+.sessionHeading,
+.termMain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.calendarHeading > div:first-child,
+.sessionHeading > div:first-child,
+.termMain > div:first-child { min-width: 0; }
+
+.calendarHeading p:not(:global(.staff-kicker)),
+.sessionHeading p,
+.term p,
+.empty { color: var(--staff-muted); }
+
+.sessionList { display: grid; gap: 1rem; }
+
+.session {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--staff-line);
+  border-radius: .45rem;
+  background: var(--staff-tint);
+}
+
+.sessionHeading h3,
+.termTitle h4 {
+  font-family: var(--font-display);
+  font-weight: 720;
+  letter-spacing: -.02em;
+}
+
+.sessionHeading h3 { font-size: 1.08rem; }
+.sessionHeading p { margin-top: .2rem; font-size: .8rem; }
+
+.termList { display: grid; gap: .65rem; list-style: none; }
+
+.term {
+  display: grid;
+  gap: .7rem;
+  padding: .9rem;
+  border: 1px solid var(--staff-line);
+  border-inline-start: 3px solid #8795aa;
+  border-radius: .35rem;
+  background: #fff;
+}
+
+.term[data-status="active"] { border-inline-start-color: #287453; }
+.term[data-status="closed"] { border-inline-start-color: #53637d; background: #f8f9fb; }
+
+.termTitle { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
+.termTitle span { padding: .18rem .45rem; border-radius: 999px; background: #eef1f6; color: var(--staff-muted); font-size: .68rem; font-weight: 800; text-transform: uppercase; }
+.term[data-status="active"] .termTitle span { background: #e9f5ef; color: #1d5b40; }
+.term p { margin-top: .2rem; font-size: .8rem; }
+
+.periodForm {
+  display: grid;
+  gap: .85rem;
+  padding: 1rem;
+  border: 1px solid #cbd5e4;
+  border-radius: .4rem;
+  background: #fff;
+}
+
+.fields { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: .75rem; }
+.hint { color: var(--staff-muted); font-size: .78rem; }
+.empty { padding: .75rem; border: 1px dashed #b8c4d6; background: #fff; font-size: .84rem; }
+
+@media (max-width: 46rem) {
+  .fields { grid-template-columns: 1fr; }
+  .calendarHeading,
+  .sessionHeading,
+  .termMain { align-items: stretch; }
+}

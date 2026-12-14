@@ -1,4 +1,5 @@
 import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
+import { ERROR_CODES } from "../../../shared/errors/error-codes.js";
 import { BadRequestError, ConflictError } from "../../../shared/errors/http-errors.js";
 import type { AcademicPage } from "../academic.schema.js";
 import { requireAcademicRecord, writeAcademicRecord } from "../academic-transaction.js";
@@ -133,7 +134,10 @@ export function transitionAcademicTerm(schoolId: string, id: string, status: "AC
       throw new ConflictError({ message: "The term is not in the required state for this action." });
     }
     if (status === "CLOSED" && await repository.pendingFirstPublication(id)) {
-      throw new ConflictError({ message: "Resolve results awaiting their first approval or publication before closing the term." });
+      throw new ConflictError({
+        code: ERROR_CODES.ACADEMIC_TERM_CLOSE_BLOCKED,
+        message: "Resolve results awaiting their first approval or publication before closing the term.",
+      });
     }
     return calendarPeriod(await repository.updateTerm(id, { status }));
   });

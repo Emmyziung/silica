@@ -41,7 +41,8 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic result 
     expect((await teacher("put", path).send({ revision: 5, scores: exam(65) }).expect(200)).body.data)
       .toMatchObject({ status: "APPROVED", revision: 5 });
     await admin("post", path + "/publish").send({ revision: 5 }).expect(409);
-    await admin("post", termPath + "/close").send({}).expect(409);
+    const blockedClose = await admin("post", termPath + "/close").send({}).expect(409);
+    expect(blockedClose.body.error.code).toBe("ACADEMIC_TERM_CLOSE_BLOCKED");
     await admin("put", policy).send({ classReviewRequired: false }).expect(200);
     expect((await outsider("get", policy).expect(200)).body.data.classReviewRequired).toBe(true);
 

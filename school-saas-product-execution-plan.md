@@ -50,8 +50,8 @@ Checkpoint progress:
 - [x] Add the persistent School setup hub and readiness checks for the active term, academic structure, grading, teachers, enrollment, and credits.
 - [x] Stop silently creating a starter class when an administrator signs in; new schools now begin with an honest empty state.
 
-- [ ] Add academic-session creation and management screens.
-- [ ] Add term creation, activation, closing, and next-term scheduling screens.
+- [x] Add academic-session creation and management screens.
+- [x] Add term creation, activation, closing, and next-term scheduling screens.
 - [ ] Add assessment-scheme creation, preview, publication, and version screens.
 - [ ] Add grading-scheme creation, preview, publication, and version screens.
 - [ ] Add term-wide and class/subject grading-configuration screens.

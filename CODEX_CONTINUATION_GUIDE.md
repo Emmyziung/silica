@@ -252,10 +252,10 @@ and databases are provisioned.
 
 ## Immediate continuation plan
 
-1. Continue Module 1 of `school-saas-product-execution-plan.md`. The School
-   setup readiness hub and honest empty-school behavior are complete; build
-   the academic-session and term management screens next.
-2. Continue afterward with assessment, grading, student-lifecycle, and
+1. Continue Module 1 of `school-saas-product-execution-plan.md` with
+   assessment and grading scheme editors. School setup already includes
+   readiness checks and management for academic sessions and terms.
+2. Continue afterward with term grading configuration, student lifecycle, and
    school-user setup in the checkpoint order recorded in the product plan.
 3. Keep the external controls in `AUTH_PRODUCTION_READINESS.md` open until
    deployment evidence, backup restoration, monitoring, and independent

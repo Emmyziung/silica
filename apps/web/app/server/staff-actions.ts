@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { authorized, field, invalid, uuid } from "./action-support";
 import { entryPath, termPath } from "../staff/staff-api";
-import type { Classroom, Result, Score, StaffProfile, StudentProfile, Subject, TeachingAssignment } from "../staff/staff-api";
+import type { AcademicSession, Classroom, Result, Score, StaffProfile, StudentProfile, Subject, TeachingAssignment, Term } from "../staff/staff-api";
 
 type SubjectSelection = { subjectId: string; optional: boolean };
 type ClassSelection = { classId: string; subjectIds: string[] };
@@ -19,6 +19,76 @@ const classPath = (classId: string) => "academic/classes/" + uuid(classId);
 const studentPath = (id: string) => "academic/students/" + uuid(id);
 const resultPath = (term: string, offering: string, enrollment: string) =>
   entryPath(uuid(term)) + "/offerings/" + uuid(offering) + "/results/" + uuid(enrollment);
+
+function calendarDate(value: string, label: string) {
+  const candidate = field(value, 10, label);
+  const milliseconds = Date.parse(candidate + "T00:00:00.000Z");
+  if (!/^\d{4}-\d{2}-\d{2}$/u.test(candidate) || !Number.isFinite(milliseconds) ||
+      new Date(milliseconds).toISOString().slice(0, 10) !== candidate) invalid(label + " is invalid.");
+  return candidate;
+}
+
+function refreshAcademicSetup() {
+  revalidatePath("/staff", "layout");
+}
+
+export async function createAcademicSession(name: string, startsOn: string, endsOn: string) {
+  return authorized("staff", "admin", async (api) => {
+    const session = await api.write<AcademicSession>("academic/sessions", "POST", {
+      name: field(name, 100, "Session name").trim(),
+      startsOn: calendarDate(startsOn, "Session start date"),
+      endsOn: calendarDate(endsOn, "Session end date"),
+    });
+    refreshAcademicSetup();
+    return session;
+  });
+}
+
+export async function editAcademicSession(id: string, name: string, startsOn: string, endsOn: string) {
+  return authorized("staff", "admin", async (api) => {
+    const session = await api.write<AcademicSession>("academic/sessions/" + uuid(id), "PATCH", {
+      name: field(name, 100, "Session name").trim(),
+      startsOn: calendarDate(startsOn, "Session start date"),
+      endsOn: calendarDate(endsOn, "Session end date"),
+    });
+    refreshAcademicSetup();
+    return session;
+  });
+}
+
+export async function createAcademicTerm(academicSessionId: string, name: string, startsOn: string, endsOn: string) {
+  return authorized("staff", "admin", async (api) => {
+    const term = await api.write<Term>("academic/terms", "POST", {
+      academicSessionId: uuid(academicSessionId),
+      name: field(name, 100, "Term name").trim(),
+      startsOn: calendarDate(startsOn, "Term start date"),
+      endsOn: calendarDate(endsOn, "Term end date"),
+    });
+    refreshAcademicSetup();
+    return term;
+  });
+}
+
+export async function editAcademicTerm(id: string, name: string, startsOn: string, endsOn: string) {
+  return authorized("staff", "admin", async (api) => {
+    const term = await api.write<Term>("academic/terms/" + uuid(id), "PATCH", {
+      name: field(name, 100, "Term name").trim(),
+      startsOn: calendarDate(startsOn, "Term start date"),
+      endsOn: calendarDate(endsOn, "Term end date"),
+    });
+    refreshAcademicSetup();
+    return term;
+  });
+}
+
+export async function transitionAcademicTerm(id: string, action: "activate" | "close") {
+  return authorized("staff", "admin", async (api) => {
+    if (action !== "activate" && action !== "close") invalid("The term action is invalid.");
+    const term = await api.write<Term>(`academic/terms/${uuid(id)}/${action}`, "POST", {});
+    refreshAcademicSetup();
+    return term;
+  });
+}
 
 export async function createClass(name: string, parallelGroup: string | null) {
   return authorized("staff", "admin", async (api) => {
