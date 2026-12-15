@@ -319,6 +319,18 @@ decision emails. The Postmark template aliases for the new messages are
 and `school-reopening-decision` (`schoolName`, `reopened`). Render applicant-facing
 reasons as escaped text and show the review button only when `reopenUrl` exists.
 
+### Bulk imports and school operations
+
+Apply the database migrations, then run the import worker from the repository root.
+
+```sh
+pnpm worker:imports
+```
+
+Assigned subject teachers can download a marks template from a subject roster and review its rows before saving valid drafts. School administrators can download and import a roster from **Students**. The browser reads the spreadsheet and sends extracted rows to the API. Confirmed imports appear in **Import jobs** with progress, row errors, retry, and cancellation.
+
+Silica frees each row’s input after processing and clears outstanding inputs when the job is cancelled or expires. Failed jobs can retry for 24 hours. **Operations** links administrators to setup, missing credit allocations, pending reviews, and corrections. **Classes** supports adding selected subjects to several classes after preview. Class CSV exports stream on request, and individual family PDFs render from the official report version.
+
 ### Billing and Paystack
 
 Run migrations before using Billing. For local checkout, set

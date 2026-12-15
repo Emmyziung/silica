@@ -95,13 +95,13 @@ function bulkSelection(reports: AcademicReport[], window: ReportWindow) {
 }
 
 function readReviewClass<T>(actor: ResultActor, scope: ReportClass, view: (
-  reports: AcademicReport[], window: ReportWindow, classroom: { id: string; name: string },
+  reports: AcademicReport[], window: ReportWindow, classroom: { id: string; name: string }, db: TenantTransaction,
 ) => T) {
   return withTenantTransaction(actor.schoolId, async (db) => {
     const term = requireAcademicRecord(await new AcademicPeriodRepository(db, actor.schoolId).term(scope.termId));
     const classroom = await requireReportClass(db, actor, scope);
     const reports = await loadAcademicReports(db, actor.schoolId, scope.termId, { classId: scope.classId });
-    return view(reports, { term, now: await resultClock(db) }, classroom);
+    return view(reports, { term, now: await resultClock(db) }, classroom, db);
   }, "RepeatableRead");
 }
 
@@ -145,7 +145,7 @@ export function listAcademicReportQueue(actor: ResultActor, termId: string, page
 }
 
 export function readStudentReport(actor: ResultActor, scope: ReportClass, enrollmentId: string) {
-  return readReviewClass(actor, scope, (reports, window, classroom) => {
+  return readReviewClass(actor, scope, async (reports, window, classroom, db) => {
     const report = reports.find(({ enrollment }) => enrollment.id === enrollmentId);
     const admin = actor.role === "SCHOOL_ADMIN";
     if (!report || (admin && !adminCanSeeReport(report))) throw new NotFoundError();
@@ -164,7 +164,8 @@ export function readStudentReport(actor: ResultActor, scope: ReportClass, enroll
         revision: visible ? result.revision : null,
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
-    return { ...summary, classroom, subjects };
+    const issued = await db.academicReportCard.findFirst({ where: { schoolId: actor.schoolId, enrollmentId }, select: { version: true } });
+    return { ...summary, classroom, subjects, hasIssuedCard: issued !== null };
   });
 }
 

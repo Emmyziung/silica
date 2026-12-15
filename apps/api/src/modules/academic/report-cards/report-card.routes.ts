@@ -41,6 +41,12 @@ export function createAcademicReportCardRouter(authenticate: RequestHandler) {
     response.json(successResponse(await listCardClasses(academicActor(request), academicIdSchema.parse(request.params.termId)))));
   router.get(classroom, async (request, response) =>
     response.json(successResponse(await readCardClass(academicActor(request), cardClassSchema.parse(request.params)))));
+  router.get(classroom + "/exports/:kind/csv-page", admin, async (request, response) => {
+    const query = z.strictObject({ cursor: academicIdSchema.optional(), asOf: z.iso.datetime().optional() })
+      .refine(({ cursor, asOf }) => Boolean(cursor) === Boolean(asOf), "The continuation requires the original export date.").parse(request.query);
+    response.json(successResponse(await readCardExport(academicActor(request), cardClassSchema.parse(request.params),
+      z.enum(["results", "roster"]).parse(request.params.kind), "csv", { cursor: query.cursor, asOf: query.asOf ? new Date(query.asOf) : undefined })));
+  });
   router.get(classroom + "/exports/:kind", admin, async (request, response) =>
     response.json(successResponse(await readCardExport(academicActor(request), cardClassSchema.parse(request.params),
       z.enum(["results", "roster"]).parse(request.params.kind), z.enum(["csv", "xlsx"]).parse(request.query.format)))));

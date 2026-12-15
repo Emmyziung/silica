@@ -9,8 +9,12 @@ function csvCell(value: string | number) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
+export function csvRows(rows: CardExport["rows"]) {
+  return rows.length ? rows.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n" : "";
+}
+
 export function csvReportExport({ columns, rows }: CardExport) {
-  return "\uFEFF" + [columns, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  return "\uFEFF" + csvRows([columns, ...rows]);
 }
 
 export async function xlsxReportExport({ columns, rows }: CardExport, name: string) {

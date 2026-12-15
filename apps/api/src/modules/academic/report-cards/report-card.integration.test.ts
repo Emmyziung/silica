@@ -81,6 +81,7 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
       admin("post", student + "/issue").send({ preview }).expect(200),
     ]);
     expect(firstIssues.map(({ body }) => body.data.issued).sort()).toEqual([0, 1]);
+    expect((await classTeacher("get", reportPath(entry, first)).expect(200)).body.data.hasIssuedCard).toBe(true);
 
     const { body: { data: version1 } } = await admin("get", student + "/versions/1").expect(200);
     expect(version1.snapshot).toMatchObject({

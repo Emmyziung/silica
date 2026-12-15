@@ -9,6 +9,7 @@ type JobAddress = { schoolId: string; id: string };
 
 async function workImport({ schoolId, id }: JobAddress) {
   return withTenantTransaction(schoolId, async (db) => {
+    const schoolStatus = await lockSchoolStatus(db, schoolId);
     const [locked] = await db.$queryRaw<{ id: string }[]>`
       SELECT id FROM public.academic_import_jobs WHERE school_id = ${schoolId}::uuid AND id = ${id}::uuid
         AND (status IN ('QUEUED', 'RUNNING') OR expires_at <= CURRENT_TIMESTAMP)
@@ -22,7 +23,7 @@ async function workImport({ schoolId, id }: JobAddress) {
       await db.academicImportJob.update({ where, data: { status: "EXPIRED", expiresAt: null } });
       return true;
     }
-    if (await lockSchoolStatus(db, schoolId) !== "ACTIVE") {
+    if (schoolStatus !== "ACTIVE") {
       await db.academicImportJob.update({ where, data: { status: "FAILED", errorCode: "SCHOOL_UNAVAILABLE",
         expiresAt: new Date(Date.now() + importInputLifetime) } });
       return true;

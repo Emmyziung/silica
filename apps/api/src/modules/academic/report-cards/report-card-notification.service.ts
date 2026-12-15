@@ -3,6 +3,7 @@ import type { Prisma } from "../../../generated/prisma/client.js";
 import { withTenantTransaction, type TenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import { ConflictError, RateLimitedError } from "../../../shared/errors/http-errors.js";
 import { tenantEmailOrigin } from "../../email/email-link.js";
+import { lockReportNoticeDelivery } from "../../email/email-outbox.repository.js";
 import { emailOutboxService } from "../../email/email-outbox.service.js";
 import { auditAcademicAction } from "../academic-audit.js";
 import { requireAcademicRecord, requireActiveAcademicAdmin, writeAcademicRecord } from "../academic-transaction.js";
@@ -81,12 +82,13 @@ const deliveryFields = {
 } satisfies Prisma.EmailOutboxMessageSelect;
 type Delivery = Prisma.EmailOutboxMessageGetPayload<{ select: typeof deliveryFields }>;
 
-function deliveryStatus(outbox: Delivery | undefined) {
+function deliveryStatus(outbox: Delivery | undefined, cancelledAt?: Date | null) {
   if (outbox?.deliveryStatus === "SUPPRESSED" || outbox?.lastErrorCode === "REPORT_CARD_RECIPIENT_SUPPRESSED") return "SUPPRESSED";
   if (!outbox) return "NOT_SENT";
   if (outbox.deliveryStatus === "DELIVERED") return "DELIVERED";
   if (outbox.deliveryStatus === "BOUNCED") return "BOUNCED";
   if (outbox.status === "SENT") return "SENT";
+  if (cancelledAt) return "CANCELLED";
   if (outbox.lastErrorCode === "REPORT_CARD_RECIPIENT_UNAVAILABLE") return "SKIPPED";
   if (outbox.status === "DEAD_LETTER") return "FAILED";
   if (outbox.status === "FAILED") return "RETRYING";
@@ -103,7 +105,7 @@ export function listReportCardNotices(actor: ResultActor, studentId: string) {
           id: true, classroom: { select: { name: true } }, term: { select: { name: true, session: { select: { name: true } } } },
           reportCards: { orderBy: { version: "desc" }, take: 1, select: {
             version: true, issuedAt: true, notifications: { orderBy: { attempt: "desc" },
-              select: { recipientUserId: true, outbox: { select: deliveryFields } } },
+              select: { recipientUserId: true, cancelledAt: true, outbox: { select: deliveryFields } } },
           } },
         },
       } },
@@ -115,11 +117,13 @@ export function listReportCardNotices(actor: ResultActor, studentId: string) {
       enrollmentId: id, classroom: classroom.name, term: term.name, session: term.session.name,
       version: card.version, issuedAt: card.issuedAt,
       recipients: eligible.map(({ role, userId, email }) => {
-        const outbox = card.notifications.find((notice) => notice.recipientUserId === userId && notice.outbox.recipientEmail === email)?.outbox;
+        const notice = card.notifications.find((notice) => notice.recipientUserId === userId && notice.outbox.recipientEmail === email);
+        const outbox = notice?.outbox;
         const addressSuppressed = suppressed.has(email);
-        const status = !outbox && addressSuppressed ? "SUPPRESSED" : deliveryStatus(outbox);
+        const status = !outbox && addressSuppressed ? "SUPPRESSED" : deliveryStatus(outbox, notice?.cancelledAt);
         return {
-          role, status, addressSuppressed, updatedAt: outbox?.updatedAt ?? null,
+          role, status, addressSuppressed, updatedAt: status === "CANCELLED" ? notice?.cancelledAt ?? null : outbox?.updatedAt ?? null,
+          canCancel: !notice?.cancelledAt && (outbox?.status === "PENDING" || outbox?.status === "FAILED"),
           canResend: !addressSuppressed && status !== "SUPPRESSED" && status !== "QUEUED" && status !== "RETRYING" &&
             (!outbox || now >= outbox.createdAt.getTime() + SEND_COOLDOWN_MS),
         };
@@ -128,32 +132,62 @@ export function listReportCardNotices(actor: ResultActor, studentId: string) {
   }, "RepeatableRead");
 }
 
+async function currentNoticeRecipient(db: TenantTransaction, actor: ResultActor, studentId: string, enrollmentId: string,
+  version: number, role: RecipientRole) {
+  const { schoolId } = actor;
+  await requireActiveAcademicAdmin(db, actor);
+  const enrollment = requireAcademicRecord(await db.academicEnrollment.findFirst({
+    where: { schoolId, id: enrollmentId, studentId }, select: { termId: true },
+  }));
+  // Issuance takes the same term lock, keeping the selected official version current through the action.
+  requireAcademicRecord(await new AcademicPeriodRepository(db, schoolId).lockTerm(enrollment.termId));
+  const { student, reportCards: [card] } = requireAcademicRecord(await db.academicEnrollment.findFirst({
+    where: { schoolId, id: enrollmentId, studentId }, select: { student: { select: studentRecipientFields },
+      reportCards: { take: 1, orderBy: { version: "desc" }, select: { version: true } } },
+  }));
+  if (requireAcademicRecord(card ?? null).version !== version) {
+    throw new ConflictError({ message: "A newer card was issued. Refresh the notification list." });
+  }
+  return requireAcademicRecord(recipients(student).find((recipient) => recipient.role === role) ?? null);
+}
+
+export function cancelReportCardNotice(actor: ResultActor, studentId: string, enrollmentId: string, version: number, role: RecipientRole) {
+  const { schoolId } = actor;
+  return writeAcademicRecord(schoolId, async (db) => {
+    const recipient = await currentNoticeRecipient(db, actor, studentId, enrollmentId, version, role);
+    const notice = requireAcademicRecord(await db.academicReportCardNotification.findFirst({
+      where: { schoolId, enrollmentId, cardVersion: version, recipientUserId: recipient.userId, outbox: { recipientEmail: recipient.email } },
+      orderBy: { attempt: "desc" }, select: { outboxMessageId: true, attempt: true, cancelledAt: true },
+    }));
+    await lockReportNoticeDelivery(db, notice.outboxMessageId);
+    const outbox = requireAcademicRecord(await db.emailOutboxMessage.findFirst({
+      where: { schoolId, id: notice.outboxMessageId }, select: { status: true },
+    }));
+    if (notice.cancelledAt) return { cancelled: true };
+    if (outbox.status !== "PENDING" && outbox.status !== "FAILED") {
+      throw new ConflictError({ message: "The email worker has already started or finished delivery." });
+    }
+    await db.academicReportCardNotification.updateMany({ where: { schoolId, outboxMessageId: notice.outboxMessageId },
+      data: { cancelledAt: new Date() } });
+    await auditAcademicAction(db, actor, "academic.report_card_notification_cancelled", "ENROLLMENT", enrollmentId,
+      { version, recipientRole: role, recipientUserId: recipient.userId, attempt: notice.attempt });
+    return { cancelled: true };
+  });
+}
+
 export function resendReportCardNotice(actor: ResultActor, studentId: string, enrollmentId: string, version: number, role: RecipientRole) {
   const { schoolId } = actor;
   return writeAcademicRecord(schoolId, async (db) => {
-    await requireActiveAcademicAdmin(db, actor);
-    const enrollment = requireAcademicRecord(await db.academicEnrollment.findFirst({
-      where: { schoolId, id: enrollmentId, studentId }, select: { termId: true },
-    }));
-    // Term locking also serializes card issuance, so the selected version stays current until commit.
-    requireAcademicRecord(await new AcademicPeriodRepository(db, schoolId).lockTerm(enrollment.termId));
-    const { student, reportCards: [card] } = requireAcademicRecord(await db.academicEnrollment.findFirst({
-      where: { schoolId, id: enrollmentId, studentId }, select: { student: { select: studentRecipientFields },
-        reportCards: { take: 1, orderBy: { version: "desc" }, select: { version: true } } },
-    }));
-    if (requireAcademicRecord(card ?? null).version !== version) {
-      throw new ConflictError({ message: "A newer card was issued. Refresh the notification list." });
-    }
-    const recipient = requireAcademicRecord(recipients(student).find((item) => item.role === role) ?? null);
+    const recipient = await currentNoticeRecipient(db, actor, studentId, enrollmentId, version, role);
     const suppressed = await suppressedAddresses(db, schoolId, [recipient.email]);
     if (suppressed.has(recipient.email)) throw new ConflictError({ message: "Delivery to the verified address is suppressed." });
 
     const previous = await db.academicReportCardNotification.findFirst({
       where: { schoolId, enrollmentId, cardVersion: version, recipientUserId: recipient.userId },
-      orderBy: { attempt: "desc" }, select: { attempt: true, outbox: { select: deliveryFields } },
+      orderBy: { attempt: "desc" }, select: { attempt: true, cancelledAt: true, outbox: { select: deliveryFields } },
     });
     if (previous?.outbox.recipientEmail === recipient.email) {
-      const status = deliveryStatus(previous.outbox);
+      const status = deliveryStatus(previous.outbox, previous.cancelledAt);
       if (status === "QUEUED" || status === "RETRYING") throw new ConflictError({ message: "A notice is already queued for this recipient." });
       const remaining = previous.outbox.createdAt.getTime() + SEND_COOLDOWN_MS - Date.now();
       if (remaining > 0) throw new RateLimitedError(Math.ceil(remaining / 1_000));
@@ -172,11 +206,12 @@ export async function reportCardDeliveryBlock(message: { schoolId: string | null
   return withTenantTransaction(schoolId, async (db) => {
     const notice = await db.academicReportCardNotification.findUnique({
       where: { schoolId_outboxMessageId: { schoolId, outboxMessageId: message.id } }, select: {
-        recipientUserId: true, card: { select: { enrollment: { select: {
+        recipientUserId: true, cancelledAt: true, card: { select: { enrollment: { select: {
           school: { select: { status: true } }, student: { select: studentRecipientFields },
         } } } },
       },
     });
+    if (notice?.cancelledAt) return "REPORT_CARD_NOTICE_CANCELLED";
     const enrollment = notice?.card.enrollment;
     if (!enrollment || enrollment.school.status !== "ACTIVE" || notice?.recipientUserId !== message.userId ||
       !recipients(enrollment.student).some(({ userId, email }) => userId === message.userId && email === message.recipientEmail)) {

@@ -12,7 +12,7 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic import 
   afterAll(disconnectDatabase);
 
   it("previews valid and invalid marks, preserves blank scores, and rolls back interrupted work before retry", async () => {
-    const { school, admin, teacher, classTeacher, outsider, termId, termPath, entry, first, late } = await createLifecycleFixture();
+    const { school, admin, teacher, classTeacher, outsider, termId, termPath, entry, first, late, adminUserId } = await createLifecycleFixture();
     const assessmentSchemeId = await publish(admin, "assessment", { name: "Exam and test",
       components: [{ key: "exam", name: "Exam", maximum: 80 }, { key: "test", name: "Test", maximum: 20 }] });
     const gradingSchemeId = await publish(admin, "grading", { name: "Module seven marks", passMark: 50,
@@ -65,6 +65,25 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic import 
     expect(await withTenantTransaction(school.id, (db) => db.academicImportRow.findMany({
       where: { jobId: id }, select: { input: true, targetKey: true },
     }))).toEqual([{ input: null, targetKey: null }]);
+
+    const revokedId = randomUUID();
+    const revokedJob = base + "/" + revokedId;
+    await teacher("post", base).send({ ...target, id: revokedId, expectedRows: 1 }).expect(201);
+    await teacher("post", revokedJob + "/rows").send({ rows: [{ ...row, input: {
+      ...row.input, revision: 2, scores: [{ componentKey: "exam", score: 14 }],
+    } }] }).expect(200);
+    await teacher("post", revokedJob + "/state").send({ action: "start" }).expect(200);
+    await withTenantTransaction(school.id, (db) => db.academicTeachingAssignment.updateMany({
+      where: { schoolId: school.id, termId, subjectOfferingId: first.offeringId, endedAt: null },
+      data: { endedAt: new Date(), endedById: adminUserId },
+    }));
+    await processAcademicImportWork();
+    expect((await teacher("get", revokedJob).expect(200)).body.data).toMatchObject({ status: "FAILED", savedRows: 0 });
+    await teacher("post", revokedJob + "/state").send({ action: "retry" }).expect(403);
+    await teacher("post", revokedJob + "/state").send({ action: "cancel" }).expect(200);
+    expect(await withTenantTransaction(school.id, (db) => db.academicResult.findFirst({
+      where: { schoolId: school.id, enrollmentId: first.enrollmentId }, select: { revision: true },
+    }))).toEqual({ revision: 2 });
   }, 60_000);
 
   it("processes a 1,000-row student roster while another request succeeds, and clears expired and cancelled inputs", async () => {

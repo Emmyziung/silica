@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type { Prisma } from "../../generated/prisma/client.js";
 import {
   EmailOutboxStatus,
-  type EmailOutboxKind,
+  EmailOutboxKind,
 } from "../../generated/prisma/enums.js";
 import { managementDatabase } from "../../infrastructure/database/client.js";
 import {
@@ -186,6 +186,10 @@ async function reserveGlobalProviderCost(
   return true;
 }
 
+export async function lockReportNoticeDelivery(transaction: Prisma.TransactionClient, messageId: string) {
+  await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('silica:report-notice:' || ${messageId}::uuid::text, 0))`;
+}
+
 async function claimNextEmail(
   transaction: Prisma.TransactionClient,
   input: { claimedAt: Date; globalHourlyLimit: number },
@@ -219,6 +223,8 @@ async function claimNextEmail(
   if (!row) {
     return { status: "EMPTY" };
   }
+
+  if (row.kind === EmailOutboxKind.REPORT_CARD_ISSUED) await lockReportNoticeDelivery(transaction, row.id);
 
   const costAvailable = await reserveGlobalProviderCost(
     transaction,

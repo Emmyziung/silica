@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { StaffIcon } from "./staff-icon";
 
 const adminTabs = [
+  { href: "/staff/operations", label: "Operations", icon: "setup" },
   { href: "/staff/setup", label: "School setup", icon: "setup" },
   { href: "/staff/classes", label: "Classes", icon: "classes" },
   { href: "/staff/results", label: "Results", icon: "results" },

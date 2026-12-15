@@ -48,12 +48,12 @@ export async function setStudentAccount(studentId: string, fields: FormData) {
   });
 }
 
-export async function resendReportNotice(studentId: string, enrollmentId: string, version: number, role: "STUDENT" | "GUARDIAN") {
+export async function changeReportNotice(studentId: string, enrollmentId: string, version: number, role: "STUDENT" | "GUARDIAN", action: "resend" | "cancel") {
   return authorized("staff", "admin", async (api) => {
-    if (!Number.isSafeInteger(version) || version < 1 || (role !== "STUDENT" && role !== "GUARDIAN")) {
+    if (!Number.isSafeInteger(version) || version < 1 || (role !== "STUDENT" && role !== "GUARDIAN") || (action !== "resend" && action !== "cancel")) {
       invalid("Select a report card and recipient.");
     }
     const base = `academic/students/${uuid(studentId)}/report-notifications/${uuid(enrollmentId)}`;
-    return api.write<{ queued: boolean }>(base + "/resend", "POST", { version, role });
+    return api.write(base + "/" + action, "POST", { version, role });
   });
 }

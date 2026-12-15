@@ -97,7 +97,7 @@ type Context = Awaited<ReturnType<typeof portalRequest>>;
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 async function requestExpress<T>(context: Context, path: string, method: Method = "GET", body?: object,
-  csrfToken?: string, onCookie?: (line: string) => void): Promise<T> {
+  csrfToken?: string, onCookie?: (line: string) => void, signal?: AbortSignal): Promise<T> {
   const prefix = context.scope === "school" ? "/api/v1/" : `/api/v1/${context.scope}/`;
   const url = new URL(prefix + path, context.upstream);
   if (url.origin !== context.upstream.origin || !url.pathname.startsWith(prefix) ||
@@ -126,7 +126,7 @@ async function requestExpress<T>(context: Context, path: string, method: Method 
   let response: Response;
   try {
     response = await fetch(url, { method, headers: outgoing, cache: "no-store", redirect: "manual",
-      ...(payloadBody === undefined ? {} : { body: payloadBody }), signal: AbortSignal.timeout(10_000) });
+      ...(payloadBody === undefined ? {} : { body: payloadBody }), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000) });
   } catch {
     throw new PortalError(503, "STAFF_API_UNAVAILABLE", "The school service is unavailable.");
   }
@@ -145,6 +145,12 @@ const readResponse = cache(async (path: string, scope: Scope = "school") => requ
 
 export async function read<T>(path: string, scope?: Scope) {
   return ((await readResponse(path, scope)) as { data: T }).data;
+}
+
+export async function readFresh<T>(path: string, signal: AbortSignal) {
+  const context = await portalRequest();
+  const { data } = await requestExpress<{ data: T }>(context, path, "GET", undefined, undefined, undefined, signal);
+  return data;
 }
 
 export function list<T>(path: string, page = 1, pageSize = 25, scope?: Scope) {

@@ -13,6 +13,7 @@ import { notFoundHandler } from "./middleware/not-found.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { createTenantAvailability, createTenantResolver } from "./middleware/resolve-tenant.js";
 import { createProxyTrust, validateForwardedHeaders } from "./middleware/trusted-proxy.js";
+import { createAcademicOperationsRouter } from "./modules/academic/operations/academic-operations.routes.js";
 import { createAcademicImportRouter } from "./modules/academic/imports/academic-import.routes.js";
 import { createAcademicRouter } from "./modules/academic/academic.routes.js";
 import { createPlatformAcademicCreditRouter } from "./modules/academic/credits/academic-credit.routes.js";
@@ -215,6 +216,7 @@ export function createApp(options: AppOptions = {}): Express {
     createActiveAcademicTermRouter(tenantAuthentication),
     createSchoolBillingRouter(tenantAuthentication, billing),
     createAcademicImportRouter(tenantAuthentication),
+    createAcademicOperationsRouter(tenantAuthentication),
     createAcademicRouter(tenantAuthentication),
     createSchoolRouter(tenantAuthentication),
   );

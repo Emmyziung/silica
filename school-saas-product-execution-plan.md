@@ -159,15 +159,17 @@ Already present: subject submission, class-teacher send, admin rejection of sele
 
 **Goal:** Make the product practical for larger schools after the core journeys are complete.
 
-- [ ] Add bulk result entry with validation and per-row error reporting.
-- [ ] Add reusable spreadsheet templates and import previews.
-- [ ] Add bulk teacher/subject/class operations only where real workflows justify them.
-- [ ] Add saved filters and operational dashboards for incomplete setup, missing credits, pending reviews, and corrections.
-- [ ] Add data-retention and export tools required by policy.
-- [ ] Introduce background jobs for genuinely long-running imports, report batches, notifications, or exports.
-- [ ] Add progress, retry, cancellation, and failure visibility for every background job.
+- [x] Import subject marks as drafts from reusable templates, with revision checks and row-level previews and errors.
+- [x] Add reusable student roster templates and previewed, resumable imports.
+- [x] Apply subjects to several existing classes with a preview and per-subject conflict guidance.
+- [x] Add personal saved filters and an Operations dashboard for setup, credit allocations, review, and corrections.
+- [x] Keep class-teacher report review in the browser and generate individual family PDFs on request from official versions.
+- [x] Stream class CSV exports on request and clear structured import inputs when processed, cancelled, or expired.
+- [x] Run confirmed imports through a PostgreSQL worker with progress, retry, cancellation, and failure visibility. Manage delivery and cancellation through the existing report-card notice outbox.
 
-**Done when:** Large operations remain understandable, resumable, tenant-safe, and do not block normal web requests.
+**Done when:** Large imports are understandable, resumable, tenant-safe, and leave the application responsive. The browser reads the source workbook and Silica stores the extracted records needed for academic work.
+
+**Verification:** API and web builds and typechecks passed. The disposable PostgreSQL suite passed 21 tests, including a 1,000-row import with concurrent staff requests, worker interruption and retry, access revocation, cancellation, and expiration. Chrome verified both imports, class setup, the teacher’s report view, a parent’s on-demand PDF, saved filters, and CSV download. The local database has 41 migrations and matches the Prisma schema. See [bulk imports and school operations](README.md#bulk-imports-and-school-operations).
 
 ---
 

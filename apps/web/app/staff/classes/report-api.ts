@@ -30,7 +30,7 @@ export type ReportSubject = {
   offeringId: string; name: string; optional: boolean; submitted: boolean; mark: number | null; grade: string | null;
   published: boolean; canPublish: boolean;
 };
-export type StudentReport = ReportSummary & { classroom: ReportClass; subjects: ReportSubject[] };
+export type StudentReport = ReportSummary & { classroom: ReportClass; subjects: ReportSubject[]; hasIssuedCard: boolean };
 
 export const reportClassPath = (termId: string, classId: string) => `${entryPath(termId)}/classes/${encodeURIComponent(classId)}/reports`;
 

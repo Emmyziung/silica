@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { all, list } from "../server/express";
+import { all, list, read } from "../server/express";
 import { pageData, pageNumber } from "../server/session";
 import { reportStatusLabel, type ReportStatus } from "./classes/report-api";
+import type { SavedResultFilter } from "../server/result-filter-actions";
+import { SavedResultFilters } from "./saved-result-filters";
 import { resultHref } from "./result-navigation";
 import { entryPath, formatDate, studentName, type Offering, type Result, type Student, type Term } from "./staff-api";
 import { Notice, PageControls, ResultStatus } from "./staff-ui";
@@ -29,7 +31,9 @@ export async function ResultQueues({ search, base, term, admin, timezone }: {
   const statusValue = search.status ?? (admin && queue === "reports" ? "AWAITING_ADMIN" : "");
   const status = Object.hasOwn(statuses, statusValue) ? statusValue : "";
   const page = pageNumber(search.page);
-  const offerings = await pageData("staff", () => all<Offering>(entry + "/offerings"));
+  const [offerings, saved] = await pageData("staff", () => Promise.all([
+    all<Offering>(entry + "/offerings"), read<SavedResultFilter[]>("academic/result-filters"),
+  ]));
   const classes = new Map(offerings.map(({ classId, classroom }) => [classId, classroom.name]));
   const classId = search.classId && classes.has(search.classId) ? search.classId : "";
   const subjects = new Map(offerings.filter((offering) => !classId || offering.classId === classId)
@@ -62,6 +66,10 @@ export async function ResultQueues({ search, base, term, admin, timezone }: {
       </select></label>
       <button className="staff-button staff-button-secondary">Apply filters</button>
     </form>
+    <SavedResultFilters base={base} current={{ queue, termId: term.id, status,
+      ...(classId ? { classId } : {}), ...(subjectId ? { subjectId } : {}) }}
+      saved={saved.filter(({ filters }) => filters.termId === term.id)} classIds={[...classes.keys()]}
+      subjectIds={[...new Set(offerings.map(({ subjectId }) => subjectId))]} />
     <p role="status">{data.meta.total} {data.meta.total === 1 ? "match" : "matches"} across all pages</p>
     {data.data.length ? <ul className="staff-list">
       {data.data.map((row) => "classroom" in row ? <li key={row.enrollmentId} className="staff-list-row">

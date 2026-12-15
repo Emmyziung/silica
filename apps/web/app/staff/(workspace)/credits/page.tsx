@@ -10,7 +10,7 @@ import { Notice } from "../../staff-ui";
 type Credit = { studentId: string; usedAt: string | null };
 type Balance = { purchased: number; activated: number; used: number; available: number };
 
-export default async function CreditsPage() {
+export default async function CreditsPage({ searchParams }: { searchParams: Promise<{ coverage?: string }> }) {
   const { identity, term } = await pageData("staff", staffContext);
   if (identity.role !== "SCHOOL_ADMIN") return <Notice>Credit management is available to school administrators.</Notice>;
   if (!term) {
@@ -28,6 +28,8 @@ export default async function CreditsPage() {
   const classNames = new Map(classrooms.map(({ id, name }) => [id, name]));
   const credits = new Map(allocations.map((credit) => [credit.studentId, credit]));
   const uncovered = enrollments.filter(({ studentId }) => !credits.has(studentId)).length;
+  const missingOnly = (await searchParams).coverage === "missing";
+  const visible = missingOnly ? enrollments.filter(({ studentId }) => !credits.has(studentId)) : enrollments;
   const shortfall = Math.max(0, uncovered - balance.available);
 
   return <div className="staff-stack staff-page">
@@ -39,10 +41,15 @@ export default async function CreditsPage() {
       <div><dt>Students needing credits</dt><dd>{uncovered}</dd></div></dl>
     <section className="staff-panel staff-stack">
       <h2>Student credits</h2>
+      <nav className="staff-actions" aria-label="Student credit coverage">
+        <Link href="/staff/credits" aria-current={!missingOnly ? "page" : undefined}>All students</Link>
+        <Link href="/staff/credits?coverage=missing" aria-current={missingOnly ? "page" : undefined}>Missing credits</Link>
+      </nav>
       {enrollments.length === 0 && <Notice>No students are enrolled this term.</Notice>}
       {shortfall > 0 &&
         <Notice>You need {shortfall} more {shortfall === 1 ? "credit" : "credits"} to cover every enrolled student this term.</Notice>}
-      <ul className="staff-list">{enrollments.map(({ id, studentId, classId }) => {
+      {missingOnly && enrollments.length > 0 && visible.length === 0 && <Notice>Every enrolled student has a credit.</Notice>}
+      <ul className="staff-list">{visible.map(({ id, studentId, classId }) => {
         const credit = credits.get(studentId);
         return <li className="staff-list-row" key={id}>
           <div><strong>{studentNames.get(studentId) ?? "Student"}</strong><p>{classNames.get(classId)}</p></div>

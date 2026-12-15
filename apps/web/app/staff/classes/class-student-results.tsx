@@ -32,8 +32,8 @@ export async function ClassStudentResults({ classId, enrollmentId, selectedTerm 
     </header>
     <div className="class-review-actions">
       <span className="staff-tag">{reportStatusLabel[status]}</span>
-      <Link className={buttonVariants({ variant: "outline" })} prefetch={false}
-        href={reportCardsHref(term.id, classId, { enrollment: enrollmentId })}>Open report card</Link>
+      {(admin || report.hasIssuedCard) && <Link className={buttonVariants({ variant: "outline" })} prefetch={false}
+        href={reportCardsHref(term.id, classId, { enrollment: enrollmentId })}>Open report card</Link>}
       {canSend && <ActionButton invoke={submitReport.bind(null, term.id, classId, enrollmentId, version)}
         label="Send to admin" pendingLabel="Sending…" className={buttonVariants()} reviewVersion={version} />}
       {canApprove && <ActionButton invoke={approveReport.bind(null, term.id, classId, enrollmentId, version)}

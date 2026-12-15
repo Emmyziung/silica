@@ -6,7 +6,7 @@ import { listResponse, successResponse } from "../../../shared/http/api-response
 import { academicActor } from "../academic-context.js";
 import { academicIdSchema, archiveListSchema, emptyActionSchema } from "../academic.schema.js";
 import { enforceProtectedRate } from "../../auth/rate-limits/protected-rate-limit.js";
-import { listReportCardNotices, reportCardRecipientRole, resendReportCardNotice } from "../report-cards/report-card-notification.service.js";
+import { cancelReportCardNotice, listReportCardNotices, reportCardRecipientRole, resendReportCardNotice } from "../report-cards/report-card-notification.service.js";
 import { studentCreationSchema, studentUpdateSchema } from "./academic-student.schema.js";
 import { archiveStudentProfile, createStudentProfile, editStudentProfile, getStudentProfile, listStudentProfiles, previewStudentNumber } from "./academic-student.service.js";
 import { importStudents, studentImportSchema } from "./student-import.service.js";
@@ -74,6 +74,13 @@ export function createAcademicStudentRouter(): Router {
     await enforceProtectedRate(request, "REPORT_CARD_NOTICE");
     response.set("Cache-Control", "private, no-store");
     response.json(successResponse(await resendReportCardNotice(academicActor(request), studentId, enrollmentId, version, role)));
+  });
+  router.post("/students/:id/report-notifications/:enrollmentId/cancel", requireJsonContentType, async (request, response) => {
+    const studentId = academicIdSchema.parse(request.params.id);
+    const enrollmentId = academicIdSchema.parse(request.params.enrollmentId);
+    const { version, role } = z.strictObject({ version: z.number().int().min(1).max(2_147_483_647), role: reportCardRecipientRole }).parse(request.body);
+    await enforceProtectedRate(request, "REPORT_CARD_NOTICE");
+    response.json(successResponse(await cancelReportCardNotice(academicActor(request), studentId, enrollmentId, version, role)));
   });
   router.post("/students/:id/archive", requireJsonContentType, async (request, response) => {
     emptyActionSchema.parse(request.body);

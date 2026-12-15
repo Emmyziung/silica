@@ -153,5 +153,20 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("report card noti
       updated: true, portalUrl: expect.stringMatching(/\/student$/u),
     });
     expect((await statuses())[0].recipients[0]).toMatchObject({ role: "STUDENT", status: "DELIVERED" });
+
+    const cancel = statusPath + "/" + first.enrollmentId + "/cancel";
+    await admin("post", cancel).send({ role: "STUDENT", version: 2 }).expect(409);
+    await admin("put", cardPath + "/comments").send({ teacher: "Revised class teacher comment", principal: "" }).expect(200);
+    await issue();
+    expect((await statuses())[0].recipients[0]).toMatchObject({ role: "STUDENT", status: "QUEUED", canCancel: true });
+    await outsider("post", cancel).send({ role: "STUDENT", version: 3 }).expect(404);
+    await admin("post", cancel, false).send({ role: "STUDENT", version: 3 }).expect(403);
+    await admin("post", cancel).send({ role: "STUDENT", version: 3 }).expect(200, { data: { cancelled: true } });
+    expect((await statuses())[0].recipients[0]).toMatchObject({ role: "STUDENT", status: "CANCELLED", canCancel: false });
+    const cancelledId = (await storedNotices()).find(({ cardVersion }) => cardVersion === 3)?.outboxMessageId;
+    expect(cancelledId).toBeDefined();
+    await drainWorker();
+    expect(sent.some(({ outboxId }) => outboxId === cancelledId)).toBe(false);
+    expect((await admin("get", "/audit-events?action=academic.report_card_notification_cancelled").expect(200)).body.meta.total).toBe(1);
   }, 55_000);
 });

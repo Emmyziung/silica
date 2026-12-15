@@ -171,6 +171,20 @@ enum AcademicImportRowStatus {
   @@map("academic_import_row_status")
 }
 
+model AcademicSavedResultFilter {
+  schoolId String @map("school_id") @db.Uuid
+  id       String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId   String @map("user_id") @db.Uuid
+  name     String @db.VarChar(80)
+  filters  Json
+
+  user User @relation(fields: [schoolId, userId], references: [schoolId, id], onDelete: Cascade)
+
+  @@id([schoolId, id])
+  @@unique([schoolId, userId, name])
+  @@map("academic_saved_result_filters")
+}
+
 model AcademicImportJob {
   schoolId      String               @map("school_id") @db.Uuid
   id            String               @db.Uuid
@@ -827,6 +841,7 @@ model AcademicReportCardNotification {
   recipientUserId String @map("recipient_user_id") @db.Uuid
   attempt         Int
   outboxMessageId String @map("outbox_message_id") @db.Uuid
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(3)
 
   card AcademicReportCard @relation(fields: [schoolId, enrollmentId, cardVersion], references: [schoolId, enrollmentId, version], onDelete: Restrict, map: "academic_report_card_notification_card_fkey")
   recipient User @relation(fields: [schoolId, recipientUserId], references: [schoolId, id], onDelete: Restrict, map: "academic_report_card_notification_recipient_fkey")
@@ -943,6 +958,7 @@ model User {
   reportCardNotifications     AcademicReportCardNotification[]
 
   academicImportJobs AcademicImportJob[]
+  savedResultFilters AcademicSavedResultFilter[]
 
   @@index([schoolId, status])
   @@index([schoolId, normalizedEmail])

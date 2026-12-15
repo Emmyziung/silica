@@ -63,6 +63,7 @@ corepack pnpm db:migrate:test:deploy
 if [[ $# -eq 0 ]]; then
   set -- academic-result-workflow academic-result-lifecycle.integration academic-report.integration academic-audit.integration \
     academic-withdrawal.integration academic-rate-limit.integration academic-hardening.integration staff-onboarding.integration \
-    report-card.integration student-account.integration report-card-notification.integration billing.integration
+    report-card.integration student-account.integration report-card-notification.integration billing.integration \
+    academic-import.integration bulk-class-subjects.integration academic-operations.integration
 fi
 corepack pnpm --filter @school-saas/api test:integration "$@"
