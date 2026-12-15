@@ -5,9 +5,9 @@ import { cookies, headers } from "next/headers";
 import { isIP } from "node:net";
 import type { Page } from "../staff/staff-api";
 import type { PortalFailure } from "./portal-errors";
+import { publicAppOrigin } from "./public-app-origin";
 
 const defaultTemplate = "http://{schoolSlug}.localhost:3001";
-const publicDefault = "http://127.0.0.1:3001";
 const platformDefault = "https://silica-ops.test:3443";
 const slugPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 const authCookieNames = new Set(["silica.sid", "silica.csrf", "__Host-silica.sid", "__Host-silica.csrf"]);
@@ -33,7 +33,7 @@ function configurationError() {
 export async function portalRequest(scope: Scope = "school") {
   const request = await headers();
   const template = process.env.TENANT_APP_ORIGIN_TEMPLATE ?? defaultTemplate;
-  const fixedOrigin = scope === "public" ? process.env.PUBLIC_APP_ORIGIN ?? publicDefault :
+  const fixedOrigin = scope === "public" ? publicAppOrigin() :
     process.env.PLATFORM_APP_ORIGIN ?? platformDefault;
   const marker = "silica-tenant-placeholder";
   let site: URL;
