@@ -134,7 +134,7 @@ Already present: subject submission, class-teacher send, admin rejection of sele
 
 **Done when:** A school can purchase the intended entitlement, see its billing record, receive the correct credits exactly once, and recover safely from provider retries or failures.
 
-**Verification:** Local integration tests exercise the flow with a simulated provider. A hosted Paystack sandbox checkout remains pending account configuration. See [Billing and Paystack](README.md#billing-and-paystack).
+**Verification:** Paystack confirmed a ₦2,700 hosted sandbox payment, and Silica recorded one grant of three credits in a disposable school database. In a separate browser run using that confirmed payment, invoice and receipt downloads, signed event replay, tenant isolation, student allocation, and operator verification all passed. Configure a public HTTPS webhook and complete the live setup before taking real payments. See [Billing and Paystack](README.md#billing-and-paystack).
 
 ---
 

@@ -328,6 +328,7 @@ The first purchase binds the database to its payment mode so simulated payments
 and live collections cannot share a ledger.
 
 Start the API and web app as above, then start the billing worker in another terminal.
+Restart the API if it was already running when you added the key.
 
 ```sh
 nvm use
