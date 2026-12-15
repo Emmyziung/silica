@@ -8,8 +8,18 @@ import { academicAssignmentListSchema, classTeacherSchema, replacementStaffSchem
 import { createClassTeacher, createSubjectOffering, listSubjectOfferings, listTeachingAssignments, replaceTeachingAssignment } from "./academic-assignment.service.js";
 import { assignTeacherSubjects, classSubjectsSchema, configureClassSubjects, teacherSubjectsSchema } from "./class-subjects.service.js";
 
+import { applyBulkClassSubjects, applyBulkClassSubjectsSchema, bulkClassSubjectsSchema, previewBulkClassSubjects } from "./bulk-class-subjects.service.js";
+
 export function createAcademicAssignmentRouter(): Router {
   const router = Router();
+  router.post("/terms/:termId/bulk-class-subjects/preview", requireJsonContentType, async (request, response) => {
+    response.json(successResponse(await previewBulkClassSubjects(academicActor(request), academicIdSchema.parse(request.params.termId),
+      bulkClassSubjectsSchema.parse(request.body))));
+  });
+  router.post("/terms/:termId/bulk-class-subjects", requireJsonContentType, async (request, response) => {
+    response.json(successResponse(await applyBulkClassSubjects(academicActor(request), academicIdSchema.parse(request.params.termId),
+      applyBulkClassSubjectsSchema.parse(request.body))));
+  });
   router.put("/terms/:termId/classes/:classId/subjects", requireJsonContentType, async (request, response) => {
     const subjects = await configureClassSubjects(academicActor(request), academicIdSchema.parse(request.params.termId),
       academicIdSchema.parse(request.params.classId), classSubjectsSchema.parse(request.body));

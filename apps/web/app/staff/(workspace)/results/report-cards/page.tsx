@@ -109,10 +109,11 @@ async function StudentWorkspace({ term, classId, enrollment }: { term: string; c
       <ul className="staff-list">{versions.map(({ version, issuedAt }, index) => <li className="staff-list-row" key={version}>
         <span>Version {version}{index === 0 && " · Current"}</span>
         <Link prefetch={false} className="staff-button staff-button-secondary" aria-label={"Open version " + version}
-          href={reportCardsHref(term, classId, { enrollment, version: String(version) })}>View print layout</Link>
+          href={reportCardsHref(term, classId, { enrollment, version: String(version) })}>View issued report</Link>
         <time dateTime={issuedAt}>{issuedAt.slice(0, 10)}</time>
       </li>)}</ul>
     </section>}
+    {!candidate && versions.length === 0 && <Notice>The school has yet to issue a report card for this student.</Notice>}
     {candidate && <>
       <details className="staff-panel staff-stack">
         <summary>Comments for the next version</summary>

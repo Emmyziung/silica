@@ -5,6 +5,7 @@ import { termPath } from "../staff-api";
 import type { Classroom, ClassSubject, Enrollment, StaffProfile, Subject, TeachingAssignment } from "../staff-api";
 import { StaffIcon } from "../staff-icon";
 import { Notice } from "../staff-ui";
+import { BulkClassSubjects } from "./bulk-class-subjects";
 import { CreateClassButton } from "./create-class-button";
 
 export async function StaffClasses() {
@@ -41,6 +42,7 @@ export async function StaffClasses() {
       <div><h1>Classes</h1><p>{term ? `${term.name} · Class setup and results` : "Set up classes for your school"}</p></div>
       <p className="class-directory-count"><StaffIcon name="classes" />{classes.length} {classes.length === 1 ? "class" : "classes"}</p>
     </header>
+    {term && classes.length > 0 && subjects.length > 0 && <BulkClassSubjects termId={term.id} classes={classes} subjects={subjects} />}
     <ul className="class-grid" aria-label="Classes">
       {classes.map((classroom, index) => <li key={classroom.id}>
         <ClassCard classroom={classroom} tone={index % 5} studentCount={term ? counts.get(classroom.id) ?? 0 : null}

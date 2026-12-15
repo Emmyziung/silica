@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { buttonVariants } from "../../../components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../../components/ui/table";
+import { reportCardsHref } from "../../report-cards/card-api";
 import { read } from "../../server/express";
 import { approveReport, rejectReport, submitReport } from "../../server/report-actions";
 import { pageData } from "../../server/session";
@@ -31,6 +32,8 @@ export async function ClassStudentResults({ classId, enrollmentId, selectedTerm 
     </header>
     <div className="class-review-actions">
       <span className="staff-tag">{reportStatusLabel[status]}</span>
+      <Link className={buttonVariants({ variant: "outline" })} prefetch={false}
+        href={reportCardsHref(term.id, classId, { enrollment: enrollmentId })}>Open report card</Link>
       {canSend && <ActionButton invoke={submitReport.bind(null, term.id, classId, enrollmentId, version)}
         label="Send to admin" pendingLabel="Sending…" className={buttonVariants()} reviewVersion={version} />}
       {canApprove && <ActionButton invoke={approveReport.bind(null, term.id, classId, enrollmentId, version)}
