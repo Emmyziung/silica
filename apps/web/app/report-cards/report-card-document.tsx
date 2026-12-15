@@ -4,6 +4,7 @@ import type { CardSnapshot, IssuedCard } from "./card-api";
 import styles from "./report-card.module.css";
 
 const marks = new Intl.NumberFormat("en-NG", { maximumFractionDigits: 2 });
+const assessmentsPerPrintTable = 5;
 
 function assessmentColumns(subjects: CardSnapshot["subjects"]) {
   const columns = new Map<string, { key: string; label: string; order: number }>();
@@ -27,6 +28,40 @@ function assessmentColumns(subjects: CardSnapshot["subjects"]) {
   return { columns: [...columns.values()].sort((a, b) => a.order - b.order), rows };
 }
 
+function MarksTable({ columns, rows, schemeNumbers, sectionLabel }: ReturnType<typeof assessmentColumns> & {
+  schemeNumbers: Map<string, number>; sectionLabel?: string;
+}) {
+  return <table className={styles.marks} aria-label={sectionLabel ?? "Published subject marks"}>
+    <colgroup className={styles.subjectColumn} />
+    {columns.map(({ key }) => <colgroup key={key} span={2} />)}
+    {sectionLabel ? <colgroup><col className={styles.printTotalColumn} /><col className={styles.printGradeColumn} /></colgroup> : <colgroup span={2} />}
+    <thead>
+      {sectionLabel && <tr><th className={styles.printHeading} colSpan={columns.length * 2 + 3}>{sectionLabel}</th></tr>}
+      <tr>
+        <th className={styles.subjectCell} scope="col" rowSpan={2}>Subject</th>
+        {columns.map(({ key, label }) => <th key={key} scope="colgroup" colSpan={2}>{label}</th>)}
+        <th scope="col" rowSpan={2}>Total / 100</th>
+        <th scope="col" rowSpan={2}>Grade</th>
+      </tr>
+      <tr>{columns.map(({ key }) => <Fragment key={key}>
+        <th scope="col">Score</th><th scope="col">Obtainable</th>
+      </Fragment>)}</tr>
+    </thead>
+    <tbody>{rows.map(({ subject: { resultId, name, grade, totalHundredths, grading }, assessments }) => <tr key={resultId}>
+      <th className={styles.subjectCell} scope="row">{name}</th>
+      {columns.map(({ key }) => {
+        const component = assessments.get(key);
+        return <Fragment key={key}>
+          <td>{component?.score == null ? "—" : marks.format(component.score)}</td>
+          <td>{component ? marks.format(component.maximum) : "—"}</td>
+        </Fragment>;
+      })}
+      <td className={styles.total}>{marks.format(totalHundredths / 100)}</td>
+      <td>{grade}{schemeNumbers.size > 1 && <sup aria-label={grading.name}>{schemeNumbers.get(grading.id)}</sup>}</td>
+    </tr>)}</tbody>
+  </table>;
+}
+
 export function ReportCardDocument({ snapshot, issue, logo }: {
   snapshot: CardSnapshot; issue?: Pick<IssuedCard, "issuedAt" | "version">; logo?: string | undefined;
 }) {
@@ -34,6 +69,7 @@ export function ReportCardDocument({ snapshot, issue, logo }: {
   const schemes = [...new Map(subjects.map(({ grading }) => [grading.id, grading])).values()];
   const schemeNumbers = new Map(schemes.map(({ id }, index) => [id, index + 1]));
   const { columns, rows } = assessmentColumns(subjects);
+  const splitForPrint = columns.length > assessmentsPerPrintTable;
   const issuedDate = issue && new Intl.DateTimeFormat("en-NG", { dateStyle: "long", timeZone: school.timezone }).format(new Date(issue.issuedAt));
   return <article className={styles.document} aria-label={"Report card for " + studentName(student)} data-report-card
     data-wide-marks={columns.length > 4 || undefined}>
@@ -56,36 +92,18 @@ export function ReportCardDocument({ snapshot, issue, logo }: {
       <div><dt>Session</dt><dd>{session}</dd></div>
       <div><dt>Term</dt><dd>{term}</dd></div>
     </dl>
-    <div className={styles.marksScroll} role="region" aria-label="Subject marks table" tabIndex={0}>
-      <table className={styles.marks} aria-label="Published subject marks">
-        <colgroup className={styles.subjectColumn} />
-        {columns.map(({ key }) => <colgroup key={key} span={2} />)}
-        <colgroup span={2} />
-        <thead>
-          <tr>
-            <th className={styles.subjectCell} scope="col" rowSpan={2}>Subject</th>
-            {columns.map(({ key, label }) => <th key={key} scope="colgroup" colSpan={2}>{label}</th>)}
-            <th scope="col" rowSpan={2}>Total / 100</th>
-            <th scope="col" rowSpan={2}>Grade</th>
-          </tr>
-          <tr>{columns.map(({ key }) => <Fragment key={key}>
-            <th scope="col">Score</th><th scope="col">Obtainable</th>
-          </Fragment>)}</tr>
-        </thead>
-        <tbody>{rows.map(({ subject: { resultId, name, grade, totalHundredths, grading }, assessments }) => <tr key={resultId}>
-          <th className={styles.subjectCell} scope="row">{name}</th>
-          {columns.map(({ key }) => {
-            const component = assessments.get(key);
-            return <Fragment key={key}>
-              <td>{component?.score == null ? "—" : marks.format(component.score)}</td>
-              <td>{component ? marks.format(component.maximum) : "—"}</td>
-            </Fragment>;
-          })}
-          <td className={styles.total}>{marks.format(totalHundredths / 100)}</td>
-          <td>{grade}{schemes.length > 1 && <sup aria-label={grading.name}>{schemeNumbers.get(grading.id)}</sup>}</td>
-        </tr>)}</tbody>
-      </table>
+    <div className={splitForPrint ? `${styles.marksScroll} ${styles.screenMarks}` : styles.marksScroll}
+      role="region" aria-label="Subject marks table" tabIndex={0}>
+      <MarksTable columns={columns} rows={rows} schemeNumbers={schemeNumbers} />
     </div>
+    {splitForPrint && <div className={styles.printMarks}>
+      {Array.from({ length: Math.ceil(columns.length / assessmentsPerPrintTable) }, (_, index) => {
+        const start = index * assessmentsPerPrintTable;
+        const end = Math.min(start + assessmentsPerPrintTable, columns.length);
+        return <MarksTable key={start} columns={columns.slice(start, end)} rows={rows} schemeNumbers={schemeNumbers}
+          sectionLabel={`Assessment columns ${start + 1}–${end} of ${columns.length}`} />;
+      })}
+    </div>}
     <dl className={styles.summary}>
       <div><dt>Overall average</dt><dd>{marks.format(averageHundredths / 100)}%</dd></div>
       {position && <div><dt>Class position</dt><dd>{position.rank} of {position.size}</dd></div>}

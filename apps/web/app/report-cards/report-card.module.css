@@ -31,10 +31,11 @@
 .identity dt, .summary dt, .comments dt { color: var(--card-subtle); font-size: 0.8rem; }
 .identity dd, .summary dd { font-weight: 700; }
 .marksScroll { min-width: 0; max-width: 100%; overflow-x: auto; }
+.printMarks { display: none; }
 .marks { border-collapse: collapse; width: 100%; text-align: center; font-variant-numeric: tabular-nums; }
 .marks th, .marks td { border: 1px solid var(--card-rule); padding: 0.35rem 0.5rem; vertical-align: middle; white-space: nowrap; }
 .marks thead { background: var(--card-wash); }
-.marks thead tr + tr { font-size: 0.76rem; }
+.marks thead tr:last-child { font-size: 0.76rem; }
 .subjectColumn { width: 24%; }
 .subjectCell { text-align: left; }
 .marks sup { color: var(--card-subtle); padding-left: 0.15em; }
@@ -74,4 +75,14 @@
   .marks tbody tr { break-inside: avoid; }
   .marks th, .marks td { padding-inline: 0.3rem; }
   .marks th { white-space: normal; }
+  .screenMarks { display: none; }
+  .printMarks { display: block; }
+  .printMarks .marks { table-layout: fixed; margin-bottom: 0.7rem; }
+  .printMarks .printHeading { text-align: left; }
+  .printMarks .marks th, .printMarks .marks td { padding-inline: 0.22rem; }
+  .printMarks .marks thead tr:last-child { font-size: 8pt; }
+  .printMarks .marks td:last-child { white-space: normal; }
+  .printMarks .subjectColumn { width: 20%; }
+  .printTotalColumn { width: 9%; }
+  .printGradeColumn { width: 12%; }
 }
