@@ -11,6 +11,12 @@ export const tenantScopedTables = [
   "academic_guardian_links",
   "academic_offering_exclusions",
   "academic_offering_grading",
+  "academic_report_card_batches",
+  "academic_report_card_cohorts",
+  "academic_report_card_comments",
+  "academic_report_card_logos",
+  "academic_report_card_settings",
+  "academic_report_cards",
   "academic_report_reviews",
   "academic_result_corrections",
   "academic_result_publications",
@@ -30,6 +36,7 @@ export const tenantScopedTables = [
   "passkey_credentials",
   "rate_limit_buckets",
   "recovery_codes",
+  "school_application_rejections",
   "security_events",
   "sessions",
   "totp_credentials",
@@ -95,11 +102,15 @@ async function verifyRuntimeRole(client: RuntimeClient, expected: RuntimeRole): 
           AND NOT pg_catalog.has_table_privilege('public.schools', 'DELETE, TRUNCATE')
           AND NOT pg_catalog.has_table_privilege('public.email_outbox_messages', 'UPDATE, DELETE, TRUNCATE')
           AND NOT pg_catalog.has_table_privilege('public.email_webhook_events', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+          AND NOT pg_catalog.has_any_column_privilege('public.school_application_rejections', 'SELECT, INSERT, UPDATE')
+          AND NOT pg_catalog.has_table_privilege('public.school_application_rejections', 'DELETE, TRUNCATE')
         ELSE
           pg_catalog.has_table_privilege('public.email_outbox_messages', 'UPDATE')
           AND pg_catalog.has_table_privilege('public.email_webhook_events', 'INSERT')
           AND NOT pg_catalog.has_any_column_privilege('public.academic_results', 'SELECT, INSERT, UPDATE')
           AND NOT pg_catalog.has_any_column_privilege('public.academic_result_publications', 'SELECT, INSERT')
+          AND NOT pg_catalog.has_column_privilege('public.academic_credit_activations', 'student_id', 'SELECT')
+          AND NOT pg_catalog.has_table_privilege('public.school_application_rejections', 'DELETE, TRUNCATE')
         END
         AND (
           SELECT count(*) = ${tenantScopedTables.length}
