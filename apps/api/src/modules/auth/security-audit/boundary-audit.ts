@@ -14,6 +14,7 @@ const auditEvents = {
   authorization_denied: "authorization.denied",
   postmark_authentication_rejected: "email.webhook_rejected",
   postmark_payload_rejected: "email.webhook_rejected",
+  paystack_signature_rejected: "billing.webhook_rejected",
 } as const;
 
 const AUDIT_WINDOW_MS = 60_000;

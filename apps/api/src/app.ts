@@ -19,6 +19,9 @@ import { createActiveAcademicTermRouter } from "./modules/academic/periods/acade
 import { createAcademicResultRouter } from "./modules/academic/results/academic-result.routes.js";
 import { createAcademicReportCardRouter } from "./modules/academic/report-cards/report-card.routes.js";
 import { createGuardianRouter } from "./modules/academic/students/academic-guardian.routes.js";
+import { billingConfiguration, type BillingConfiguration } from "./modules/billing/billing-config.js";
+import { createOperatorBillingRouter, createSchoolBillingRouter } from "./modules/billing/billing.routes.js";
+import { createPaystackWebhookRouter } from "./modules/billing/billing-webhooks.js";
 import { createPostmarkWebhookRouter } from "./modules/email/postmark-webhook.routes.js";
 import { createCsrfTokenController } from "./modules/auth/csrf/csrf.controller.js";
 import { createCredentialRouter } from "./modules/auth/credentials/credential.routes.js";
@@ -66,6 +69,7 @@ interface AppOptions {
   allowDevelopmentTenantHeader?: boolean;
   authRateLimiter?: Pick<RateLimitService, "check">;
   boundaryAudit?: BoundaryAuditor;
+  billing?: BillingConfiguration | null;
   platformAuthentication?: RequestHandler;
   schoolRepository?: SchoolRepository;
   tenantBaseDomain?: string;
@@ -77,6 +81,7 @@ export function createApp(options: AppOptions = {}): Express {
   const app = express();
   const isTrustedProxy = createProxyTrust(options.trustedProxyIps ?? env.TRUSTED_PROXY_IPS);
   const boundaryAudit = options.boundaryAudit ?? boundaryAuditService;
+  const billing = options.billing === undefined ? billingConfiguration() : options.billing;
   const tenantHost = {
     allowDevelopmentHeader: env.NODE_ENV !== "production" &&
       (options.allowDevelopmentTenantHeader ?? env.NODE_ENV === "development"),
@@ -117,6 +122,7 @@ export function createApp(options: AppOptions = {}): Express {
   app.use(
     "/api/v1/webhooks",
     createPostmarkWebhookRouter(undefined, boundaryAudit),
+    createPaystackWebhookRouter(billing, boundaryAudit),
     notFoundHandler,
   );
   app.use(express.json({ limit: "100kb", strict: true }));
@@ -162,6 +168,7 @@ export function createApp(options: AppOptions = {}): Express {
     createPlatformSchoolRouter(platformAuthentication),
     createSchoolSuspensionRouter(platformCsrfOrigin, platformAuthentication),
     createPlatformAcademicCreditRouter(platformAuthentication),
+    createOperatorBillingRouter(platformAuthentication, billing),
     notFoundHandler,
   );
   app.get("/api/v1/tenant/availability", createTenantAvailability(tenantHost, (slug) => schoolRepository.availabilityBySlug(slug)));
@@ -204,6 +211,7 @@ export function createApp(options: AppOptions = {}): Express {
     createAcademicResultRouter(tenantAuthentication),
     createAcademicReportCardRouter(tenantAuthentication),
     createActiveAcademicTermRouter(tenantAuthentication),
+    createSchoolBillingRouter(tenantAuthentication, billing),
     createAcademicRouter(tenantAuthentication),
     createSchoolRouter(tenantAuthentication),
   );

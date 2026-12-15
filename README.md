@@ -319,6 +319,54 @@ decision emails. The Postmark template aliases for the new messages are
 and `school-reopening-decision` (`schoolName`, `reopened`). Render applicant-facing
 reasons as escaped text and show the review button only when `reopenUrl` exists.
 
+### Billing and Paystack
+
+Run migrations before using Billing. For local checkout, set
+`PAYSTACK_SECRET_KEY` to your Paystack test key in the existing untracked
+`apps/api/.env`. Use a development database containing only test school data.
+The first purchase binds the database to its payment mode so simulated payments
+and live collections cannot share a ledger.
+
+Start the API and web app as above, then start the billing worker in another terminal.
+
+```sh
+nvm use
+pnpm db:migrate:deploy
+pnpm worker:billing
+```
+
+Sign in as a school admin and open **Manage credits → Buy credits and view
+billing**. A credit costs ₦900. After checkout, **Check payment** can verify the
+purchase immediately. The worker also reconciles pending references without a
+browser session. The resulting credits go into the school balance. Allocate
+them to students in the active term from **Manage credits**.
+
+Paystack requires a public HTTPS endpoint to deliver test webhooks. Expose only
+`POST /api/v1/webhooks/paystack` through an HTTPS forwarding service and
+register that URL in the Paystack test dashboard. If you configure Paystack
+webhook signing secrets, set `PAYSTACK_WEBHOOK_SECRETS` to the active secret and
+any overlapping secret, separated by commas. Use the signed-event integration
+test to exercise this endpoint without exposing a local port.
+
+The operator portal has **Billing reconciliation** for payment status, recovery,
+and manual refund review. Use that screen to recover a verified payment before
+making a separate grant. Hold an undelivered payment for refund review only
+after deciding its credits cannot be delivered. Issue any approved exception in
+Paystack's dashboard. Silica records provider reports and preserves existing
+allocations and results. A missing provider event can be resent from Paystack.
+
+For live deployment, use a separate production database and verified live key.
+Set `BILLING_SELLER_NAME`, `BILLING_SELLER_ADDRESS`, and the approved
+`BILLING_TAX_RATE_BPS` in basis points. Enter zero explicitly when that is the
+confirmed rate. Set `BILLING_SELLER_TAX_ID` when collecting tax. The ₦900
+amount includes any configured tax. Supervise the
+compiled worker at `node apps/api/dist/workers/billing.js`. Set
+`PAYSTACK_CHECKOUT_PAUSED=true` to pause new purchases while the worker
+continues checking existing payments. The operator page shows Silica's verified
+collections, and the Paystack dashboard shows the account's actual usage of its
+₦8 million Starter collection cap. Set `PAYSTACK_STARTER_ACCOUNT=false`
+after upgrading the account in Paystack.
+
 ## Run the browser workflow
 
 ```sh

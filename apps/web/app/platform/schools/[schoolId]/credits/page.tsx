@@ -32,6 +32,7 @@ export default async function OperatorSchoolCredits({ params, searchParams }: {
     <Link href={`/platform/${path}`}>← {school.name}</Link>
     <section className="staff-panel staff-stack">
       <h1>Credits for {school.name}</h1>
+      <Link href={`/platform/billing?${new URLSearchParams({ schoolId })}`}>View school payments</Link>
         <form action={`/platform/${path}/credits`} className="staff-actions">
           <label>Grant reference<input name="reference" defaultValue={reference} maxLength={128} /></label>
           <button className="staff-button staff-button-secondary">View ledger</button>

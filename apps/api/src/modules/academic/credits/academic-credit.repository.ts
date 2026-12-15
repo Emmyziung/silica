@@ -24,8 +24,10 @@ export class AcademicCreditRepository {
     });
   }
 
-  recordGrant(input: AcademicCreditGrantInput) {
-    return this.db.academicCreditGrant.create({ data: { ...input, schoolId: this.schoolId, termId: this.termId }, select: grantFields });
+  recordGrant({ paymentReference, quantity }: AcademicCreditGrantInput) {
+    return this.db.academicCreditGrant.create({
+      data: { paymentReference, quantity, schoolId: this.schoolId, termId: this.termId }, select: grantFields,
+    });
   }
 
   async balance() {

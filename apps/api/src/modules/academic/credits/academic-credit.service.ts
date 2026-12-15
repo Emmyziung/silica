@@ -36,7 +36,7 @@ export async function recordAcademicCreditGrant(
       const grant = await repository.recordGrant(input);
       await auditAcademicAction(db, { schoolId, userId: context.userId, sessionId: context.sessionId,
         ...(requestId ? { requestId } : {}) }, "academic.credit_granted", "CREDIT_GRANT", grant.id,
-        { termId, before: null, after: { quantity: grant.quantity } });
+        { termId, before: null, after: { quantity: grant.quantity }, ...(input.reason ? { reason: input.reason } : {}) });
       return { grant, created: true };
     });
   } catch (error: unknown) {

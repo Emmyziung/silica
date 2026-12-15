@@ -24,7 +24,8 @@ export default async function PlatformHome({ searchParams }: {
   const href = (selected: string, nextPage = 1) => `/platform?${new URLSearchParams({ view: selected, search, page: String(nextPage) })}`;
   return <div className="staff-stack">
     <header className="staff-page-heading"><h1>Platform operations</h1>
-      <form action={operatorSignOut}><button className="staff-button staff-button-secondary">Sign out</button></form>
+      <div className="staff-actions"><Link href="/platform/billing">Billing reconciliation</Link>
+        <form action={operatorSignOut}><button className="staff-button staff-button-secondary">Sign out</button></form></div>
     </header>
     <section className="staff-panel staff-stack" aria-label="School queue">
       <form action="/platform" className="staff-actions">

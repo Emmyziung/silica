@@ -169,6 +169,7 @@ model School {
   academicGradingSchemes    AcademicGradingScheme[]
   academicTermGrading      AcademicTermGrading[]
   academicCreditGrants     AcademicCreditGrant[]
+  billingOrders            BillingOrder[]
   academicCreditActivations AcademicCreditActivation[]
   academicReviewPolicy     AcademicReviewPolicy?
   reportCardSettings       AcademicReportCardSettings?
@@ -496,6 +497,102 @@ model AcademicCreditGrant {
 
   @@index([schoolId, termId])
   @@map("academic_credit_grants")
+}
+
+enum BillingAttemptStatus {
+  INITIALIZING
+  PENDING
+  FAILED
+  SUCCEEDED
+  REVIEW
+  REVERSED
+
+  @@map("billing_attempt_status")
+}
+
+model BillingEnvironment {
+  singleton Boolean        @id @default(true)
+  mode      String         @unique @db.VarChar(4)
+  orders    BillingOrder[]
+
+  @@map("billing_environment")
+}
+
+model BillingOrder {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId         String    @map("school_id") @db.Uuid
+  intentId         String    @map("intent_id") @db.Uuid
+  mode             String    @db.VarChar(4)
+  schoolName       String    @map("school_name") @db.VarChar(160)
+  sellerName       String    @map("seller_name") @db.VarChar(160)
+  sellerAddress    String?   @map("seller_address") @db.VarChar(300)
+  sellerTaxId      String?   @map("seller_tax_id") @db.VarChar(64)
+  quantity         Int
+  currency         String    @default("NGN") @db.Char(3)
+  unitPriceKobo    Int       @map("unit_price_kobo")
+  totalKobo        Int       @map("total_kobo")
+  taxRateBps       Int       @map("tax_rate_bps")
+  taxKobo          Int       @map("tax_kobo")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  creditedAt       DateTime? @map("credited_at") @db.Timestamptz(3)
+  creditedReference String?  @unique @map("credited_reference") @db.VarChar(80)
+
+  school   School           @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+  environment BillingEnvironment @relation(fields: [mode], references: [mode], onDelete: Restrict)
+  attempts BillingAttempt[]
+
+  @@unique([schoolId, id, mode])
+  @@unique([schoolId, intentId, mode])
+  @@index([schoolId, mode, createdAt, id])
+  @@map("billing_orders")
+}
+
+model BillingAttempt {
+  reference        String               @id @db.VarChar(80)
+  orderId          String               @map("order_id") @db.Uuid
+  schoolId         String               @map("school_id") @db.Uuid
+  mode             String               @db.VarChar(4)
+  number           Int
+  status           BillingAttemptStatus @default(INITIALIZING)
+  checkoutUrl      String?              @map("checkout_url") @db.VarChar(320)
+  amountReceived   Int?                 @map("amount_received")
+  receivedCurrency String?              @map("received_currency") @db.Char(3)
+  paidAt           DateTime?            @map("paid_at") @db.Timestamptz(3)
+  reviewReason     String?              @map("review_reason") @db.VarChar(40)
+  disputeStatus    String?              @map("dispute_status") @db.VarChar(16)
+  refundStatus     String?              @map("refund_status") @db.VarChar(20)
+  refundReportedAt DateTime?            @map("refund_reported_at") @db.Timestamptz(3)
+  refundedKobo     Int?                 @map("refunded_kobo")
+  decision         String?              @db.VarChar(24)
+  decisionReason   String?              @map("decision_reason") @db.VarChar(1000)
+  nextCheckAt      DateTime?            @map("next_check_at") @db.Timestamptz(3)
+  createdAt        DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order  BillingOrder          @relation(fields: [schoolId, orderId, mode], references: [schoolId, id, mode], onDelete: Restrict)
+  events BillingWebhookEvent[]
+
+  @@unique([orderId, number])
+  @@index([mode, nextCheckAt])
+  @@index([mode, updatedAt, reference])
+  @@index([schoolId, updatedAt])
+  @@map("billing_attempts")
+}
+
+model BillingWebhookEvent {
+  id           String    @id @db.VarChar(64)
+  reference    String    @db.VarChar(80)
+  kind         String    @db.VarChar(32)
+  amount       Int?
+  occurredAt   DateTime  @map("occurred_at") @db.Timestamptz(3)
+  nextRunAt    DateTime  @default(now()) @map("next_run_at") @db.Timestamptz(3)
+  processedAt  DateTime? @map("processed_at") @db.Timestamptz(3)
+  attempts     Int       @default(0)
+
+  payment BillingAttempt @relation(fields: [reference], references: [reference], onDelete: Restrict)
+
+  @@index([processedAt, nextRunAt])
+  @@map("billing_webhook_events")
 }
 
 model AcademicCreditActivation {

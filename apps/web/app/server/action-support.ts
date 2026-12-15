@@ -45,3 +45,17 @@ export async function authorized<T>(portal: Portal, access: "admin" | "portal", 
     api?.commitCookies();
   }
 }
+
+export async function authorizedOperator<T>(operation: (api: ActionConnection) => Promise<T>): Promise<ActionResult<T>> {
+  let api: ActionConnection | undefined;
+  try {
+    api = await actionConnection("platform");
+    const identity = await api.get<Identity>("auth/me");
+    if (identity.role !== "PLATFORM_ADMIN" || identity.schoolId !== null) throw new PortalError(403, "FORBIDDEN", "Operator access is required.");
+    return { ok: true, data: await operation(api) };
+  } catch (error) {
+    return failure(error);
+  } finally {
+    api?.commitCookies();
+  }
+}

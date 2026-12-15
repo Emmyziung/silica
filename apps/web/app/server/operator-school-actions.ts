@@ -1,22 +1,6 @@
 "use server";
 
-import { failure, field, invalid, uuid } from "./action-support";
-import { actionConnection, PortalError, type ActionConnection } from "./express";
-import type { ActionResult } from "./portal-errors";
-
-async function authorizedOperator<T>(operation: (api: ActionConnection) => Promise<T>): Promise<ActionResult<T>> {
-  let api: ActionConnection | undefined;
-  try {
-    api = await actionConnection("platform");
-    const identity = await api.get<{ role: string; schoolId: string | null }>("auth/me");
-    if (identity.role !== "PLATFORM_ADMIN" || identity.schoolId !== null) throw new PortalError(403, "FORBIDDEN", "Operator access is required.");
-    return { ok: true, data: await operation(api) };
-  } catch (error) {
-    return failure(error);
-  } finally {
-    api?.commitCookies();
-  }
-}
+import { authorizedOperator, field, invalid, uuid } from "./action-support";
 
 type SchoolAction = "approve" | "reject" | "reopen" | "close-request" | "suspend" | "reactivate";
 
@@ -74,6 +58,7 @@ export async function recordOperatorCreditGrant(schoolId: string, fields: FormDa
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) invalid("Enter a whole credit quantity from 1 to 1,000,000.");
     await api.write(`schools/${uuid(schoolId)}/credit-grants`, "POST", {
       quantity, paymentReference: field(fields.get("reference"), 128, "Grant reference").trim(),
+      reason: field(fields.get("reason"), 1000, "Reason").trim(),
     });
   });
 }

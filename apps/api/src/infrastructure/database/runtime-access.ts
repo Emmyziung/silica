@@ -32,6 +32,8 @@ export const tenantScopedTables = [
   "academic_terms",
   "authentication_challenges",
   "authentication_flows",
+  "billing_attempts",
+  "billing_orders",
   "email_outbox_messages",
   "passkey_credentials",
   "rate_limit_buckets",
@@ -97,11 +99,16 @@ async function verifyRuntimeRole(client: RuntimeClient, expected: RuntimeRole): 
         AND NOT pg_catalog.has_table_privilege('public.academic_result_publications', 'DELETE, TRUNCATE')
         AND NOT pg_catalog.has_any_column_privilege('public.academic_offering_grading', 'UPDATE')
         AND NOT pg_catalog.has_table_privilege('public.academic_offering_grading', 'DELETE, TRUNCATE')
+        AND NOT pg_catalog.has_any_column_privilege('public.billing_environment', 'UPDATE')
+        AND NOT pg_catalog.has_table_privilege('public.billing_environment', 'DELETE, TRUNCATE')
         AND CASE WHEN ${expected === "tenant"}::boolean THEN
           NOT pg_catalog.has_any_column_privilege('public.schools', 'INSERT, UPDATE')
           AND NOT pg_catalog.has_table_privilege('public.schools', 'DELETE, TRUNCATE')
           AND NOT pg_catalog.has_table_privilege('public.email_outbox_messages', 'UPDATE, DELETE, TRUNCATE')
           AND NOT pg_catalog.has_table_privilege('public.email_webhook_events', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+          AND NOT pg_catalog.has_any_column_privilege('public.billing_orders', 'UPDATE')
+          AND NOT pg_catalog.has_table_privilege('public.billing_attempts', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+          AND NOT pg_catalog.has_table_privilege('public.billing_webhook_events', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
           AND NOT pg_catalog.has_any_column_privilege('public.school_application_rejections', 'SELECT, INSERT, UPDATE')
           AND NOT pg_catalog.has_table_privilege('public.school_application_rejections', 'DELETE, TRUNCATE')
         ELSE
@@ -109,6 +116,7 @@ async function verifyRuntimeRole(client: RuntimeClient, expected: RuntimeRole): 
           AND pg_catalog.has_table_privilege('public.email_webhook_events', 'INSERT')
           AND NOT pg_catalog.has_any_column_privilege('public.academic_results', 'SELECT, INSERT, UPDATE')
           AND NOT pg_catalog.has_any_column_privilege('public.academic_result_publications', 'SELECT, INSERT')
+          AND NOT pg_catalog.has_any_column_privilege('public.billing_orders', 'INSERT')
           AND NOT pg_catalog.has_column_privilege('public.academic_credit_activations', 'student_id', 'SELECT')
           AND NOT pg_catalog.has_table_privilege('public.school_application_rejections', 'DELETE, TRUNCATE')
         END

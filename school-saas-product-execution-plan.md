@@ -122,18 +122,19 @@ Already present: subject submission, class-teacher send, admin rejection of sele
 
 **Goal:** Replace manual credit grants with an auditable commercial workflow while retaining a controlled operator fallback.
 
-- [ ] Confirm the commercial model: per-student term credits, subscription, or a documented combination.
-- [ ] Define products, prices, currencies, tax treatment, refund rules, and credit expiry behavior.
-- [ ] Select a payment provider behind a provider interface.
-- [ ] Add payment initiation and a safe return/status experience.
-- [ ] Verify signed webhooks and make payment processing idempotent.
-- [ ] Convert successful payments into automatic term credit grants transactionally.
-- [ ] Add invoices/receipts and school billing history.
-- [ ] Add failed, pending, duplicate, reversed, refunded, and disputed payment handling.
-- [ ] Add platform reconciliation and manual adjustment controls with audit events.
-- [ ] Keep payment data out of application logs and avoid storing card details.
+- [x] Set the price at ₦900 per school credit through Paystack hosted checkout. Purchase and balance are school-wide. Each allocated credit covers one student for one term.
+- [x] Carry unallocated credits across terms. Warn when the school balance cannot cover all currently unallocated students. Keep enrollment open and require a term allocation for marks.
+- [x] Start hosted checkout and show the verified payment status after return.
+- [x] Verify signed webhooks and process payment retries idempotently.
+- [x] Convert verified payments into school credit grants exactly once. Provide operator recovery through payment verification.
+- [x] Provide school billing history with printable and downloadable invoices and receipts.
+- [x] Track failed, pending, duplicate, reversed, refunded, and disputed payments. An operator reviews refunds only for verified funds that cannot be fulfilled after recovery.
+- [x] Provide audited platform reconciliation and manual credit grants. Record provider reversals without changing the school credit balance.
+- [x] Keep payment data out of application logs and collect card details through Paystack.
 
 **Done when:** A school can purchase the intended entitlement, see its billing record, receive the correct credits exactly once, and recover safely from provider retries or failures.
+
+**Verification:** Local integration tests exercise the flow with a simulated provider. A hosted Paystack sandbox checkout remains pending account configuration. See [Billing and Paystack](README.md#billing-and-paystack).
 
 ---
 

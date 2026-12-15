@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { env } from "../../../config/env.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
+import { managementDatabase } from "../../../infrastructure/database/client.js";
 import { disconnectDatabase } from "../../../infrastructure/database/lifecycle.js";
 import { withTenantTransaction } from "../../../infrastructure/database/tenant-transaction.js";
 import * as audit from "../academic-audit.js";
@@ -28,8 +29,15 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic boundar
     await admin("post", nextPath + "/enrollments").send({ studentId: first.studentId, classId: first.classId }).expect(201);
     const reference = randomUUID();
     const grants = `/schools/${school.id}/credit-grants`;
-    await platform("post", grants).send({ quantity: 1, paymentReference: reference }).expect(201);
-    await platform("post", grants).send({ quantity: 1, paymentReference: reference }).expect(200);
+    const grantInput = { quantity: 1, paymentReference: reference, reason: "Operator top-up for the school" };
+    const granted = await platform("post", grants).send(grantInput).expect(201);
+    await platform("post", grants).send(grantInput).expect(200);
+    const details = await managementDatabase.$transaction(async (db) => {
+      await db.$queryRaw`SELECT set_config('app.current_tenant_id', ${school.id}, true)`;
+      const event = await db.securityEvent.findFirstOrThrow({ where: { schoolId: school.id, entityId: granted.body.data.id } });
+      return db.academicAuditDetail.findFirstOrThrow({ where: { schoolId: school.id, eventId: event.id } });
+    });
+    expect(details.details).toMatchObject({ reason: grantInput.reason });
     const ledger = (await platform("get", grants).expect(200)).body;
     expect(ledger.data).toEqual(expect.arrayContaining([expect.objectContaining({ termId: null, paymentReference: reference })]));
     expect(ledger.meta.balance).toMatchObject({ purchased: 3, available: 1, activated: 2 });

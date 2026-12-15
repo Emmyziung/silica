@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { all, read } from "../../../server/express";
 import { pageData, staffContext } from "../../../server/session";
 import { allocateCredit } from "../../../server/staff-actions";
@@ -14,7 +15,7 @@ export default async function CreditsPage() {
   if (identity.role !== "SCHOOL_ADMIN") return <Notice>Credit management is available to school administrators.</Notice>;
   if (!term) {
     const balance = await pageData("staff", () => read<Balance>("academic/credits"));
-    return <><h1>Manage credits</h1><p>{balance.available} available school credits</p>
+    return <><h1>Manage credits</h1><p>{balance.available} available school credits</p><Link href="/staff/billing">Buy credits and view billing</Link>
       <Notice>Activate a term to allocate credits to students.</Notice></>;
   }
   const path = termPath(term.id);
@@ -30,7 +31,9 @@ export default async function CreditsPage() {
   const shortfall = Math.max(0, uncovered - balance.available);
 
   return <div className="staff-stack staff-page">
-    <header className="staff-page-heading"><div><h1>Manage credits</h1><p>{term.name}</p></div></header>
+    <header className="staff-page-heading"><div><h1>Manage credits</h1><p>{term.name}</p></div>
+      <Link href="/staff/billing">Buy credits and view billing</Link>
+    </header>
     <dl className="staff-metrics"><div><dt>Available school credits</dt><dd>{balance.available}</dd></div>
       <div><dt>Allocated this term</dt><dd>{balance.activated}</dd></div><div><dt>Used this term</dt><dd>{balance.used}</dd></div>
       <div><dt>Students needing credits</dt><dd>{uncovered}</dd></div></dl>

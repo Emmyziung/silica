@@ -35,6 +35,10 @@ export const protectedRatePolicies = {
     { name: "protected.platform.actor", limit: 30, windowMs: MINUTE },
     { name: "protected.platform.total", limit: 120, windowMs: MINUTE },
   ],
+  BILLING_WRITE: [
+    { name: "protected.billing.actor", limit: 20, windowMs: MINUTE },
+    { name: "protected.billing.school", limit: 80, windowMs: MINUTE },
+  ],
 } satisfies Record<string, [RateLimitPolicy, RateLimitPolicy]>;
 
 export type ProtectedOperation = keyof typeof protectedRatePolicies;

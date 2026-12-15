@@ -60,4 +60,9 @@ export TEST_DATABASE_MIGRATION_URL="postgresql://silica_fixture_migrator:$migrat
 export SILICA_DISPOSABLE_TEST_DB=1
 
 corepack pnpm db:migrate:test:deploy
-corepack pnpm --filter @school-saas/api test:integration academic-result-workflow academic-result-lifecycle.integration academic-report.integration academic-audit.integration academic-withdrawal.integration academic-rate-limit.integration academic-hardening.integration staff-onboarding.integration report-card.integration
+if [[ $# -eq 0 ]]; then
+  set -- academic-result-workflow academic-result-lifecycle.integration academic-report.integration academic-audit.integration \
+    academic-withdrawal.integration academic-rate-limit.integration academic-hardening.integration staff-onboarding.integration \
+    report-card.integration billing.integration
+fi
+corepack pnpm --filter @school-saas/api test:integration "$@"

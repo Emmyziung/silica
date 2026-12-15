@@ -201,6 +201,14 @@ const environmentSchema = z
     TENANT_BASE_DOMAIN: tenantBaseDomainSchema.optional(),
     TRUSTED_PROXY_IPS: trustedProxyIpsSchema.optional(),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+    PAYSTACK_SECRET_KEY: z.string().regex(/^sk_(test|live)_[a-zA-Z0-9]+$/u).optional(),
+    PAYSTACK_WEBHOOK_SECRETS: z.string().regex(/^whsec_[\w-]+(?:,whsec_[\w-]+)*$/u).optional(),
+    PAYSTACK_CHECKOUT_PAUSED: z.enum(["true", "false"]).default("false"),
+    PAYSTACK_STARTER_ACCOUNT: z.enum(["true", "false"]).default("true"),
+    BILLING_SELLER_NAME: z.string().trim().min(1).max(160).optional(),
+    BILLING_SELLER_ADDRESS: z.string().trim().min(1).max(300).optional(),
+    BILLING_SELLER_TAX_ID: z.string().trim().min(1).max(64).optional(),
+    BILLING_TAX_RATE_BPS: z.string().regex(/^\d{1,5}$/u).transform(Number).pipe(z.number().int().max(10_000)).optional(),
     POSTMARK_SERVER_TOKEN: z.string().trim().min(20).max(200).optional(),
     POSTMARK_FROM_EMAIL: z.string().trim().toLowerCase().email().optional(),
     POSTMARK_MESSAGE_STREAM: z.string().trim().min(1).max(100).default("outbound"),
@@ -223,6 +231,21 @@ const environmentSchema = z
       .default(100),
   })
   .superRefine((environment, context) => {
+    if (environment.PAYSTACK_SECRET_KEY && environment.NODE_ENV !== "test") {
+      const live = environment.PAYSTACK_SECRET_KEY.startsWith("sk_live_");
+      if (live !== (environment.NODE_ENV === "production")) {
+        context.addIssue({ code: "custom", path: ["PAYSTACK_SECRET_KEY"], message: "must match the deployment's payment environment" });
+      }
+      if (live) {
+        for (const key of ["BILLING_SELLER_NAME", "BILLING_SELLER_ADDRESS", "BILLING_TAX_RATE_BPS"] as const) {
+          if (environment[key] === undefined) context.addIssue({ code: "custom", path: [key], message: "is required for live billing" });
+        }
+        if (environment.BILLING_TAX_RATE_BPS && !environment.BILLING_SELLER_TAX_ID) {
+          context.addIssue({ code: "custom", path: ["BILLING_SELLER_TAX_ID"], message: "is required with live tax collection" });
+        }
+      }
+    }
+
     if (
       environment.NODE_ENV === "production" &&
       !environment.TENANT_BASE_DOMAIN

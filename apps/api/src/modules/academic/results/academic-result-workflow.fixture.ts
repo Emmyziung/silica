@@ -37,8 +37,9 @@ export async function issueSession({ schoolId, role, email }: Actor, recoveryCod
   return schoolId ? withTenantTransaction(schoolId, seed) : managementDatabase.$transaction(seed);
 }
 
-export function client(issued: IssuedSession, slug?: string, prefix = slug ? "academic" : "platform") {
-  const api = request(createApp({ allowDevelopmentTenantHeader: true }));
+export function client(issued: IssuedSession, slug?: string, prefix = slug ? "academic" : "platform",
+  options?: Parameters<typeof createApp>[0]) {
+  const api = request(createApp({ allowDevelopmentTenantHeader: true, ...options }));
   const origin = slug ? env.TENANT_APP_ORIGIN_TEMPLATE.replace("{schoolSlug}", slug) : env.PLATFORM_APP_ORIGIN;
   const csrf = csrfTokenService.issue({ audience: origin, sessionId: issued.context.sessionId });
   return (method: Method, path: string, withCsrf = true) => {
