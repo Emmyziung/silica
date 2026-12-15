@@ -10,6 +10,8 @@ import { archiveStudentProfile, createStudentProfile, editStudentProfile, getStu
 import { importStudents, studentImportSchema } from "./student-import.service.js";
 import { approveGuardianAccess, revokeGuardianAccess } from "./academic-guardian.service.js";
 
+import { grantStudentAccess, resendStudentActivation, revokeStudentAccess, studentAccountInput } from "./student-account.service.js";
+
 export function createAcademicStudentRouter(): Router {
   const router = Router();
   router.post("/students", requireJsonContentType, async (request, response) => {
@@ -44,6 +46,20 @@ export function createAcademicStudentRouter(): Router {
   });
   router.delete("/students/:id/guardian", async (request, response) => {
     response.json(successResponse(await revokeGuardianAccess(academicActor(request), academicIdSchema.parse(request.params.id))));
+  });
+  router.post("/students/:id/account", requireJsonContentType, async (request, response) => {
+    const id = academicIdSchema.parse(request.params.id);
+    const input = studentAccountInput.parse(request.body);
+    await enforceProtectedRate(request, "INVITATION");
+    response.json(successResponse(await grantStudentAccess(academicActor(request), id, input)));
+  });
+  router.delete("/students/:id/account", async (request, response) => {
+    response.json(successResponse(await revokeStudentAccess(academicActor(request), academicIdSchema.parse(request.params.id))));
+  });
+  router.post("/students/:id/account/resend", requireJsonContentType, async (request, response) => {
+    emptyActionSchema.parse(request.body);
+    await enforceProtectedRate(request, "INVITATION");
+    response.json(successResponse(await resendStudentActivation(academicActor(request), academicIdSchema.parse(request.params.id))));
   });
   router.post("/students/:id/archive", requireJsonContentType, async (request, response) => {
     emptyActionSchema.parse(request.body);

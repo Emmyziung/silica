@@ -6,7 +6,7 @@ import { signOut } from "./server/auth-actions";
 import type { PortalFailure } from "./server/portal-errors";
 import { ErrorNotice } from "./staff/staff-ui";
 
-export function SignOutButton({ portal }: { portal: "staff" | "parent" }) {
+export function SignOutButton({ portal }: { portal: "staff" | "parent" | "student" }) {
   const router = useRouter();
   const [error, action, pending] = useActionState<PortalFailure | undefined, FormData>(async () => {
     const result = await signOut(portal);

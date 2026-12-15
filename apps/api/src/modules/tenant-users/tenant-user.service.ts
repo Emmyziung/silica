@@ -6,6 +6,7 @@ import {
   AuthenticationChallengePurpose,
   AuthenticationFlowPurpose,
   EmailOutboxKind,
+  UserRole,
   UserStatus,
 } from "../../generated/prisma/enums.js";
 import {
@@ -87,7 +88,7 @@ export class TenantUserService {
   ) {}
 
   async invite(input: unknown, authenticatedContext: unknown, attachment?: {
-    kind: "guardian" | "staff";
+    kind: "guardian" | "staff" | "student";
     attach: (userId: string, db: Prisma.TransactionClient) => Promise<void>;
   }): Promise<{
     userId: string;
@@ -124,11 +125,11 @@ export class TenantUserService {
     return Object.freeze({ userId, status: UserStatus.INVITED });
   }
 
-  async resendActivation(userIdInput: unknown, authenticatedContext: unknown) {
+  async resendActivation(userIdInput: unknown, authenticatedContext: unknown, authorizeTarget?: (transaction: Prisma.TransactionClient) => Promise<void>) {
     const actor = tenantAdministratorContextSchema.parse(authenticatedContext);
     const userId = z.uuid().parse(userIdInput);
     await this.dependencies.repository.resendActivation({ ...actor, userId, createdAt: this.dependencies.now() },
-      (target, transaction) => this.queueActivation(target, transaction));
+      (target, transaction) => this.queueActivation(target, transaction), authorizeTarget);
     return { userId, status: UserStatus.INVITED };
   }
 
@@ -157,6 +158,7 @@ export class TenantUserService {
     schoolId: string;
     userId: string;
     status: UserStatus;
+    username?: string;
   }> {
     verifiedPublicRequestSchema.parse(requestProof);
     const activation = accountActivationSchema.parse(input);
@@ -206,6 +208,7 @@ export class TenantUserService {
         schoolId: result.schoolId,
         userId: result.userId,
         status: result.status,
+        ...(result.role === UserRole.STUDENT && result.username ? { username: result.username } : {}),
       });
     } catch (error: unknown) {
       if (

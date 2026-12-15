@@ -3,7 +3,7 @@ import "server-only";
 import type { Identity } from "../staff/staff-api";
 import { actionConnection, PortalError, type ActionConnection } from "./express";
 import type { ActionResult } from "./portal-errors";
-import { isStaff, type Portal } from "./session";
+import { acceptsPortal, type Portal } from "./session";
 
 export function failure<T>(error: unknown): ActionResult<T> {
   return { ok: false, error: error instanceof PortalError ? error.toResponse() :
@@ -33,7 +33,7 @@ export async function authorized<T>(portal: Portal, access: "admin" | "portal", 
   try {
     api = await actionConnection();
     const identity = await api.get<Identity>("auth/me");
-    const allowed = access === "admin" ? identity.role === "SCHOOL_ADMIN" : portal === "staff" ? isStaff(identity) : identity.role === "GUARDIAN";
+    const allowed = access === "admin" ? identity.role === "SCHOOL_ADMIN" : acceptsPortal(portal, identity);
     if (!allowed) throw new PortalError(403, "FORBIDDEN", "You do not have permission to complete this action.");
     return { ok: true, data: await operation(api) };
   } catch (error) {

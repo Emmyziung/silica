@@ -3,7 +3,7 @@
 import type { Identity } from "../staff/staff-api";
 import { actionConnection, PortalError, staffRecoveryCookie, type ActionConnection } from "./express";
 import { authorized, credentials, failure, field, invalid, uuid } from "./action-support";
-import type { Portal } from "./session";
+import { acceptsPortal, type Portal } from "./session";
 import type { ActionResult } from "./portal-errors";
 
 type Flow = { id: string; token: string; expiresAt: string };
@@ -48,16 +48,13 @@ function activeFlow(api: ActionConnection): MfaFlow {
   return flow;
 }
 
-function accepts(portal: Portal, session: Pick<Identity, "role">) {
-  return portal === "parent" ? session.role === "GUARDIAN" : session.role === "TEACHER" || session.role === "SCHOOL_ADMIN";
-}
-
 async function completeSession(api: ActionConnection, portal: Portal, session: Pick<Identity, "role">) {
-  if (!accepts(portal, session)) {
+  if (!acceptsPortal(portal, session)) {
     // The new session stays in the request-local cookie jar. Revoke it without replacing browser cookies.
     await api.write("auth/logout", "POST", {}).catch(() => undefined);
     throw new PortalError(403, "FORBIDDEN", portal === "parent" ?
-      "This sign-in is for parent accounts." : "This sign-in is for school staff.");
+      "This sign-in is for parent accounts." : portal === "student" ?
+        "This sign-in is for student accounts." : "This sign-in is for school staff.");
   }
   api.commitCookies();
 }
@@ -177,6 +174,21 @@ export async function parentLogin(fields: FormData): Promise<ActionResult<void>>
   return { ok: true, data: undefined };
 }
 
+export async function studentLogin(fields: FormData): Promise<ActionResult<void>> {
+  try {
+    const api = await actionConnection();
+    const reply = await api.write<LoginReply>("auth/login", "POST", {
+      identifier: field(fields.get("username"), 64, "Username").trim(),
+      password: field(fields.get("password"), 128, "Password"),
+    }, "preauth");
+    if (reply.status !== "AUTHENTICATED") invalid("This sign-in is for student accounts.");
+    await completeSession(api, "student", reply.session);
+  } catch (error) {
+    return failure(error);
+  }
+  return { ok: true, data: undefined };
+}
+
 export async function requestPasswordReset(email: string): Promise<ActionResult<void>> {
   try {
     const api = await actionConnection();
@@ -187,7 +199,7 @@ export async function requestPasswordReset(email: string): Promise<ActionResult<
   }
 }
 
-export async function setEmailProofPassword(mode: "activate" | "reset", proof: Proof, fields: FormData): Promise<ActionResult<void>> {
+export async function setEmailProofPassword(mode: "activate" | "reset", proof: Proof, fields: FormData): Promise<ActionResult<{ username?: string }>> {
   try {
     const api = await actionConnection();
     if (mode !== "activate" && mode !== "reset") invalid("The email link is invalid.");
@@ -195,18 +207,18 @@ export async function setEmailProofPassword(mode: "activate" | "reset", proof: P
     if (password !== fields.get("confirm")) invalid("The passwords don’t match.");
     const flowToken = field(proof.flowToken, 128, "Flow token");
     const challengeSecret = field(proof.challengeSecret, 128, "Challenge");
-    await api.write(mode === "activate" ? "auth/activate-account" : "auth/recovery/reset-password", "POST", {
+    const result = await api.write<{ username?: string }>(mode === "activate" ? "auth/activate-account" : "auth/recovery/reset-password", "POST", {
       flowId: uuid(proof.flowId), challengeId: uuid(proof.challengeId), flowToken, challengeSecret, password,
     }, "preauth");
     api.commitCookies();
-    return { ok: true, data: undefined };
+    return { ok: true, data: result?.username ? { username: result.username } : {} };
   } catch (error) {
     return failure(error);
   }
 }
 
 export async function signOut(portal: Portal): Promise<ActionResult<void>> {
-  if (portal !== "staff" && portal !== "parent") return failure(new PortalError(400, "VALIDATION_ERROR", "The portal is invalid."));
+  if (portal !== "staff" && portal !== "parent" && portal !== "student") return failure(new PortalError(400, "VALIDATION_ERROR", "The portal is invalid."));
   return authorized(portal, "portal", async (api) => {
     await api.write("auth/logout", "POST", {});
     clearFlow(api);

@@ -4,7 +4,7 @@ export type PortalFailure = {
   message: string;
   requestId?: string;
   retryAfter?: string;
-  signIn?: "staff" | "parent";
+  signIn?: "staff" | "parent" | "student";
 };
 
 export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: PortalFailure };

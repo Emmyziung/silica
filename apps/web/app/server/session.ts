@@ -5,9 +5,14 @@ import { notFound, redirect } from "next/navigation";
 import type { Identity, School, Term } from "../staff/staff-api";
 import { hasSessionCookie, portalRequest, PortalError, read } from "./express";
 
-export type Portal = "staff" | "parent";
+export type Portal = "staff" | "parent" | "student";
 export const signInPath = (portal: Portal) => "/" + portal + "/sign-in";
 export const isStaff = (identity: Identity) => identity.role === "SCHOOL_ADMIN" || identity.role === "TEACHER";
+
+export function acceptsPortal(portal: Portal, identity: Pick<Identity, "role">) {
+  return portal === "parent" ? identity.role === "GUARDIAN" : portal === "student" ?
+    identity.role === "STUDENT" : identity.role === "TEACHER" || identity.role === "SCHOOL_ADMIN";
+}
 
 export const currentIdentity = cache(async () => {
   try {
@@ -24,9 +29,9 @@ export const requireIdentity = cache(async (portal: Portal) => {
     if (hasSessionCookie(await portalRequest())) redirect("/session-expired?portal=" + portal);
     redirect(signInPath(portal));
   }
-  if (portal === "staff" && isStaff(identity)) return identity;
-  if (portal === "parent" && identity.role === "GUARDIAN") return identity;
+  if (acceptsPortal(portal, identity)) return identity;
   if (identity.role === "GUARDIAN") redirect("/parent");
+  if (identity.role === "STUDENT") redirect("/student");
   if (isStaff(identity)) redirect("/staff");
   notFound();
 });

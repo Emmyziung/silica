@@ -6,6 +6,7 @@ export const classCardPath = (term: string, classId?: string) =>
   cardApi + "/terms/" + encodeURIComponent(term) + "/classes" + (classId ? "/" + encodeURIComponent(classId) : "");
 export const cardStudentPath = (term: string, classId: string, enrollmentId: string) =>
   classCardPath(term, classId) + "/students/" + encodeURIComponent(enrollmentId);
+export const studentCardPath = "student/report-cards";
 export const guardianCardPath = (studentId: string) => "guardian/students/" + encodeURIComponent(studentId) + "/report-cards";
 
 type Signatory = { name: string; title: string; signatureLine: boolean };

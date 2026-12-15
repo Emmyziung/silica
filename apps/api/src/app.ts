@@ -18,7 +18,7 @@ import { createPlatformAcademicCreditRouter } from "./modules/academic/credits/a
 import { createActiveAcademicTermRouter } from "./modules/academic/periods/academic-period.routes.js";
 import { createAcademicResultRouter } from "./modules/academic/results/academic-result.routes.js";
 import { createAcademicReportCardRouter } from "./modules/academic/report-cards/report-card.routes.js";
-import { createGuardianRouter } from "./modules/academic/students/academic-guardian.routes.js";
+import { createGuardianRouter, createStudentResultRouter } from "./modules/academic/students/academic-guardian.routes.js";
 import { billingConfiguration, type BillingConfiguration } from "./modules/billing/billing-config.js";
 import { createOperatorBillingRouter, createSchoolBillingRouter } from "./modules/billing/billing.routes.js";
 import { createPaystackWebhookRouter } from "./modules/billing/billing-webhooks.js";
@@ -208,6 +208,7 @@ export function createApp(options: AppOptions = {}): Express {
     }),
     createTenantUserRouter(tenantCsrfOrigin, tenantAuthentication),
     createGuardianRouter(tenantAuthentication),
+    createStudentResultRouter(tenantAuthentication),
     createAcademicResultRouter(tenantAuthentication),
     createAcademicReportCardRouter(tenantAuthentication),
     createActiveAcademicTermRouter(tenantAuthentication),

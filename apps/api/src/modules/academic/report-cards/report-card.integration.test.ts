@@ -20,6 +20,7 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
     const guardianSession = await issueSession({ schoolId: school.id, role: "GUARDIAN", email: "cards-parent@example.test" });
     const guardian = client(guardianSession.issued, school.slug, "guardian");
     const parentCards = "/students/" + first.studentId + "/report-cards";
+    const parentResults = "/students/" + first.studentId + "/published";
     await withTenantTransaction(school.id, (db) => db.academicGuardianLink.create({
       data: { schoolId: school.id, studentId: first.studentId, guardianUserId: guardianSession.userId },
     }));
@@ -58,6 +59,13 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
       where: { id: termId }, data: { teacherEntryClosesAt: new Date(0) },
     }));
     await admin("post", first.path + "/publish").send({ revision: 3 }).expect(200);
+    expect((await guardian("get", parentResults + "?term=" + termId).expect("Cache-Control", "private, no-store").expect(200)).body.data)
+      .toMatchObject({ selected: termId, terms: [{ id: termId, session: { name: "Lifecycle session" } }],
+        placements: [{ id: first.enrollmentId, reportCards: [], results: [
+          { subject: "English", versions: [{ version: 1, total: 72, components: [{ name: "Exam", score: 72, maximum: 100 }] }] },
+        ] }] });
+    await guardian("get", `/students/${late.studentId}/published`).expect(404);
+    await guardian("get", parentResults + "?term=" + randomUUID()).expect(404);
     expect((await admin("get", resultsExport).expect(200)).body.data.rows).toMatchObject([[
       "JSS 1A", "Fixture", "", "Student", "JSS 1A", "Lifecycle session", "First Term", "English",
       "Exam 72/100", 72, "Pass", 1, expect.any(String),
@@ -143,6 +151,9 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
     await reviewReport(classTeacher, reportPath(entry, first), "send");
     await reviewReport(admin, reportPath(entry, first), "approve");
     await admin("post", first.path + "/publish").send({ revision: 8 }).expect(200);
+    expect((await guardian("get", parentResults).expect(200)).body.data.placements[0]).toMatchObject({
+      marksUpdated: true, results: [{ versions: [{ version: 2, total: 88 }, { version: 1, total: 72 }] }],
+    });
     const corrected = (await admin("get", classroom).expect(200)).body.data;
     expect((await admin("post", classroom + "/issue").send({ preview: corrected.batchPreview }).expect(200)).body.data.issued).toBe(2);
     expect((await guardian("get", parentCards + "/" + first.enrollmentId).expect(200)).body.data)
@@ -151,6 +162,12 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
     expect((await admin("get", batchPath + "?download=pdf").expect(200)).body.data).toEqual(priorBatch);
     const pdfAudit = await admin("get", "/audit-events?action=academic.report_card_pdf_requested").expect(200);
     expect(pdfAudit.body.meta.total).toBe(3);
+    expect((await guardian("get", parentCards + "/" + first.enrollmentId + "/versions/1?download=pdf").expect(200)).body.data)
+      .toEqual(version1);
+    await guardian("get", parentCards + "/" + late.enrollmentId + "/versions/1?download=pdf").expect(404);
+    expect((await guardian("get", parentResults).expect(200)).body.data.placements[0]).toMatchObject({
+      marksUpdated: false, reportCards: [{ version: 3 }, { version: 2 }, { version: 1 }],
+    });
     expect((await admin("get", batchPath).expect(200)).body.data).toEqual(priorBatch);
     expect((await admin("get", student + "/versions/1").expect(200)).body.data).toEqual(version1);
 

@@ -12,6 +12,7 @@ import { administratorRecoveryOptions, finishAdministratorPasswordReset } from "
 
 export function AuthEmailPassword({ mode }: { mode: "activate" | "reset" }) {
   const { proof, ready, clearProof } = useEmailProof();
+  const [username, setUsername] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -25,7 +26,7 @@ export function AuthEmailPassword({ mode }: { mode: "activate" | "reset" }) {
     if (password !== fields.get("confirm")) { setError(new Error("The passwords don’t match.")); return; }
     setBusy(true); setError(undefined);
     try {
-      if (method === "password") actionData(await setEmailProofPassword(mode, proof, fields));
+      if (method === "password") setUsername(actionData(await setEmailProofPassword(mode, proof, fields)).username);
       else {
         let factor: Parameters<typeof finishAdministratorPasswordReset>[2];
         if (method === "PASSKEY") {
@@ -43,7 +44,9 @@ export function AuthEmailPassword({ mode }: { mode: "activate" | "reset" }) {
     <ErrorNotice error={error} />
     {saved ? <>
       <Notice kind="success">Your password is saved. You can now sign in.</Notice>
-      <Link className="staff-button" href="/parent/sign-in">Parent sign-in</Link><Link href="/staff/sign-in">School staff sign-in</Link>
+      {username && <p>Your school username is <strong>{username}</strong>.</p>}
+      <Link className="staff-button" href="/student/sign-in">Student sign-in</Link>
+      {!username && <><Link href="/parent/sign-in">Parent sign-in</Link><Link href="/staff/sign-in">School staff sign-in</Link></>}
     </> : proof ? <form method="post" className="staff-stack" onSubmit={(event) => void submit(event)}>
       {mode === "reset" && <label>Account verification<select value={method}
         disabled={busy} onChange={(event) => setMethod(event.target.value as typeof method)}>

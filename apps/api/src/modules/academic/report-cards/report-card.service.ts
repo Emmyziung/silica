@@ -7,6 +7,7 @@ import { AcademicPeriodRepository } from "../periods/academic-period.repository.
 import { reviewVersion } from "../results/academic-report-state.js";
 import { AcademicResultRepository } from "../results/academic-result.repository.js";
 import type { ResultActor } from "../results/academic-result-context.js";
+import { familyStudentWhere } from "../students/family-result.service.js";
 import { reportLogoImage } from "./report-card-branding.js";
 import { cardOrder, cardStudentFields, loadCardCandidates, readCardSettings } from "./report-card-candidates.js";
 import { cardReferenceSchema, cardSnapshotSchema, type CardClass, type CardComments, type CardSettings, type CardStudent } from "./report-card.schema.js";
@@ -137,14 +138,23 @@ export function listGuardianCards(actor: ResultActor, studentId: string) {
 }
 
 export function readGuardianCard(actor: ResultActor, studentId: string, enrollmentId: string, downloadVersion?: number) {
+  return readFamilyCard(actor, enrollmentId, { studentId, currentDownloadVersion: downloadVersion });
+}
+
+export function readFamilyCard(actor: ResultActor, enrollmentId: string, options: {
+  studentId?: string; version?: number; download?: boolean; currentDownloadVersion?: number | undefined;
+} = {}) {
   const { schoolId } = actor;
   return withTenantTransaction(schoolId, async (db) => {
     const card = issuedView(requireAcademicRecord(await db.academicReportCard.findFirst({
-      where: { schoolId, enrollmentId, enrollment: { studentId, student: { guardianLink: { guardianUserId: actor.userId } } } },
+      where: { schoolId, enrollmentId, ...(options.version === undefined ? {} : { version: options.version }),
+        enrollment: { student: familyStudentWhere(actor, options.studentId) } },
       orderBy: { version: "desc" }, select: issuedFields,
     })));
-    if (downloadVersion !== undefined) {
-      if (card.version !== downloadVersion) throw new ConflictError({ message: "A newer report card was issued. Open the current card and try again." });
+    if (options.currentDownloadVersion !== undefined && card.version !== options.currentDownloadVersion) {
+      throw new ConflictError({ message: "A newer report card was issued. Open the current card and try again." });
+    }
+    if (options.download || options.currentDownloadVersion !== undefined) {
       await auditAcademicAction(db, actor, "academic.report_card_pdf_requested", "ENROLLMENT", enrollmentId,
         { version: card.version, count: 1 });
     }

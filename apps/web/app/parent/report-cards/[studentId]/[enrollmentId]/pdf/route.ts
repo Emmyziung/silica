@@ -1,15 +1,8 @@
-import { guardianCardPath, type IssuedCard } from "../../../../../report-cards/card-api";
-import { reportCardPdfResponse } from "../../../../../report-cards/card-pdf-download";
-import { invalid, uuid } from "../../../../../server/action-support";
-import { read } from "../../../../../server/express";
+import { guardianCardPath } from "../../../../../report-cards/card-api";
+import { familyCardPdf } from "../../../../../report-cards/family-card";
+import { uuid } from "../../../../../server/action-support";
 
 export async function GET(request: Request, { params }: { params: Promise<{ studentId: string; enrollmentId: string }> }) {
   const { studentId, enrollmentId } = await params;
-  const version = new URL(request.url).searchParams.get("version");
-  return reportCardPdfResponse("student-report-card.pdf", async () => {
-    if (!version || !/^[1-9]\d{0,9}$/u.test(version)) invalid("Open the current report card before downloading.");
-    return [await read<IssuedCard & { logo?: string }>(
-      guardianCardPath(uuid(studentId)) + "/" + uuid(enrollmentId) + "?download=pdf&version=" + version,
-    )];
-  });
+  return familyCardPdf(() => guardianCardPath(uuid(studentId)), enrollmentId, request);
 }

@@ -3,7 +3,7 @@ import { pageWindow, type AcademicArchiveList } from "../academic.schema.js";
 import type { StudentProfileInput, StudentProfileUpdate } from "./academic-student.schema.js";
 
 const profileFields = { id: true, admissionNumber: true, firstName: true, middleName: true, lastName: true,
-  parentEmail: true, userId: true, archivedAt: true, guardianLink: { select: { guardian: { select: { status: true } } } } } as const;
+  parentEmail: true, userId: true, archivedAt: true, user: { select: { username: true, status: true, role: true } }, guardianLink: { select: { guardian: { select: { status: true } } } } } as const;
 
 export class AcademicStudentRepository {
   constructor(private readonly db: TenantTransaction, private readonly schoolId: string) {}

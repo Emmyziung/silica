@@ -6,6 +6,7 @@ import { Notice } from "../../staff-ui";
 import { StudentEnrollmentForm } from "../../students/student-enrollment-form";
 import { StudentImportForm } from "../../students/student-import-form";
 import { StudentLifecycle, type CurrentPlacement } from "../../students/student-lifecycle";
+import { StudentAccountAccess } from "../../students/student-account-access";
 import { StudentParentAccess } from "../../students/student-parent-access";
 
 export default async function StudentsPage() {
@@ -47,6 +48,7 @@ export default async function StudentsPage() {
       {students.length === 0 && <Notice>No student profiles yet.</Notice>}
       <ul className="staff-list">{students.map((student) => <StudentParentAccess key={student.id} student={student}
         classroom={placement.get(student.id)}>
+        <StudentAccountAccess student={student} />
         <StudentLifecycle student={student} placements={currentPlacements.get(student.id) ?? []} classrooms={classrooms} />
       </StudentParentAccess>)}</ul>
     </section>
@@ -55,7 +57,8 @@ export default async function StudentsPage() {
       {archived.length === 0 && <Notice>No archived students.</Notice>}
       {archived.length > 0 && <ul className="staff-list">{archived.map((student) => <li key={student.id} className="staff-list-row">
         <div><strong>{studentName(student)}</strong><p>{student.admissionNumber}</p></div>
-        {student.archivedAt && <p>Archived {formatDate(student.archivedAt, school.timezone)}</p>}
+        <div>{student.archivedAt && <p>Archived {formatDate(student.archivedAt, school.timezone)}</p>}
+          {student.user && <StudentAccountAccess student={student} />}</div>
       </li>)}</ul>}
     </section>
   </div>;

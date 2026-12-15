@@ -36,6 +36,7 @@ export interface TenantUserActivationContext {
   userId: string;
   email: string;
   role: Exclude<UserRole, "PLATFORM_ADMIN">;
+  username?: string | null;
 }
 
 export interface TenantUserRepository {
@@ -49,6 +50,7 @@ export interface TenantUserRepository {
   resendActivation(
     input: Omit<CreateInvitedTenantUserInput, "email" | "role" | "username">,
     queueActivation: (context: TenantUserActivationContext, transaction: Prisma.TransactionClient) => Promise<void>,
+    authorizeTarget?: (transaction: Prisma.TransactionClient) => Promise<void>,
   ): Promise<void>;
   activate(
     input: {
@@ -92,6 +94,7 @@ interface PendingActivationRow {
   userId: string;
   email: string;
   role: UserRole;
+  username: string | null;
   userStatus: UserStatus;
   passwordHash: string | null;
   emailVerifiedAt: Date | null;
@@ -251,9 +254,11 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
   async resendActivation(
     input: Omit<CreateInvitedTenantUserInput, "email" | "role" | "username">,
     queueActivation: (context: TenantUserActivationContext, transaction: Prisma.TransactionClient) => Promise<void>,
+    authorizeTarget?: (transaction: Prisma.TransactionClient) => Promise<void>,
   ): Promise<void> {
     await this.runForSchool(input.schoolId, async (transaction) => {
       const authorization = await lockInvitationAuthorization(transaction, input);
+      await authorizeTarget?.(transaction);
       const [target] = await transaction.$queryRaw<Pick<TenantUserActivationContext, "email" | "role">[]>`
         SELECT normalized_email AS email, role FROM public.users
          WHERE id = ${input.userId}::uuid AND school_id = ${input.schoolId}::uuid
@@ -299,6 +304,7 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
           invited_user."id" AS "userId",
           invited_user."normalized_email" AS "email",
           invited_user."role",
+          invited_user."username",
           invited_user."status" AS "userStatus",
           invited_user."password_hash" AS "passwordHash",
           invited_user."email_verified_at" AS "emailVerifiedAt",
@@ -338,6 +344,7 @@ export class PrismaTenantUserRepository implements TenantUserRepository {
         userId: row.userId,
         email: row.email,
         role: row.role,
+        username: row.username,
       };
 
       try {

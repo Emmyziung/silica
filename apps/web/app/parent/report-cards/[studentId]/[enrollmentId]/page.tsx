@@ -1,25 +1,11 @@
-import Link from "next/link";
-import { read } from "../../../../server/express";
-import { pageData, requireIdentity } from "../../../../server/session";
-import { guardianCardPath, type IssuedCard } from "../../../../report-cards/card-api";
-import { PrintButton } from "../../../../report-cards/print-button";
-import { ReportCardDocument } from "../../../../report-cards/report-card-document";
-import styles from "../../../../report-cards/report-card.module.css";
+import { guardianCardPath } from "../../../../report-cards/card-api";
+import { FamilyCard } from "../../../../report-cards/family-card";
 
-export default async function ParentReportCard({ params }: { params: Promise<{ studentId: string; enrollmentId: string }> }) {
+export default async function ParentReportCard({ params, searchParams }: {
+  params: Promise<{ studentId: string; enrollmentId: string }>; searchParams: Promise<{ version?: string; term?: string }>;
+}) {
   const { studentId, enrollmentId } = await params;
-  const card = await pageData("parent", async () => {
-    await requireIdentity("parent");
-    return read<IssuedCard & { logo?: string }>(guardianCardPath(studentId) + "/" + encodeURIComponent(enrollmentId));
-  });
-  return <main className="staff-content staff-page staff-stack" data-report-print>
-    <div className={styles.toolbar}>
-      <Link prefetch={false} className="staff-back" href={"/parent?student=" + encodeURIComponent(studentId)}>Parent results</Link>
-      <div className="staff-actions">
-        <a className="staff-button staff-button-secondary" href={`/parent/report-cards/${encodeURIComponent(studentId)}/${encodeURIComponent(enrollmentId)}/pdf?version=${card.version}`}>Download PDF</a>
-        <PrintButton label="Print report card" />
-      </div>
-    </div>
-    <ReportCardDocument snapshot={card.snapshot} issue={card} logo={card.logo} />
-  </main>;
+  const { version, term } = await searchParams;
+  const back = "/parent?" + new URLSearchParams({ student: studentId, ...(typeof term === "string" ? { term } : {}) });
+  return <FamilyCard portal="parent" base={guardianCardPath(studentId)} enrollmentId={enrollmentId} version={version} back={back} />;
 }

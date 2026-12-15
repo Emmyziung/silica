@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Notice } from "./staff/staff-ui";
 
-export function PortalLoadError({ reset, signIn }: { reset: () => void; signIn: "/staff/sign-in" | "/parent/sign-in" }) {
+export function PortalLoadError({ reset, signIn }: { reset: () => void; signIn: "/staff/sign-in" | "/parent/sign-in" | "/student/sign-in" }) {
   return <main className="staff-content staff-stack">
     <Notice kind="error">The school service could not load this page.</Notice>
     <div className="staff-actions">
