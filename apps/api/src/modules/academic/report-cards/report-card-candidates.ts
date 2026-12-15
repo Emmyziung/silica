@@ -2,7 +2,7 @@ import type { TenantTransaction } from "../../../infrastructure/database/tenant-
 import { requireAcademicRecord } from "../academic-transaction.js";
 import { assessmentDefinitionSchema, gradingDefinitionSchema, academicScoresSchema } from "../grading/academic-grading.schema.js";
 import { reviewVersion } from "../results/academic-report-state.js";
-import { cardSettingsSchema, defaultCardSettings, type CardClass, type CardSnapshot } from "./report-card.schema.js";
+import { cardSettingsSchema, cardSnapshotSchema, defaultCardSettings, type CardClass, type CardSnapshot } from "./report-card.schema.js";
 
 export const cardStudentFields = { firstName: true, middleName: true, lastName: true, admissionNumber: true } as const;
 export const cardOrder = [{ student: { lastName: "asc" as const } }, { student: { firstName: "asc" as const } }, { id: "asc" as const }];
@@ -14,7 +14,7 @@ export async function readCardSettings(db: TenantTransaction, schoolId: string) 
 
 export async function loadCardCandidates(db: TenantTransaction, schoolId: string, { termId, classId }: CardClass) {
   const scope = { schoolId, termId, classId };
-  const [school, term, classroom, settings, enrollments, offerings, existingCohort] = await Promise.all([
+  const [school, term, classroom, settings, enrollments, offerings, existingCohort, formerEnrollments] = await Promise.all([
     db.school.findUnique({ where: { id: schoolId }, select: { name: true, timezone: true } }),
     db.academicTerm.findUnique({ where: { schoolId_id: { schoolId, id: termId } }, select: {
       name: true, status: true, session: { select: { name: true } },
@@ -42,6 +42,9 @@ export async function loadCardCandidates(db: TenantTransaction, schoolId: string
       } },
     } }),
     db.academicReportCardCohort.findUnique({ where: { schoolId_termId_classId: scope }, select: { enrollmentIds: true } }),
+    db.academicEnrollment.findMany({ where: { ...scope, endedAt: { not: null }, reportCards: { some: {} } }, select: {
+      id: true, reportCards: { orderBy: { version: "desc" }, take: 1, select: { snapshot: true } },
+    } }),
   ]);
   const period = requireAcademicRecord(term);
   const schoolLabel = requireAcademicRecord(school);
@@ -54,17 +57,23 @@ export async function loadCardCandidates(db: TenantTransaction, schoolId: string
       ...gradingDefinitionSchema.parse(offering.pinnedGrading.grading.definition),
     },
   }));
+  const formerCards = new Map(formerEnrollments.map(({ id, reportCards: [card] }) => [id, cardSnapshotSchema.parse(card?.snapshot)]));
 
   const base = enrollments.map((enrollment) => {
+    const { id: enrollmentId, student, endedAt, reportCards: [current] } = enrollment;
+    // An ended enrollment keeps its issued subjects and any other subjects already published for that placement.
+    const previousCard = formerCards.get(enrollmentId);
+    const issuedSubjects = previousCard && new Map(previousCard.subjects.map(({ resultId, name }) => [resultId, name]));
     const exclusions = new Set(enrollment.offeringExclusions.map(({ offeringId }) => offeringId));
     const results = new Map(enrollment.results.map((result) => [result.offeringId, result]));
     const missingSubjects: string[] = [];
     const subjects: CardSnapshot["subjects"] = [];
     for (const offering of rules) {
       const name = offering.subject.name;
-      if (offering.optional && exclusions.has(offering.id)) continue;
       const result = results.get(offering.id);
       const official = result?.publications[0];
+      const wasIssued = result && issuedSubjects?.delete(result.id);
+      if (!wasIssued && ((offering.optional && exclusions.has(offering.id)) || (issuedSubjects && !official))) continue;
       if (!result || !official || !offering.assessment || !offering.grading) {
         missingSubjects.push(name);
         continue;
@@ -76,6 +85,7 @@ export async function loadCardCandidates(db: TenantTransaction, schoolId: string
           ({ name: label, maximum, score: scores.get(key) ?? null })),
       });
     }
+    if (issuedSubjects) missingSubjects.push(...issuedSubjects.values());
     const comments = enrollment.reportCardComments ?? { teacher: "", principal: "" };
     const snapshot: CardSnapshot | null = !missingSubjects.length && subjects.length ? {
       templateVersion: 1,
@@ -86,7 +96,6 @@ export async function loadCardCandidates(db: TenantTransaction, schoolId: string
       comments: { teacher: settings.showTeacherComment ? comments.teacher : null, principal: settings.showPrincipalComment ? comments.principal : null },
       signatories: [settings.teacherSignatory, settings.principalSignatory].filter(({ name, title, signatureLine }) => name || title || signatureLine),
     } : null;
-    const { id: enrollmentId, student, endedAt, reportCards: [current] } = enrollment;
     return { enrollmentId, student, endedAt, current: current ?? null, comments, missingSubjects, snapshot };
   });
 

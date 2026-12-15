@@ -12,6 +12,8 @@ Parents can open the current issued card for a linked child from their Results p
 
 After a correction, publish the corrected subject result and issue the replacement card. Earlier versions keep their own marks, student and school details, comments, layout version, and logo. A prepared class printout also keeps the same ordered versions when opened again.
 
+Reissues for a former enrollment keep the subjects already issued or published for that placement. Subjects the class adds later apply to current enrollments and do not block a ranked class reissue for former students.
+
 ## School settings
 
 The card always includes the school and student names, admission number, class, session and term, published subject and component marks, grades, overall average, grading legend, issue date, and version. The marks grid uses one row per subject, with separate score and obtainable-mark cells for each assessment, followed by total and grade. A dash fills a subject’s cells for assessments it does not use. Wider grids print in landscape. Use **Report card settings** to set the school contacts, logo, comment sections, signatories, and signature lines.
