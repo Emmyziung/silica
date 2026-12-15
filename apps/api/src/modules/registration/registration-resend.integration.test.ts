@@ -11,7 +11,7 @@ import { csrfCookieName } from "../auth/csrf/csrf.constants.js";
 import { csrfTokenService } from "../auth/csrf/csrf-token.js";
 import { inRolledBackTransaction } from "../auth/sessions/session.integration.helpers.js";
 import { readAuthenticationEmailProof, timedAuthenticationEmailServices } from "../email/authentication-email.integration.helpers.js";
-import { buildPlatformAuthenticationLink } from "../email/email-link.js";
+import { buildPublicAuthenticationLink } from "../email/email-link.js";
 import { emailOutboxService } from "../email/email-outbox.service.js";
 import { InvalidSchoolEmailVerificationError } from "./registration.errors.js";
 import { PrismaSchoolRegistrationRepository } from "./registration.repository.js";
@@ -26,11 +26,11 @@ describe("school verification resends", () => {
       const issuedAt = Date.now();
       let observedAt = new Date(issuedAt);
       const now = () => observedAt;
-      const origin = env.PLATFORM_APP_ORIGIN;
+      const origin = env.PUBLIC_APP_ORIGIN;
       const service = new SchoolRegistrationService({
         acceptPassword: async (candidate) => String(candidate),
         hashAcceptedPassword: async () => "integration testing password hash",
-        buildVerificationLink: buildPlatformAuthenticationLink, emailOutboxService,
+        buildVerificationLink: buildPublicAuthenticationLink, emailOutboxService,
         repository: new PrismaSchoolRegistrationRepository((operation) => operation(transaction)),
         now, generateId: randomUUID, ...timedAuthenticationEmailServices(now),
       });

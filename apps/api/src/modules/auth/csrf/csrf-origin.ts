@@ -18,6 +18,10 @@ export function platformCsrfOrigin(): string {
   return env.PLATFORM_APP_ORIGIN;
 }
 
+export function publicCsrfOrigin(): string {
+  return env.PUBLIC_APP_ORIGIN;
+}
+
 export function tenantCsrfOrigin(request: Request): string {
   if (!request.tenant) {
     throw tenantNotFoundError();

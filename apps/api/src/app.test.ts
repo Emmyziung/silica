@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 
 import { createApp } from "./app.js";
+import { env } from "./config/env.js";
 import { errorHandler } from "./middleware/error-handler.js";
 import { requestLogger } from "./middleware/request-logger.js";
 
@@ -99,7 +100,9 @@ describe("API application", () => {
         id: "08aa471e-1323-4eff-b729-251ee0ef9870", slug: "greenfield", name: "Greenfield", timezone: "Africa/Lagos",
       }) },
     });
-    await request(app)[method](path).set("x-school-slug", "greenfield").send({})
+    const call = request(app)[method](path).set("x-school-slug", "greenfield");
+    if (path.startsWith("/api/v1/platform/")) call.set("host", new URL(env.PLATFORM_APP_ORIGIN).host);
+    await call.send({})
       .expect(401).expect("cache-control", "no-store");
   });
 });

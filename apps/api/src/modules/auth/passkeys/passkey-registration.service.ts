@@ -74,7 +74,7 @@ export class PasskeyRegistrationService {
   }> {
     const request = passkeyRegistrationOptionsSchema.parse(input);
     const at = this.dependencies.now();
-    const rpId = relyingPartyId();
+    const rpId = relyingPartyId(schoolId);
 
     return this.dependencies.flowRepository.withLocked(
       {
@@ -144,7 +144,7 @@ export class PasskeyRegistrationService {
   ): Promise<MfaCompletionResult> {
     const request = passkeyRegistrationVerificationSchema.parse(input);
     const verifiedAt = this.dependencies.now();
-    const rpId = relyingPartyId();
+    const rpId = relyingPartyId(schoolId);
 
     try {
       return await this.dependencies.flowRepository.withLocked(

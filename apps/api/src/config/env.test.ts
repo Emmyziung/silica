@@ -28,7 +28,9 @@ const productionEnvironment = {
   ...validDatabaseEnvironment,
   NODE_ENV: "production",
   TENANT_BASE_DOMAIN: "Schools.Example.COM",
-  PLATFORM_APP_ORIGIN: "https://app.example.com",
+  PUBLIC_APP_ORIGIN: "https://app.example.com",
+  PLATFORM_APP_ORIGIN: "https://ops.example.net",
+  PLATFORM_WEBAUTHN_RP_ID: "ops.example.net",
   TENANT_APP_ORIGIN_TEMPLATE: "https://{schoolSlug}.schools.example.com",
   DATABASE_URL: validDatabaseEnvironment.DATABASE_URL + "?sslmode=verify-full",
   MANAGEMENT_DATABASE_URL: validDatabaseEnvironment.MANAGEMENT_DATABASE_URL + "?sslmode=verify-full",
@@ -141,6 +143,19 @@ describe("environment configuration", () => {
     expect(() => parseEnvironment(insecure)).toThrow(/DATABASE_URL.*sslmode=verify-full.*MANAGEMENT_DATABASE_URL.*sslmode=verify-full/u);
     expect(() => parseEnvironment({ ...productionEnvironment, NODE_TLS_REJECT_UNAUTHORIZED: "0" }))
       .toThrow(/NODE_TLS_REJECT_UNAUTHORIZED/u);
+  });
+
+  it("keeps the school RP ID and requires a separate operator RP ID in production", () => {
+    expect(parseEnvironment(productionEnvironment)).toMatchObject({
+      WEBAUTHN_RP_ID: "example.com", PLATFORM_WEBAUTHN_RP_ID: "ops.example.net",
+    });
+    expect(() => parseEnvironment({ ...productionEnvironment, PLATFORM_WEBAUTHN_RP_ID: "example.com" }))
+      .toThrow(/PLATFORM_WEBAUTHN_RP_ID/u);
+    expect(() => parseEnvironment({
+      ...productionEnvironment,
+      PLATFORM_APP_ORIGIN: "https://ops.example.com",
+      PLATFORM_WEBAUTHN_RP_ID: "ops.example.com",
+    })).toThrow(/PLATFORM_WEBAUTHN_RP_ID/u);
   });
 
   it("requires trusted HTTPS origins and Postmark controls in production", () => {

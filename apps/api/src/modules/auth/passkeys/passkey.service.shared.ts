@@ -39,8 +39,10 @@ export const defaultPasskeyDependencies: PasskeyServiceDependencies = {
   now: () => new Date(),
 };
 
-export function relyingPartyId(): string {
-  return env.WEBAUTHN_RP_ID ?? new URL(env.PLATFORM_APP_ORIGIN).hostname;
+export function relyingPartyId(schoolId: string | null): string {
+  return schoolId === null
+    ? env.PLATFORM_WEBAUTHN_RP_ID ?? new URL(env.PLATFORM_APP_ORIGIN).hostname
+    : env.WEBAUTHN_RP_ID ?? "localhost";
 }
 
 export function decodePasskeyChallenge(clientDataJSON: string): string {

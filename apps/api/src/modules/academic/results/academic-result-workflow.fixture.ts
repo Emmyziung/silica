@@ -43,6 +43,7 @@ export function client(issued: IssuedSession, slug?: string, prefix = slug ? "ac
   const csrf = csrfTokenService.issue({ audience: origin, sessionId: issued.context.sessionId });
   return (method: Method, path: string, withCsrf = true) => {
     const operation = api[method](`/api/v1/${prefix}${path}`)
+      .set("host", new URL(origin).host)
       .set("origin", origin).set("sec-fetch-site", "same-origin")
       .set("cookie", `${sessionCookieName(env.NODE_ENV)}=${issued.token}; ${csrfCookieName(env.NODE_ENV)}=${csrf}`);
     if (slug) operation.set("x-school-slug", slug);

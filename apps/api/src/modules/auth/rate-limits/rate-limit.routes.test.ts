@@ -17,8 +17,8 @@ describe("authentication throttling at the HTTP boundary", () => {
     ["/api/v1/platform/auth/login", env.PLATFORM_APP_ORIGIN, "LOGIN", { identifier: " OWNER@EXAMPLE.TEST " }, { schoolId: null, identifier: "owner@example.test" }],
     ["/api/v1/auth/recovery/request", tenantOrigin, "RECOVERY_REQUEST", { email: " OWNER@EXAMPLE.TEST " }, { schoolId, identifier: "owner@example.test" }],
     ["/api/v1/platform/auth/recovery/request", env.PLATFORM_APP_ORIGIN, "RECOVERY_REQUEST", { email: " OWNER@EXAMPLE.TEST " }, { schoolId: null, identifier: "owner@example.test" }],
-    ["/api/v1/public/schools/register", env.PLATFORM_APP_ORIGIN, "REGISTRATION", {}, undefined],
-    ["/api/v1/public/schools/resend-verification", env.PLATFORM_APP_ORIGIN, "REGISTRATION", {}, undefined],
+    ["/api/v1/public/schools/register", env.PUBLIC_APP_ORIGIN, "REGISTRATION", {}, undefined],
+    ["/api/v1/public/schools/resend-verification", env.PUBLIC_APP_ORIGIN, "REGISTRATION", {}, undefined],
     ["/api/v1/auth/recovery/reset-password", tenantOrigin, "RECOVERY_PROOF", {}, undefined],
     ["/api/v1/platform/auth/recovery/administrator/passkey/options", env.PLATFORM_APP_ORIGIN, "RECOVERY_PROOF", {}, undefined],
     ["/api/v1/platform/auth/recovery/administrator/reset-password", env.PLATFORM_APP_ORIGIN, "RECOVERY_PROOF", {}, undefined],
@@ -31,6 +31,7 @@ describe("authentication throttling at the HTTP boundary", () => {
     });
     const csrf = csrfTokenService.issue({ audience: origin, sessionId: null });
     const response = await request(app).post(path)
+      .set("host", new URL(origin).host)
       .set("x-school-slug", tenant.slug)
       .set("x-forwarded-for", fakeHeaderIp)
       .set("cookie", `${csrfCookieName(env.NODE_ENV)}=${csrf}`)

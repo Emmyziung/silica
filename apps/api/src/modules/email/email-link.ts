@@ -27,8 +27,15 @@ export function buildAuthenticationEmailLink(
   return link.toString();
 }
 
+export function buildPublicAuthenticationLink(
+  page: "verify-email",
+  secrets: AuthenticationLinkSecrets,
+): string {
+  return buildAuthenticationEmailLink(env.PUBLIC_APP_ORIGIN, page, secrets);
+}
+
 export function buildPlatformAuthenticationLink(
-  page: AuthenticationEmailPage,
+  page: "reset-password" | "verify-email-change",
   secrets: AuthenticationLinkSecrets,
 ): string {
   return buildAuthenticationEmailLink(env.PLATFORM_APP_ORIGIN, page, secrets);

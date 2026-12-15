@@ -17,7 +17,8 @@ vi.mock("./config/env.js", async (importOriginal) => {
       TRUSTED_PROXY_IPS: ["127.0.0.1", "192.0.2.10"],
       TENANT_BASE_DOMAIN: "schools.example.test",
       TENANT_APP_ORIGIN_TEMPLATE: "https://{schoolSlug}.schools.example.test",
-      PLATFORM_APP_ORIGIN: "https://console.example.test",
+      PUBLIC_APP_ORIGIN: "https://www.example.test",
+      PLATFORM_APP_ORIGIN: "https://console.silica-ops.test",
       POSTMARK_WEBHOOK_USERNAME: "test-webhook-user",
       POSTMARK_WEBHOOK_PASSWORD: "test-webhook-password-for-local-tests",
       POSTMARK_WEBHOOK_ALLOWED_IPS: ["203.0.113.10"],
@@ -69,6 +70,7 @@ describe("production HTTP security", () => {
       .set("x-forwarded-proto", "https").expect(404).expect("cache-control", "no-store");
     expect(findActiveBySlug).not.toHaveBeenCalled();
     await request(app).post("/api/v1/platform/auth/login").set("Content-Type", "application/json")
+      .set("x-forwarded-host", new URL(env.PLATFORM_APP_ORIGIN).host)
       .set("x-forwarded-proto", "https").send('{"invalid":').expect(400)
       .expect("cache-control", "no-store").expect("strict-transport-security", "max-age=31536000");
   });
@@ -91,6 +93,7 @@ describe("production HTTP security", () => {
     const origin = env.PLATFORM_APP_ORIGIN;
     const token = csrfTokenService.issue({ audience: origin, sessionId: null });
     const login = (requestOrigin: string) => request(app).post("/api/v1/platform/auth/login")
+      .set("x-forwarded-host", new URL(origin).host)
       .set("x-forwarded-proto", "https").set("x-forwarded-for", "203.0.113.77, 198.51.100.20, 192.0.2.10")
       .set("origin", requestOrigin).set("sec-fetch-site", "same-origin")
       .set("cookie", `${csrfCookieName(env.NODE_ENV)}=${token}`).set("x-csrf-token", token)
@@ -101,6 +104,7 @@ describe("production HTTP security", () => {
     expect(denied.headers["access-control-allow-credentials"]).toBeUndefined();
     const preflight = await request(app)
       .options("/api/v1/platform/auth/login")
+      .set("x-forwarded-host", new URL(origin).host)
       .set("x-forwarded-proto", "https")
       .set("origin", "https://unrelated.example.test")
       .set("access-control-request-method", "POST")
@@ -112,6 +116,23 @@ describe("production HTTP security", () => {
     expect(check).toHaveBeenCalledExactlyOnceWith({
       operation: "LOGIN", address: "198.51.100.20", account: { schoolId: null, identifier: "admin@example.test" },
     });
+  });
+
+  it("serves public and platform endpoints on their own trusted hosts", async () => {
+    const platformAuthentication = vi.fn();
+    const app = application({ platformAuthentication });
+    const onHost = (path: string, origin: string) => request(app).get(path)
+      .set("x-forwarded-proto", "https").set("x-forwarded-host", new URL(origin).host);
+
+    await onHost("/api/v1/public/csrf-token", env.PUBLIC_APP_ORIGIN).expect(200);
+    await onHost("/api/v1/platform/auth/csrf-token", env.PLATFORM_APP_ORIGIN).expect(200);
+    await onHost("/api/v1/public/csrf-token", env.PLATFORM_APP_ORIGIN).expect(404);
+    for (const origin of [env.PUBLIC_APP_ORIGIN, "https://greenfield.schools.example.test"]) {
+      const response = await onHost("/api/v1/platform/auth/me", origin)
+        .set("origin", env.PLATFORM_APP_ORIGIN).expect(404);
+      expect(response.headers["set-cookie"]).toBeUndefined();
+    }
+    expect(platformAuthentication).not.toHaveBeenCalled();
   });
 
   it("applies the Postmark IP list to the client address behind the trusted proxy", async () => {

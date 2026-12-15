@@ -86,7 +86,7 @@ describe("operator platform administrator recovery", () => {
       async function enroll(name: string, authenticator: typeof primary) {
         const flow = { bootstrapToken };
         const { options, challengeId } = await registration.options({ flow, name }, null, null, origin);
-        const response = authenticator.register(options.challenge, origin, relyingPartyId());
+        const response = authenticator.register(options.challenge, origin, relyingPartyId(null));
         return registration.verify({ flow, name, challengeId, response }, null, null, origin);
       }
 
@@ -109,7 +109,7 @@ describe("operator platform administrator recovery", () => {
       const flow = { id: pendingLogin.flow.id, token: pendingLogin.flow.token };
       const { challengeId, options } = await authentication.options({ flow }, null, null, origin);
       await expect(authentication.verify({
-        flow, challengeId, response: primary.authenticate(options.challenge, origin, relyingPartyId()),
+        flow, challengeId, response: primary.authenticate(options.challenge, origin, relyingPartyId(null)),
       }, null, null, origin)).resolves.toMatchObject({ status: "AUTHENTICATED" });
     });
   });

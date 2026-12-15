@@ -27,7 +27,7 @@ import {
 } from "../auth/password/password.service.js";
 import { waitForPublicAuthResponse } from "../auth/public-auth-response-floor.js";
 import {
-  buildPlatformAuthenticationLink,
+  buildPublicAuthenticationLink,
 } from "../email/email-link.js";
 import {
   emailOutboxService,
@@ -59,7 +59,7 @@ const verificationCredentialSchema = z
 
 interface SchoolRegistrationServiceDependencies {
   acceptPassword: (candidate: unknown) => Promise<string>;
-  buildVerificationLink: typeof buildPlatformAuthenticationLink;
+  buildVerificationLink: typeof buildPublicAuthenticationLink;
   challengeService: Pick<
     AuthenticationChallengeService,
     "consumeToken" | "issueToken"
@@ -74,7 +74,7 @@ interface SchoolRegistrationServiceDependencies {
 
 const defaultDependencies: SchoolRegistrationServiceDependencies = {
   acceptPassword: assertPasswordIsAcceptable,
-  buildVerificationLink: buildPlatformAuthenticationLink,
+  buildVerificationLink: buildPublicAuthenticationLink,
   challengeService: authenticationChallengeService,
   emailOutboxService,
   flowService: authenticationFlowService,

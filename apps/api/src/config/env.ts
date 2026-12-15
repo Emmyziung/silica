@@ -191,7 +191,9 @@ const environmentSchema = z
     MFA_TOTP_ENCRYPTION_KEYS: versionedKeyConfigurationSchema.optional(),
     MFA_RECOVERY_CODE_HMAC_KEYS: hmacKeyConfigurationSchema.optional(),
     WEBAUTHN_RP_ID: relyingPartyIdSchema.optional(),
+    PLATFORM_WEBAUTHN_RP_ID: relyingPartyIdSchema.optional(),
     WEBAUTHN_RP_NAME: z.string().trim().min(1).max(64).default("Silica School"),
+    PUBLIC_APP_ORIGIN: trustedOriginSchema.default("http://127.0.0.1:3001"),
     PLATFORM_APP_ORIGIN: trustedOriginSchema,
     TENANT_APP_ORIGIN_TEMPLATE: tenantOriginTemplateSchema,
     DATABASE_URL: postgresConnectionUrlSchema,
@@ -316,31 +318,22 @@ const environmentSchema = z
         });
       }
 
-      if (!environment.WEBAUTHN_RP_ID) {
+      const platformHost = new URL(environment.PLATFORM_APP_ORIGIN).hostname;
+      const publicHost = new URL(environment.PUBLIC_APP_ORIGIN).hostname;
+      const tenantHost = new URL(environment.TENANT_APP_ORIGIN_TEMPLATE.replace("{schoolSlug}", "example-school")).hostname;
+      if (!environment.WEBAUTHN_RP_ID || !hostMatchesRelyingPartyId(tenantHost, environment.WEBAUTHN_RP_ID)) {
         context.addIssue({
           code: "custom",
           path: ["WEBAUTHN_RP_ID"],
-          message: "is required in production",
+          message: "must be a registrable suffix of the school application origin",
         });
-      } else {
-        const platformHost = new URL(environment.PLATFORM_APP_ORIGIN).hostname;
-        const tenantHost = new URL(
-          environment.TENANT_APP_ORIGIN_TEMPLATE.replace(
-            "{schoolSlug}",
-            "example-school",
-          ),
-        ).hostname;
-
-        if (
-          !hostMatchesRelyingPartyId(platformHost, environment.WEBAUTHN_RP_ID) ||
-          !hostMatchesRelyingPartyId(tenantHost, environment.WEBAUTHN_RP_ID)
-        ) {
-          context.addIssue({
-            code: "custom",
-            path: ["WEBAUTHN_RP_ID"],
-            message: "must be a registrable suffix of every trusted application origin",
-          });
-        }
+      }
+      if (environment.PLATFORM_WEBAUTHN_RP_ID !== platformHost ||
+        hostMatchesRelyingPartyId(publicHost, platformHost) || hostMatchesRelyingPartyId(platformHost, publicHost) ||
+        hostMatchesRelyingPartyId(tenantHost, platformHost) ||
+        (environment.WEBAUTHN_RP_ID && hostMatchesRelyingPartyId(platformHost, environment.WEBAUTHN_RP_ID))) {
+        context.addIssue({ code: "custom", path: ["PLATFORM_WEBAUTHN_RP_ID"],
+          message: "must equal the platform hostname and be outside the public and school credential scopes" });
       }
 
       for (const [name, value] of [
@@ -368,6 +361,10 @@ const environmentSchema = z
           path: ["PLATFORM_APP_ORIGIN"],
           message: "must use HTTPS in production",
         });
+      }
+
+      if (!environment.PUBLIC_APP_ORIGIN.startsWith("https://")) {
+        context.addIssue({ code: "custom", path: ["PUBLIC_APP_ORIGIN"], message: "must use HTTPS in production" });
       }
 
       const tenantOrigin = environment.TENANT_APP_ORIGIN_TEMPLATE.replace(

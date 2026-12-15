@@ -145,7 +145,7 @@ describe("passkey authentication service", () => {
     );
 
     expect(result.options).toMatchObject({
-      rpId: relyingPartyId(),
+      rpId: relyingPartyId(SCHOOL_ID),
       timeout: 60_000,
       userVerification: "required",
       allowCredentials: [
@@ -165,7 +165,7 @@ describe("passkey authentication service", () => {
         target: passkeyChallengeTarget({
           ceremony: "AUTHENTICATION",
           origin: ORIGIN,
-          rpId: relyingPartyId(),
+          rpId: relyingPartyId(SCHOOL_ID),
           userId: USER_ID,
         }),
       }),
@@ -214,7 +214,7 @@ describe("passkey authentication service", () => {
         },
         expectedChallenge: CHALLENGE,
         expectedOrigin: ORIGIN,
-        expectedRPID: relyingPartyId(),
+        expectedRPID: relyingPartyId(SCHOOL_ID),
         expectedType: "webauthn.get",
         requireUserVerification: true,
         credential: expect.objectContaining({

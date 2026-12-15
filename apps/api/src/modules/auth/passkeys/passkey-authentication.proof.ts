@@ -33,7 +33,7 @@ export async function issuePasskeyAssertionOptions(
   const passkeys = await listPasskeys(transaction, subject);
   if (passkeys.length === 0) return null;
 
-  const rpId = relyingPartyId();
+  const rpId = relyingPartyId(subject.schoolId);
   const options = await generateAuthenticationOptions({
     rpID: rpId,
     timeout: PASSKEY_TIMEOUT_MILLISECONDS,
@@ -74,7 +74,7 @@ export async function verifyPasskeyAssertion(
   const passkey = await lockPasskeyByCredentialId(transaction, subject, Buffer.from(proof.response.id, "base64url"));
   if (!passkey || passkey.counter > BigInt(Number.MAX_SAFE_INTEGER)) return false;
 
-  const rpId = relyingPartyId();
+  const rpId = relyingPartyId(subject.schoolId);
   const verification = await verifyAuthenticationResponse({
     response: toWebAuthnResponse(proof.response),
     expectedChallenge: challenge,

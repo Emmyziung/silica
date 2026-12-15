@@ -24,6 +24,7 @@ import { createCsrfTokenController } from "./modules/auth/csrf/csrf.controller.j
 import { createCredentialRouter } from "./modules/auth/credentials/credential.routes.js";
 import {
   platformCsrfOrigin,
+  publicCsrfOrigin,
   tenantCsrfOrigin,
 } from "./modules/auth/csrf/csrf-origin.js";
 import { csrfBindingForOrigin } from "./modules/auth/login/login.controller.js";
@@ -46,6 +47,7 @@ import {
   tenantSessionSchool,
 } from "./modules/auth/sessions/session.middleware.js";
 import { createRegistrationRouter } from "./modules/registration/registration.routes.js";
+import { requireApplicationOrigin } from "./middleware/require-application-origin.js";
 import { createSchoolApprovalRouter } from "./modules/school-approvals/school-approval.routes.js";
 import {
   schoolRepository,
@@ -87,14 +89,14 @@ export function createApp(options: AppOptions = {}): Express {
   const tenantAuthentication =
     options.tenantAuthentication ?? createSessionAuthentication(tenantSessionSchool, undefined, boundaryAudit);
   const publicRouter = express.Router();
-  const publicCsrfBinding = csrfBindingForOrigin(platformCsrfOrigin);
+  const publicCsrfBinding = csrfBindingForOrigin(publicCsrfOrigin);
   const rateLimits = createAuthRateLimits(options.authRateLimiter);
 
   publicRouter.get(
     "/csrf-token",
     createCsrfTokenController(publicCsrfBinding),
   );
-  publicRouter.use(createRegistrationRouter(platformCsrfOrigin, undefined, rateLimits.registration));
+  publicRouter.use(createRegistrationRouter(publicCsrfOrigin, undefined, rateLimits.registration));
 
   app.disable("x-powered-by");
   app.set("trust proxy", isTrustedProxy);
@@ -122,9 +124,10 @@ export function createApp(options: AppOptions = {}): Express {
     );
   });
 
-  app.use("/api/v1/public", publicRouter, notFoundHandler);
+  app.use("/api/v1/public", requireApplicationOrigin(publicCsrfOrigin()), publicRouter, notFoundHandler);
   app.use(
     "/api/v1/platform",
+    requireApplicationOrigin(platformCsrfOrigin()),
     createLoginRouter({
       resolveOrigin: platformCsrfOrigin,
       resolveSchoolId: platformSessionSchool,

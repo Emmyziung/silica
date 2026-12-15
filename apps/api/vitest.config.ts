@@ -14,7 +14,10 @@ export default defineConfig({
         "v1=ERERERERERERERERERERERERERERERERERERERERERE",
       EMAIL_OUTBOX_ENCRYPTION_KEYS:
         "v1=MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM",
-      PLATFORM_APP_ORIGIN: "http://localhost:3000",
+      PUBLIC_APP_ORIGIN: "http://public.localhost:3000",
+      PLATFORM_APP_ORIGIN: "http://operator.localhost:3000",
+      PLATFORM_WEBAUTHN_RP_ID: "operator.localhost",
+      WEBAUTHN_RP_ID: "localhost",
       TENANT_APP_ORIGIN_TEMPLATE: "http://{schoolSlug}.localhost:3000",
       DATABASE_URL:
         "postgresql://test_app:test_password@127.0.0.1:5432/silica_test",

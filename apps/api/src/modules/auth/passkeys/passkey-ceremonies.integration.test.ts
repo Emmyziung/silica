@@ -52,7 +52,7 @@ describe("platform passkey ceremonies", () => {
       const first = createTestAuthenticator();
       const second = createTestAuthenticator();
       const origin = env.PLATFORM_APP_ORIGIN;
-      const rpId = relyingPartyId();
+      const rpId = relyingPartyId(null);
       const dependencies = {
         ...defaultPasskeyDependencies,
         flowRepository: new MfaFlowRepository((_schoolId, operation) => operation(transaction)),

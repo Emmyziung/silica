@@ -10,7 +10,7 @@ import {
   authenticationChallengeService,
 } from "../auth/challenges/authentication-challenge.service.js";
 import { authenticationFlowService } from "../auth/flows/authentication-flow.service.js";
-import { buildPlatformAuthenticationLink } from "../email/email-link.js";
+import { buildPublicAuthenticationLink } from "../email/email-link.js";
 import { emailOutboxCryptography } from "../email/email-outbox.crypto.js";
 import { emailOutboxService } from "../email/email-outbox.service.js";
 import { InvalidSchoolEmailVerificationError } from "./registration.errors.js";
@@ -24,7 +24,7 @@ function integrationService(
 ): SchoolRegistrationService {
   return new SchoolRegistrationService({
     acceptPassword: async (candidate) => String(candidate),
-    buildVerificationLink: buildPlatformAuthenticationLink,
+    buildVerificationLink: buildPublicAuthenticationLink,
     challengeService: authenticationChallengeService,
     emailOutboxService,
     flowService: authenticationFlowService,

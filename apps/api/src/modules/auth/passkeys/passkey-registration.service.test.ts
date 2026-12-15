@@ -142,7 +142,7 @@ describe("passkey registration service", () => {
     );
 
     expect(result.options).toMatchObject({
-      rp: { id: relyingPartyId() },
+      rp: { id: relyingPartyId(SCHOOL_ID) },
       timeout: 60_000,
       attestation: "none",
       authenticatorSelection: {
@@ -166,7 +166,7 @@ describe("passkey registration service", () => {
         target: passkeyChallengeTarget({
           ceremony: "REGISTRATION",
           origin: ORIGIN,
-          rpId: relyingPartyId(),
+          rpId: relyingPartyId(SCHOOL_ID),
           userId: USER_ID,
           name: "MacBook",
         }),
@@ -215,7 +215,7 @@ describe("passkey registration service", () => {
         response,
         expectedChallenge: CHALLENGE,
         expectedOrigin: ORIGIN,
-        expectedRPID: relyingPartyId(),
+        expectedRPID: relyingPartyId(SCHOOL_ID),
         expectedType: "webauthn.create",
         requireUserPresence: true,
         requireUserVerification: true,
