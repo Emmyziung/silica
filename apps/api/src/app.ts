@@ -49,6 +49,7 @@ import {
 import { createRegistrationRouter } from "./modules/registration/registration.routes.js";
 import { requireApplicationOrigin } from "./middleware/require-application-origin.js";
 import { createSchoolApprovalRouter } from "./modules/school-approvals/school-approval.routes.js";
+import { createPlatformSchoolRouter, createPublicSchoolDecisionRouter } from "./modules/school-approvals/platform-school.routes.js";
 import {
   schoolRepository,
   type SchoolRepository,
@@ -97,6 +98,7 @@ export function createApp(options: AppOptions = {}): Express {
     createCsrfTokenController(publicCsrfBinding),
   );
   publicRouter.use(createRegistrationRouter(publicCsrfOrigin, undefined, rateLimits.registration));
+  publicRouter.use(createPublicSchoolDecisionRouter(rateLimits.registration, rateLimits.recoveryProof));
 
   app.disable("x-powered-by");
   app.set("trust proxy", isTrustedProxy);
@@ -154,6 +156,7 @@ export function createApp(options: AppOptions = {}): Express {
       authenticate: platformAuthentication,
     }),
     createSchoolApprovalRouter(platformCsrfOrigin, platformAuthentication),
+    createPlatformSchoolRouter(platformAuthentication),
     createSchoolSuspensionRouter(platformCsrfOrigin, platformAuthentication),
     createPlatformAcademicCreditRouter(platformAuthentication),
     notFoundHandler,

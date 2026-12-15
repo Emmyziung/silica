@@ -10,6 +10,7 @@ datasource db {
 enum SchoolStatus {
   PENDING_EMAIL_VERIFICATION
   PENDING_PLATFORM_APPROVAL
+  REJECTED
   ACTIVE
   SUSPENDED
 
@@ -103,6 +104,9 @@ enum AuthenticationMfaMethod {
 
 enum EmailOutboxKind {
   SCHOOL_EMAIL_VERIFICATION
+  SCHOOL_APPLICATION_APPROVED
+  SCHOOL_APPLICATION_REJECTED
+  SCHOOL_REOPENING_DECISION
   ACCOUNT_ACTIVATION
   PASSWORD_RECOVERY
   EMAIL_CHANGE_CURRENT
@@ -151,6 +155,7 @@ model School {
   emailOutboxMessages      EmailOutboxMessage[]
   rateLimitBuckets         RateLimitBucket[]
   securityEvents           SecurityEvent[]
+  applicationRejections    SchoolApplicationRejection[]
   academicSessions         AcademicSession[]
   academicTerms            AcademicTerm[]
   academicClasses          AcademicClass[]
@@ -459,6 +464,23 @@ model AcademicOfferingExclusion {
   @@id([schoolId, offeringId, enrollmentId])
   @@index([schoolId, enrollmentId])
   @@map("academic_offering_exclusions")
+}
+
+model SchoolApplicationRejection {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  reason         String    @db.VarChar(1000)
+  tokenDigest    Bytes?    @unique @map("token_digest") @db.ByteA
+  tokenExpiresAt DateTime? @map("token_expires_at") @db.Timestamptz(3)
+  requestNote    String?   @map("request_note") @db.VarChar(1000)
+  requestedAt    DateTime? @map("requested_at") @db.Timestamptz(3)
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Restrict)
+
+  @@index([schoolId, createdAt, id])
+  @@map("school_application_rejections")
 }
 
 model AcademicCreditGrant {

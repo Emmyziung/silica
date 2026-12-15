@@ -23,13 +23,17 @@ export function timedAuthenticationEmailServices(now: () => Date) {
   };
 }
 
-export function readAuthenticationEmailProof(message: Prisma.EmailOutboxMessageGetPayload<Record<string, never>>, field: string) {
-  const contents = emailOutboxCryptography.reveal(message, {
+export function readAuthenticationEmailModel(message: Prisma.EmailOutboxMessageGetPayload<Record<string, never>>) {
+  return emailOutboxCryptography.reveal(message, {
     encryptedTemplateModel: Buffer.from(message.encryptedTemplateModel),
     encryptionKeyVersion: message.encryptionKeyVersion,
     encryptionNonce: Buffer.from(message.encryptionNonce),
     encryptionTag: Buffer.from(message.encryptionTag),
   });
+}
+
+export function readAuthenticationEmailProof(message: Prisma.EmailOutboxMessageGetPayload<Record<string, never>>, field: string) {
+  const contents = readAuthenticationEmailModel(message);
   const url = new URL(String(contents[field]));
   const fragment = new URLSearchParams(url.hash.slice(1));
   return {

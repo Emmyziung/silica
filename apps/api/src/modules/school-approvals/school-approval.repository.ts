@@ -7,6 +7,7 @@ import {
 } from "../../generated/prisma/enums.js";
 import { managementDatabase } from "../../infrastructure/database/client.js";
 import { SchoolApprovalDeniedError } from "./school-approval.errors.js";
+import { queueSchoolApproval } from "./school-application-email.js";
 
 const RECENT_AUTHENTICATION_MILLISECONDS = 10 * 60 * 1_000;
 const MAXIMUM_CLOCK_LEEWAY_MILLISECONDS = 30 * 1_000;
@@ -44,10 +45,13 @@ interface LockedApprovalRow {
   revokedAt: Date | null;
   passkeyCount: number;
   schoolStatus: SchoolStatus;
+  schoolName: string;
+  schoolSlug: string;
   initialAdministratorId: string | null;
   administratorRole: UserRole | null;
   administratorStatus: UserStatus | null;
   administratorEmailVerifiedAt: Date | null;
+  administratorEmail: string;
 }
 
 function isRecentAuthentication(
@@ -91,9 +95,12 @@ async function approveSchool(
            AND passkey."school_id" IS NULL
       ) AS "passkeyCount",
       school."status" AS "schoolStatus",
+      school."name" AS "schoolName",
+      school."slug" AS "schoolSlug",
       school."initial_administrator_id" AS "initialAdministratorId",
       administrator."role" AS "administratorRole",
       administrator."status" AS "administratorStatus",
+      administrator."email" AS "administratorEmail",
       administrator."email_verified_at" AS "administratorEmailVerifiedAt"
     FROM "users" AS actor
     JOIN "sessions" AS session
@@ -162,6 +169,9 @@ async function approveSchool(
       createdAt: input.approvedAt,
     },
   });
+
+  await queueSchoolApproval(transaction, { schoolId: input.schoolId, name: row.schoolName, slug: row.schoolSlug,
+    administratorId: row.initialAdministratorId, email: row.administratorEmail });
 
   return Object.freeze({ schoolId: input.schoolId });
 }
