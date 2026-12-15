@@ -62,15 +62,9 @@ export function sendMfaCompletion(
   }
 
   response.status(200).json(
-    successResponse(
-      authenticatedPayload(
-        request,
-        response,
-        result.session,
-        resolveOrigin,
-        result.recoveryCodes,
-      ),
-    ),
+    successResponse({ ...authenticatedPayload(request, response, result.session, resolveOrigin, result.recoveryCodes),
+      ...(result.initialSchoolSetup ? { initialSchoolSetup: true } : {}),
+    }),
   );
 }
 

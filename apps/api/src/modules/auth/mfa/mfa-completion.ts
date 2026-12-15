@@ -41,6 +41,7 @@ export type MfaCompletionResult =
       status: "AUTHENTICATED";
       session: IssuedSession;
       recoveryCodes: readonly string[] | null;
+      initialSchoolSetup?: true;
     };
 
 function isRecent(timestamp: string, now: Date): boolean {
@@ -79,6 +80,7 @@ export async function completeMfaFlow(
   },
 ): Promise<MfaCompletionResult> {
   const { flow, completedAt } = input;
+  let initialSchoolSetup: true | undefined;
 
   if (
     flow.purpose === AuthenticationFlowPurpose.PLATFORM_BOOTSTRAP &&
@@ -94,7 +96,7 @@ export async function completeMfaFlow(
   if (flow.userStatus === UserStatus.PENDING_VERIFICATION) {
     if (
       flow.purpose !== AuthenticationFlowPurpose.MFA_ENROLLMENT ||
-      flow.userRole !== UserRole.SCHOOL_ADMIN
+      flow.userRole !== UserRole.SCHOOL_ADMIN || flow.schoolId === null
     ) {
       throw new FactorOperationDeniedError();
     }
@@ -112,6 +114,8 @@ export async function completeMfaFlow(
     if (activated.count !== 1) {
       throw new FactorOperationDeniedError();
     }
+    const school = await transaction.school.findUnique({ where: { id: flow.schoolId }, select: { initialAdministratorId: true } });
+    if (school?.initialAdministratorId === flow.userId) initialSchoolSetup = true;
   }
 
   if (input.factorChanged) {
@@ -221,5 +225,6 @@ export async function completeMfaFlow(
     status: "AUTHENTICATED",
     session,
     recoveryCodes,
+    ...(initialSchoolSetup ? { initialSchoolSetup } : {}),
   };
 }

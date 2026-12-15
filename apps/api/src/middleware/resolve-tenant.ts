@@ -4,6 +4,7 @@ import { auditBoundaryDenial, type BoundaryAuditor } from "../modules/auth/secur
 import { tenantNotFoundError } from "../modules/schools/school.errors.js";
 import type { SchoolRepository } from "../modules/schools/school.repository.js";
 import { schoolSlugSchema } from "../modules/schools/school.schema.js";
+import { successResponse } from "../shared/http/api-response.js";
 
 export const DEVELOPMENT_TENANT_HEADER = "x-school-slug";
 
@@ -53,6 +54,16 @@ function slugFromTenantHostname(
   const result = schoolSlugSchema.safeParse(candidate);
 
   return result.success ? result.data : undefined;
+}
+
+export function createTenantAvailability(options: Pick<TenantResolverOptions, "allowDevelopmentHeader" | "tenantBaseDomain">,
+  lookup: (slug: string) => Promise<"ACTIVE" | "SUSPENDED" | null>): RequestHandler {
+  return async (request, response) => {
+    const slug = slugFromDevelopmentHeader(request, options.allowDevelopmentHeader) ?? slugFromTenantHostname(request, options.tenantBaseDomain);
+    const status = slug ? await lookup(slug) : null;
+    if (!status) throw tenantNotFoundError();
+    response.json(successResponse({ status }));
+  };
 }
 
 export function createTenantResolver({

@@ -83,11 +83,19 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("paid academic re
     if (!repeated || !grant) throw new Error("Both credit requests must return a result.");
     expect(repeated.body.data.id).toBe(grant.body.data.id);
     await platform("post", grantPath).send({ paymentReference, quantity: 2 }).expect(409);
+    const terms = await platform("get", `/schools/${school.id}/credit-terms`).expect(200);
+    expect(terms.body.data.map(({ id }: { id: string }) => id)).toContain(termId);
+    await platform("get", `/schools/${external.id}${termPath}/credit-grants`).expect(404);
+    const ledger = await platform("get", `${grantPath}?reference=${paymentReference}`).expect(200);
+    expect(ledger.body.data).toMatchObject([{ paymentReference, quantity: 1 }]);
+    expect(ledger.body.meta.balance).toEqual({ purchased: 1, activated: 0, used: 0, available: 1 });
 
     const activations = await Promise.all([admin("put", firstCredit).send({}), admin("put", secondCredit).send({})]);
     expect(activations.map(({ status }) => status).sort()).toEqual([200, 409]);
     await admin("delete", activations[0]?.status === 200 ? firstCredit : secondCredit).expect(204);
     await admin("put", firstCredit).send({}).expect(200);
+    const allocated = await platform("get", grantPath).expect(200);
+    expect(allocated.body.meta.balance).toEqual({ purchased: 1, activated: 1, used: 0, available: 0 });
     await teacher("put", resultPath).send(firstScores).expect(409);
     await admin("post", `${termPath}/activate`).send({}).expect(200);
     await admin("put", `/result-entry${termPath}/lifecycle`).send({

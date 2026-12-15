@@ -1,4 +1,5 @@
 import { Router, type RequestHandler } from "express";
+import { z } from "zod";
 
 import { requireJsonContentType } from "../../../middleware/require-json.js";
 import { listResponse, successResponse } from "../../../shared/http/api-response.js";
@@ -9,12 +10,29 @@ import { authenticatedContext, requireRoles } from "../../auth/sessions/session.
 import { academicActor } from "../academic-context.js";
 import { academicIdSchema, emptyActionSchema, pageSchema } from "../academic.schema.js";
 import { academicCreditGrantSchema } from "./academic-credit.schema.js";
+import { listPlatformCreditTerms, platformCreditLedger } from "./platform-credit-read.js";
 import {
   academicCreditBalance, changeAcademicCreditActivation, listAcademicCreditActivations, recordAcademicCreditGrant,
 } from "./academic-credit.service.js";
 
 export function createPlatformAcademicCreditRouter(authenticate: RequestHandler): Router {
   const router = Router();
+  router.get("/schools/:schoolId/credit-terms", authenticate, requireRoles("PLATFORM_ADMIN"), async (request, response) => {
+    const page = pageSchema.parse(request.query);
+    const schoolId = academicIdSchema.parse(request.params.schoolId);
+    await enforceProtectedRate(request, "PLATFORM_ACTION");
+    const { records, total } = await listPlatformCreditTerms(authenticatedContext(request), schoolId, page);
+    response.json(listResponse(records, { ...page, total }));
+  });
+  router.get("/schools/:schoolId/terms/:termId/credit-grants", authenticate, requireRoles("PLATFORM_ADMIN"), async (request, response) => {
+    const { reference, ...page } = pageSchema.extend({ reference: z.string().trim().min(1).max(128).optional() }).parse(request.query);
+    const schoolId = academicIdSchema.parse(request.params.schoolId);
+    const termId = academicIdSchema.parse(request.params.termId);
+    await enforceProtectedRate(request, "PLATFORM_ACTION");
+    const { term, balance, records, total } = await platformCreditLedger(authenticatedContext(request), schoolId, termId, page, reference);
+    const ledger = listResponse(records, { ...page, total });
+    response.json({ ...ledger, meta: { ...ledger.meta, term, balance } });
+  });
   router.post("/schools/:schoolId/terms/:termId/credit-grants", authenticate, requireRoles("PLATFORM_ADMIN"),
     createCsrfProtection(authenticatedCsrfBinding(platformCsrfOrigin)), requireJsonContentType, async (request, response) => {
       const schoolId = academicIdSchema.parse(request.params.schoolId);

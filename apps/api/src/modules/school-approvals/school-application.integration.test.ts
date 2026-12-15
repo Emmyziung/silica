@@ -74,6 +74,8 @@ describe("school application operations", () => {
     await tenant("get", "/me").expect(200);
     await platform("post", `${schoolPath}/suspend`).send({}).expect(200);
     await tenant("get", "/me").expect(404);
+    await request(createApp({ allowDevelopmentTenantHeader: true })).get("/api/v1/tenant/availability")
+      .set("x-school-slug", applicant.school.slug).expect(200, { data: { status: "SUSPENDED" } });
     await platform("post", `${schoolPath}/reactivate`).send({}).expect(200);
     await tenant("get", "/me").expect(401);
     const audit = await platform("get", `${schoolPath}/security-events?eventType=school.reactivated`).expect(200);

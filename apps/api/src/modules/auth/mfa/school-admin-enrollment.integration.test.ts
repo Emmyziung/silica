@@ -105,6 +105,7 @@ describe("initial school administrator enrollment", () => {
         throw new Error("Expected a session after confirming enrollment.");
       }
       expect(completion.recoveryCodes).toHaveLength(10);
+      expect(completion.initialSchoolSetup).toBe(true);
       expect(completion.session.context).toMatchObject({
         userId: user.id,
         schoolId: school.id,

@@ -27,12 +27,19 @@ export class AcademicCreditRepository {
     const [row] = await this.db.$queryRaw<{ purchased: bigint; activated: bigint; used: bigint }[]>`
       SELECT (SELECT coalesce(sum(quantity), 0) FROM public.academic_credit_grants
         WHERE school_id = ${this.schoolId}::uuid AND term_id = ${this.termId}::uuid) AS purchased,
-        count(*) AS activated, count(used_at) AS used
+        count(term_id) AS activated, count(used_at) AS used
       FROM public.academic_credit_activations WHERE school_id = ${this.schoolId}::uuid AND term_id = ${this.termId}::uuid
     `;
     if (!row) throw new Error("The academic credit balance could not be loaded.");
     const { purchased, activated, used } = { purchased: Number(row.purchased), activated: Number(row.activated), used: Number(row.used) };
     return { purchased, activated, used, available: purchased - activated };
+  }
+
+  async listGrants(page: AcademicPage, reference?: string) {
+    const where = { schoolId: this.schoolId, termId: this.termId, ...(reference ? { paymentReference: reference } : {}) };
+    const records = await this.db.academicCreditGrant.findMany({ where, ...pageWindow(page), select: grantFields,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+    return { records, total: await this.db.academicCreditGrant.count({ where }) };
   }
 
   async listActivations(page: AcademicPage) {

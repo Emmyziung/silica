@@ -11,7 +11,7 @@ import { browserSecurityHeaders, disableApiCaching, requireHttps, strictTranspor
 import { errorHandler } from "./middleware/error-handler.js";
 import { notFoundHandler } from "./middleware/not-found.js";
 import { requestLogger } from "./middleware/request-logger.js";
-import { createTenantResolver } from "./middleware/resolve-tenant.js";
+import { createTenantAvailability, createTenantResolver } from "./middleware/resolve-tenant.js";
 import { createProxyTrust, validateForwardedHeaders } from "./middleware/trusted-proxy.js";
 import { createAcademicRouter } from "./modules/academic/academic.routes.js";
 import { createPlatformAcademicCreditRouter } from "./modules/academic/credits/academic-credit.routes.js";
@@ -77,12 +77,15 @@ export function createApp(options: AppOptions = {}): Express {
   const app = express();
   const isTrustedProxy = createProxyTrust(options.trustedProxyIps ?? env.TRUSTED_PROXY_IPS);
   const boundaryAudit = options.boundaryAudit ?? boundaryAuditService;
-  const tenantResolver = createTenantResolver({
-    audit: boundaryAudit,
+  const tenantHost = {
     allowDevelopmentHeader: env.NODE_ENV !== "production" &&
       (options.allowDevelopmentTenantHeader ?? env.NODE_ENV === "development"),
-    schoolRepository: options.schoolRepository ?? schoolRepository,
     tenantBaseDomain: options.tenantBaseDomain ?? env.TENANT_BASE_DOMAIN,
+  };
+  const tenantResolver = createTenantResolver({
+    ...tenantHost,
+    audit: boundaryAudit,
+    schoolRepository: options.schoolRepository ?? schoolRepository,
   });
   const platformAuthentication =
     options.platformAuthentication ??
@@ -161,6 +164,7 @@ export function createApp(options: AppOptions = {}): Express {
     createPlatformAcademicCreditRouter(platformAuthentication),
     notFoundHandler,
   );
+  app.get("/api/v1/tenant/availability", createTenantAvailability(tenantHost, (slug) => schoolRepository.availabilityBySlug(slug)));
   app.use(
     "/api/v1",
     tenantResolver,

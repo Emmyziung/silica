@@ -7,6 +7,11 @@ export interface SchoolRepository {
 }
 
 export class PrismaSchoolRepository implements SchoolRepository {
+  async availabilityBySlug(slug: string) {
+    const school = await database.school.findFirst({ where: { slug, status: { in: ["ACTIVE", "SUSPENDED"] } }, select: { status: true } });
+    return school?.status === "ACTIVE" || school?.status === "SUSPENDED" ? school.status : null;
+  }
+
   async findActiveBySlug(slug: string): Promise<ResolvableSchool | null> {
     return database.school.findFirst({
       where: {
