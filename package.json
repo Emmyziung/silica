@@ -42,6 +42,7 @@
     "test:e2e": "pnpm --filter @school-saas/api e2e:reset && pnpm --filter @school-saas/api build && pnpm --filter @school-saas/api e2e:seed && pnpm --filter @school-saas/web test:e2e",
     "typecheck": "pnpm --recursive run typecheck",
     "verify:backend": "bash scripts/verify-backend.sh",
+    "worker:imports": "pnpm --filter @school-saas/api worker:imports",
     "worker:email": "pnpm --filter @school-saas/api worker:email",
     "worker:billing": "pnpm --filter @school-saas/api worker:billing"
   }

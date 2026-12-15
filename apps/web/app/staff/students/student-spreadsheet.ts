@@ -1,3 +1,5 @@
+import { downloadSpreadsheet, readSpreadsheet } from "../imports/spreadsheet";
+
 type StudentImport = { firstName: string; middleName?: string; lastName: string; admissionNumber?: string; parentEmail?: string };
 export type ImportRow = { key: string; number: number; className: string; student: StudentImport };
 
@@ -8,16 +10,7 @@ const headings = {
 };
 
 export async function readStudentSpreadsheet(file: File): Promise<ImportRow[]> {
-  if (file.size > 2 * 1024 * 1024) throw new Error("Choose a spreadsheet smaller than 2 MB.");
-  let grid: unknown[][];
-  if (file.name.toLowerCase().endsWith(".csv")) {
-    const { parse } = await import("csv-parse/browser/esm/sync");
-    grid = parse(await file.text(), { bom: true, relax_column_count: true }) as unknown[][];
-  } else if (file.name.toLowerCase().endsWith(".xlsx")) {
-    const { readSheet } = await import("read-excel-file/browser");
-    grid = await readSheet(file);
-  } else throw new Error("Choose a CSV or Excel .xlsx file.");
-
+  const grid = await readSpreadsheet(file);
   const [ header, ...records ] = grid;
   const names = (header ?? []).map((value) => String(value ?? "").trim().toLowerCase().replace(/[^a-z]/gu, ""));
   const index = (choices: string[]) => names.findIndex((name) => choices.includes(name));
@@ -40,4 +33,9 @@ export async function readStudentSpreadsheet(file: File): Promise<ImportRow[]> {
   });
   if (!rows.length) throw new Error("The spreadsheet has no students to import.");
   return rows;
+}
+
+
+export function downloadStudentTemplate() {
+  return downloadSpreadsheet("student-roster-template", [["First name", "Middle name", "Last name", "ID number", "Class", "Parent email"]]);
 }

@@ -19,6 +19,10 @@ export const authRatePolicies = {
 } satisfies Record<string, RateLimitPolicy>;
 
 export const protectedRatePolicies = {
+  ACADEMIC_IMPORT: [
+    { name: "protected.academic_import.actor", limit: 600, windowMs: MINUTE },
+    { name: "protected.academic_import.school", limit: 3_000, windowMs: MINUTE },
+  ],
   RESULT_WRITE: [
     { name: "protected.results.actor", limit: 120, windowMs: MINUTE },
     { name: "protected.results.school", limit: 1_200, windowMs: MINUTE },

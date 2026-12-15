@@ -8,7 +8,7 @@ import { academicScoresSchema } from "../grading/academic-grading.schema.js";
 import { resolveAcademicGrading } from "../grading/academic-grading.service.js";
 import { AcademicPeriodRepository } from "../periods/academic-period.repository.js";
 import { adminCanReadCurrentMarks, adminReportEnrollmentIds } from "./academic-report-state.js";
-import { requireSubjectTeacher, withResultMutation, type ResultActor, type ResultTarget } from "./academic-result-context.js";
+import { requireSubjectTeacher, resultMutationInTransaction, withResultMutation, type ResultActor, type ResultMutation, type ResultTarget } from "./academic-result-context.js";
 import { AcademicResultLifecycleRepository } from "./academic-result-lifecycle.repository.js";
 import { requireResultEntryWindow, requireResultRevision } from "./academic-result-policy.js";
 import { AcademicResultRepository } from "./academic-result.repository.js";
@@ -88,41 +88,64 @@ export function getAcademicResult(actor: ResultActor, termId: string, offeringId
   }, "RepeatableRead");
 }
 
-export function saveAcademicResult(actor: ResultActor, target: ResultTarget, input: AcademicResultWrite) {
-  return withResultMutation(actor, target, async (context) => {
-    const { db, term, repository, offering, enrollment, current, scope, correction, now } = context;
-    await requireSubjectTeacher(actor, context);
-    requireResultEntryWindow(term, scope, current?.status ?? "DRAFT", now);
-    const credits = new AcademicCreditRepository(db, actor.schoolId, term.id);
-    if (!await credits.activation(enrollment.studentId)) {
-      throw new ConflictError({ code: "ACADEMIC_CREDIT_REQUIRED", message: "Activate a student credit for this term before entering scores." });
-    }
+async function prepareAcademicDraft(actor: ResultActor, context: ResultMutation, input: AcademicResultWrite) {
+  const { db, term, offering, enrollment, current, scope, correction, now } = context;
+  await requireSubjectTeacher(actor, context);
+  requireResultEntryWindow(term, scope, current?.status ?? "DRAFT", now);
+  const credits = new AcademicCreditRepository(db, actor.schoolId, term.id);
+  if (!await credits.activation(enrollment.studentId)) {
+    throw new ConflictError({ code: "ACADEMIC_CREDIT_REQUIRED", message: "Activate a student credit for this term before entering scores." });
+  }
+  requireResultRevision(current, input.revision);
+  if (!current && input.scores.length === 0) throw new BadRequestError({ message: "Enter at least one score to create a result." });
 
-    requireResultRevision(current, input.revision);
-    if (!current && input.scores.length === 0) {
-      throw new BadRequestError({ message: "Enter at least one score to create a result." });
-    }
+  const rules = await resolveAcademicGrading(db, actor.schoolId, term.id, offering);
+  const values = calculateDraftValues(rules, input.scores);
+  const marks = changedAcademicScores(current ? academicScoresSchema.parse(current.scores) : [], input.scores);
+  const correctionView = resultCorrectionView(correction, scope.published ? term.resultCorrectionsCloseAt : null, now);
+  const inReview = current !== null && current.status !== "DRAFT";
+  if (inReview && values.totalHundredths === null) throw new BadRequestError({ message: "A result under review must keep all required scores." });
+  return { rules, values, marks, correctionView, inReview, credits };
+}
 
-    const rules = await resolveAcademicGrading(db, actor.schoolId, term.id, offering);
-    const values = calculateDraftValues(rules, input.scores);
-    const marks = changedAcademicScores(current ? academicScoresSchema.parse(current.scores) : [], input.scores);
-    const correctionView = resultCorrectionView(correction, scope.published ? term.resultCorrectionsCloseAt : null, now);
-    const inReview = current !== null && current.status !== "DRAFT";
-    if (inReview && values.totalHundredths === null) {
-      throw new BadRequestError({ message: "A result under review must keep all required scores." });
-    }
-    if (current && marks.length === 0) return { ...academicResultView(current), correction: correctionView };
+async function persistAcademicDraft(actor: ResultActor, context: ResultMutation, prepared: Awaited<ReturnType<typeof prepareAcademicDraft>>) {
+  const { db, term, repository, offering, enrollment, current } = context;
+  const { rules, values, marks, correctionView, inReview, credits } = prepared;
+  if (current && marks.length === 0) return { ...academicResultView(current), correction: correctionView };
 
-    await repository.pinRules(offering.classId, rules);
-    await credits.markUsed(enrollment.studentId);
-    const result = current
-      ? await repository.edit(offering.id, enrollment.id, values, inReview)
-      : await repository.create(offering.id, enrollment, values);
-    await auditAcademicAction(db, actor, "academic.result_saved", "RESULT", result.id, {
-      termId: term.id, offeringId: offering.id, enrollmentId: enrollment.id, studentId: enrollment.studentId,
-      before: current ? { status: current.status, revision: current.revision } : null,
-      after: { status: result.status, revision: result.revision }, marks,
-    });
-    return { ...academicResultView(result), correction: correctionView };
+  await repository.pinRules(offering.classId, rules);
+  await credits.markUsed(enrollment.studentId);
+  const result = current ? await repository.edit(offering.id, enrollment.id, values, inReview) :
+    await repository.create(offering.id, enrollment, values);
+  await auditAcademicAction(db, actor, "academic.result_saved", "RESULT", result.id, {
+    termId: term.id, offeringId: offering.id, enrollmentId: enrollment.id, studentId: enrollment.studentId,
+    before: current ? { status: current.status, revision: current.revision } : null,
+    after: { status: result.status, revision: result.revision }, marks,
   });
+  return { ...academicResultView(result), correction: correctionView };
+}
+
+export function saveAcademicResult(actor: ResultActor, target: ResultTarget, input: AcademicResultWrite) {
+  return withResultMutation(actor, target, async (context) =>
+    persistAcademicDraft(actor, context, await prepareAcademicDraft(actor, context, input)));
+}
+
+export function importAcademicDraft(db: TenantTransaction, actor: ResultActor, target: ResultTarget, input: AcademicResultWrite, preview: boolean) {
+  return resultMutationInTransaction(db, actor, target, async (context) => {
+    if (new Set(input.scores.map(({ componentKey }) => componentKey)).size !== input.scores.length) {
+      throw new BadRequestError({ message: "Each assessment can appear once." });
+    }
+    // An omitted spreadsheet cell leaves the existing score in place.
+    const merged = new Map((context.current ? academicScoresSchema.parse(context.current.scores) : [])
+      .map(({ componentKey, score }) => [componentKey, score]));
+    for (const { componentKey, score } of input.scores) merged.set(componentKey, score);
+    const prepared = await prepareAcademicDraft(actor, context, {
+      revision: input.revision,
+      scores: Array.from(merged, ([componentKey, score]) => ({ componentKey, score })),
+    });
+    if (context.current && context.current.status !== "DRAFT") {
+      throw new ConflictError({ message: "Import marks into an editable draft." });
+    }
+    if (!preview) await persistAcademicDraft(actor, context, prepared);
+  }, { preview });
 }

@@ -5,6 +5,7 @@ import { setParticipation } from "../server/staff-actions";
 import { ActionButton } from "./action-button";
 import { entryPath, studentName } from "./staff-api";
 import type { Offering, RosterRow, Student } from "./staff-api";
+import { MarksImport } from "./imports/marks-import";
 import { Notice, PageControls, ResultStatus } from "./staff-ui";
 import { resultHref } from "./result-navigation";
 import { resultTermContext } from "./result-term";
@@ -31,6 +32,7 @@ export async function OfferingRoster({ offeringId, page, excluded, lateEntry, se
     <Link prefetch={false} className="staff-back" href={resultHref(admin ? "/staff/results" : "/staff", term.id, { view: "subjects" })}>Class subjects</Link>
     <header className="staff-page-heading"><div><p className="staff-kicker">{offering.classroom.name} · {term.name}</p>
       <h1>{offering.subject.name}</h1><p>Select a student to open their result.</p></div></header>
+    {!admin && offering.assignments.subjectTeacher && !excluded && <MarksImport key={term.id + offering.id} termId={term.id} offeringId={offering.id} />}
     <section className="staff-panel staff-stack" aria-labelledby="roster-title">
       <h2 id="roster-title">{showCandidates ? "Late-entry candidates" : "Class roster"}</h2>
       {(offering.optional || lateEntryAvailable) && <div className="staff-actions" aria-label="Roster view">

@@ -143,6 +143,80 @@ enum WebhookProcessingStatus {
   @@map("webhook_processing_status")
 }
 
+enum AcademicImportKind {
+  MARKS
+  STUDENTS
+
+  @@map("academic_import_kind")
+}
+
+enum AcademicImportStatus {
+  STAGING
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+  EXPIRED
+
+  @@map("academic_import_status")
+}
+
+enum AcademicImportRowStatus {
+  PENDING
+  SAVED
+  REJECTED
+  CANCELLED
+
+  @@map("academic_import_row_status")
+}
+
+model AcademicImportJob {
+  schoolId      String               @map("school_id") @db.Uuid
+  id            String               @db.Uuid
+  requestedById String              @map("requested_by_id") @db.Uuid
+  kind          AcademicImportKind
+  termId        String               @map("term_id") @db.Uuid
+  offeringId    String?              @map("offering_id") @db.Uuid
+  status        AcademicImportStatus @default(STAGING)
+  expectedRows  Int                  @map("expected_rows")
+  stagedRows    Int                  @default(0) @map("staged_rows")
+  savedRows     Int                  @default(0) @map("saved_rows")
+  rejectedRows  Int                  @default(0) @map("rejected_rows")
+  errorCode     String?              @map("error_code") @db.VarChar(80)
+  expiresAt     DateTime?            @map("expires_at") @db.Timestamptz(3)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  requestedBy User @relation(fields: [schoolId, requestedById], references: [schoolId, id], onDelete: Restrict, map: "academic_import_jobs_actor_fkey")
+  term AcademicTerm @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict, map: "academic_import_jobs_term_fkey")
+  rows AcademicImportRow[]
+
+  @@id([schoolId, id])
+  @@index([status, updatedAt])
+  @@index([expiresAt])
+  @@index([schoolId, requestedById, createdAt])
+  @@map("academic_import_jobs")
+}
+
+model AcademicImportRow {
+  schoolId     String                  @map("school_id") @db.Uuid
+  jobId        String                  @map("job_id") @db.Uuid
+  number       Int
+  status       AcademicImportRowStatus @default(PENDING)
+  targetKey    String?                 @map("target_key") @db.VarChar(70)
+  input        Json?
+  errorCode    String?                 @map("error_code") @db.VarChar(80)
+  errorMessage String?                 @map("error_message") @db.VarChar(400)
+
+  job AcademicImportJob @relation(fields: [schoolId, jobId], references: [schoolId, id], onDelete: Cascade, map: "academic_import_rows_job_fkey")
+
+  @@id([schoolId, jobId, number])
+  @@unique([schoolId, jobId, targetKey])
+  @@index([schoolId, jobId, status, number])
+  @@map("academic_import_rows")
+}
+
 model School {
   id                     String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   initialAdministratorId String?      @unique @map("initial_administrator_id") @db.Uuid
@@ -233,6 +307,8 @@ model AcademicTerm {
   creditActivations AcademicCreditActivation[]
   reportCardCohorts AcademicReportCardCohort[]
   reportCardBatches AcademicReportCardBatch[]
+
+  academicImportJobs AcademicImportJob[]
 
   @@unique([schoolId, id])
   @@unique([schoolId, academicSessionId, name])
@@ -865,6 +941,8 @@ model User {
   academicReportsDecided      AcademicReportReview[] @relation("AcademicReportDecidedBy")
   issuedReportCards           AcademicReportCard[]
   reportCardNotifications     AcademicReportCardNotification[]
+
+  academicImportJobs AcademicImportJob[]
 
   @@index([schoolId, status])
   @@index([schoolId, normalizedEmail])

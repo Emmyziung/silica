@@ -30,6 +30,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:watch": "vitest",
     "typecheck": "tsc --project tsconfig.json --noEmit",
+    "worker:imports": "pnpm build && node dist/workers/academic-imports.js",
     "worker:email": "pnpm build && node dist/workers/email-outbox.js",
     "worker:billing": "pnpm build && node dist/workers/billing.js"
   },

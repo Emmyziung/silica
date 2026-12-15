@@ -8,8 +8,6 @@ import type { AcademicSession, Classroom, Result, Score, StudentProfile, Subject
 type SubjectSelection = { subjectId: string; optional: boolean };
 type ClassSelection = { classId: string; subjectIds: string[] };
 type StudentInput = { firstName: string; lastName: string; middleName: string | null; parentEmail: string | null; admissionNumber: string };
-export type ImportInput = { rows: { key: string; number: number; classId: string; student: { firstName: string; lastName: string; middleName?: string; parentEmail?: string; admissionNumber?: string } }[]; expectedActiveTermId: string };
-export type ImportResponse = { accepted: { row: number }[]; errors: { row: number; message: string }[] };
 
 const classesPage = "/staff/classes";
 const studentsPage = "/staff/students";
@@ -212,22 +210,6 @@ export async function enrollStudent(termId: string, studentId: string, classId: 
     revalidatePath("/staff");
     revalidatePath(setupPage);
     refreshClass(id);
-  });
-}
-
-export async function importStudentBatch(input: ImportInput) {
-  return authorized("staff", "admin", async (api) => {
-    if (!input || !Array.isArray(input.rows) || input.rows.length < 1 || input.rows.length > 15) invalid("Send between 1 and 15 students at a time.");
-    for (const row of input.rows) {
-      uuid(row.key);
-      uuid(row.classId);
-      if (!Number.isSafeInteger(row.number) || row.number < 2) invalid("A spreadsheet row number is invalid.");
-    }
-    const result = await api.write<ImportResponse>("academic/students/import", "POST", {
-      expectedActiveTermId: uuid(input.expectedActiveTermId), rows: input.rows,
-    });
-    if (result.accepted.length) revalidatePath(setupPage);
-    return result;
   });
 }
 

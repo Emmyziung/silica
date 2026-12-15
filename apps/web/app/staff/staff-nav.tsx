@@ -25,5 +25,6 @@ export function StaffNav({ admin }: { admin: boolean }) {
       Results
     </Link><Link prefetch={false} href="/staff/reports"
       aria-current={pathname === "/staff/reports" || pathname.startsWith("/staff/classes/") ? "page" : undefined}>Class reports</Link></>}
+    <Link prefetch={false} href="/staff/jobs" aria-current={pathname === "/staff/jobs" || pathname.startsWith("/staff/jobs/") ? "page" : undefined}>Import jobs</Link>
   </nav>;
 }
