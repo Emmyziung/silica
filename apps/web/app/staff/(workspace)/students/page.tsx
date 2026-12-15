@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { all, read } from "../../../server/express";
 import { pageData, staffContext } from "../../../server/session";
 import { formatDate, studentName, termPath } from "../../staff-api";
@@ -49,6 +50,7 @@ export default async function StudentsPage() {
       <ul className="staff-list">{students.map((student) => <StudentParentAccess key={student.id} student={student}
         classroom={placement.get(student.id)}>
         <StudentAccountAccess student={student} />
+        <Link href={`/staff/students/${student.id}/report-notifications`}>Report card notifications</Link>
         <StudentLifecycle student={student} placements={currentPlacements.get(student.id) ?? []} classrooms={classrooms} />
       </StudentParentAccess>)}</ul>
     </section>
@@ -58,7 +60,8 @@ export default async function StudentsPage() {
       {archived.length > 0 && <ul className="staff-list">{archived.map((student) => <li key={student.id} className="staff-list-row">
         <div><strong>{studentName(student)}</strong><p>{student.admissionNumber}</p></div>
         <div>{student.archivedAt && <p>Archived {formatDate(student.archivedAt, school.timezone)}</p>}
-          {student.user && <StudentAccountAccess student={student} />}</div>
+          {student.user && <StudentAccountAccess student={student} />}
+          <Link href={`/staff/students/${student.id}/report-notifications`}>Report card notifications</Link></div>
       </li>)}</ul>}
     </section>
   </div>;

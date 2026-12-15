@@ -53,6 +53,27 @@ describe("Postmark email provider", () => {
     expect(JSON.stringify(body.TemplateModel)).toContain("flow_token=secret");
   });
 
+  it("sends the application-owned report card wording and preserves Postmark suppression", async () => {
+    const fetchImplementation = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ErrorCode: 0, MessageID: "report-notice-id" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ErrorCode: 406, Message: "Inactive recipient" }), { status: 422 }));
+    const provider = providerWith(fetchImplementation);
+    const report = { ...message, kind: "REPORT_CARD_ISSUED", templateAlias: "report-card-issued",
+      templateModel: { updated: true, schoolName: "Example School", portalUrl: "https://example-school.example.test/student" } };
+    await expect(provider.sendTemplate(report)).resolves.toEqual({ providerMessageId: "report-notice-id" });
+    const [url, request] = fetchImplementation.mock.calls[0] ?? [];
+    const body = JSON.parse(String(request?.body)) as Record<string, unknown>;
+    expect(url).toBe("https://api.postmarkapp.com/email");
+    expect(body).toEqual({
+      From: "auth@example.test", To: message.recipientEmail, MessageStream: "outbound",
+      TrackOpens: false, TrackLinks: "None",
+      Metadata: { outboxId: message.outboxId, kind: "REPORT_CARD_ISSUED" },
+      Subject: "An updated report card is ready · Example School",
+      TextBody: expect.stringContaining(report.templateModel.portalUrl),
+    });
+    await expect(provider.sendTemplate(report)).rejects.toMatchObject({ code: "POSTMARK_ERROR_406", retryable: false });
+  });
+
   it("classifies throttling as retryable and bad requests as permanent", async () => {
     const throttled = providerWith(
       vi.fn<typeof fetch>().mockResolvedValue(

@@ -12,13 +12,14 @@ import { sessionCookieName } from "../../auth/sessions/session.constants.js";
 import { sessionService } from "../../auth/sessions/session.service.js";
 import type { IssuedSession } from "../../auth/sessions/session.types.js";
 
-type Actor = { schoolId: string | null; role: "PLATFORM_ADMIN" | "SCHOOL_ADMIN" | "TEACHER" | "GUARDIAN"; email: string };
+type Actor = { schoolId: string | null; role: "PLATFORM_ADMIN" | "SCHOOL_ADMIN" | "TEACHER" | "GUARDIAN" | "STUDENT"; email: string };
 type Method = "get" | "post" | "put" | "patch" | "delete";
 export async function issueSession({ schoolId, role, email }: Actor, recoveryCode = false) {
   const now = new Date();
   const seed = async (db: TenantTransaction) => {
     const user = await db.user.create({ data: { schoolId, role, email, normalizedEmail: email, status: "ACTIVE",
-      emailVerifiedAt: now, passwordHash: "synthetic-result-entry-fixture" } });
+      emailVerifiedAt: now, passwordHash: "synthetic-result-entry-fixture",
+      ...(role === "STUDENT" ? { username: email.split("@")[0]!, normalizedUsername: email.split("@")[0]! } : {}) } });
     const requiredPasskeys = role === "PLATFORM_ADMIN" ? 2 : role === "SCHOOL_ADMIN" ? 1 : 0;
     for (let index = 1; index <= requiredPasskeys; index++) {
       await db.passkeyCredential.create({ data: { schoolId, userId: user.id, name: `Fixture passkey ${index}`,

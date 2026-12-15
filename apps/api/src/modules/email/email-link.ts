@@ -46,10 +46,9 @@ export function buildTenantAuthenticationLink(
   page: AuthenticationEmailPage,
   secrets: AuthenticationLinkSecrets,
 ): string {
-  const origin = env.TENANT_APP_ORIGIN_TEMPLATE.replace(
-    "{schoolSlug}",
-    schoolSlug,
-  );
+  return buildAuthenticationEmailLink(tenantEmailOrigin(schoolSlug), page, secrets);
+}
 
-  return buildAuthenticationEmailLink(origin, page, secrets);
+export function tenantEmailOrigin(schoolSlug: string) {
+  return env.TENANT_APP_ORIGIN_TEMPLATE.replace("{schoolSlug}", schoolSlug);
 }

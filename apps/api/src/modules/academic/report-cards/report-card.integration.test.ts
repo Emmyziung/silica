@@ -100,6 +100,9 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
 
     const secondId = (await admin("post", "/students").send({ firstName: "Ada", lastName: "Student", admissionNumber: "002" }).expect(201)).body.data.id;
     const secondEnrollment = (await admin("post", termPath + "/enrollments").send({ studentId: secondId, classId: first.classId }).expect(201)).body.data.id;
+    await withTenantTransaction(school.id, (db) => db.academicGuardianLink.create({
+      data: { schoolId: school.id, studentId: secondId, guardianUserId: guardianSession.userId },
+    }));
     const second = { enrollmentId: secondEnrollment, classId: first.classId };
     const secondPath = first.offeringPath + "/results/" + secondEnrollment;
     const samplePng = await sharp({ create: { width: 48, height: 36, channels: 3, background: "#315852" } }).png().toBuffer();
@@ -128,6 +131,13 @@ describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("issued academic 
     await admin("post", secondPath + "/publish").send({ revision: 3 }).expect(200);
     const ranked = (await admin("get", classroom).expect(200)).body.data;
     expect((await admin("post", classroom + "/issue").send({ preview: ranked.batchPreview }).expect(200)).body.data.issued).toBe(2);
+    const rankedNotices = await withTenantTransaction(school.id, (db) => db.academicReportCardNotification.findMany({
+      where: { recipientUserId: guardianSession.userId }, select: { enrollmentId: true, cardVersion: true },
+    }));
+    expect(rankedNotices).toHaveLength(3);
+    expect(rankedNotices).toEqual(expect.arrayContaining([
+      { enrollmentId: first.enrollmentId, cardVersion: 2 }, { enrollmentId: secondEnrollment, cardVersion: 1 },
+    ]));
     const batchId = (await classTeacher("post", classroom + "/batches").send({}).expect(200)).body.data.id;
     const batchPath = "/report-cards/batches/" + batchId;
     const priorBatch = (await admin("get", batchPath).expect(200)).body.data;

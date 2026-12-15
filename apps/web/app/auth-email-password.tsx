@@ -45,8 +45,10 @@ export function AuthEmailPassword({ mode }: { mode: "activate" | "reset" }) {
     {saved ? <>
       <Notice kind="success">Your password is saved. You can now sign in.</Notice>
       {username && <p>Your school username is <strong>{username}</strong>.</p>}
-      <Link className="staff-button" href="/student/sign-in">Student sign-in</Link>
-      {!username && <><Link href="/parent/sign-in">Parent sign-in</Link><Link href="/staff/sign-in">School staff sign-in</Link></>}
+      {username ? <Link className="staff-button" href="/student/sign-in">Student sign-in</Link> : <>
+        <Link className="staff-button" href="/parent/sign-in">Parent sign-in</Link>
+        <Link href="/student/sign-in">Student sign-in</Link><Link href="/staff/sign-in">School staff sign-in</Link>
+      </>}
     </> : proof ? <form method="post" className="staff-stack" onSubmit={(event) => void submit(event)}>
       {mode === "reset" && <label>Account verification<select value={method}
         disabled={busy} onChange={(event) => setMethod(event.target.value as typeof method)}>

@@ -142,14 +142,16 @@ Already present: subject submission, class-teacher send, admin rejection of sele
 
 **Goal:** Complete result delivery beyond the existing parent portal.
 
-- [ ] Add the student result portal using school-scoped student accounts.
-- [ ] Improve parent views for multiple children, terms, publication versions, and printable reports.
-- [ ] Notify eligible parents/students when a result is published or replaced.
-- [ ] Use the existing email outbox and delivery-event handling for notifications.
-- [ ] Add safe resend/status behavior without exposing whether unrelated accounts exist.
-- [ ] Decide whether schools may configure notification wording and sender branding.
+- [x] Add the student result portal using school-scoped student accounts.
+- [x] Improve parent views for multiple children, terms, publication versions, and printable reports.
+- [x] Notify eligible parents and students when a printable report card is issued or reissued.
+- [x] Use the existing email outbox and delivery-event handling for notifications.
+- [x] Add safe resend/status behavior without exposing whether unrelated accounts exist.
+- [x] Use standard Silica wording and the configured sender, with the school name in each email.
 
 **Done when:** Authorized parents and students can reliably discover and view newly published results without staff manually distributing links.
+
+**Verification:** API and web builds and typechecks passed. Chrome verified student and parent sign-in, child switching, result history, versioned PDFs, and school-admin delivery status. Disposable PostgreSQL integration tests covered student activation, school and role isolation, issue-time notifications, delivery events, and audited resend. Live delivery through the configured Postmark sender remains to be verified. See the [report-card guide](docs/report-cards.md#family-access-and-report-card-email).
 
 ---
 

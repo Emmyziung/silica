@@ -56,6 +56,8 @@ export class PostmarkWebhookService {
     const result = await this.dependencies.repository.record({
       eventFingerprint: fingerprint(webhook),
       eventType: webhook.RecordType,
+      recipientSuppressed: webhook.RecordType === "SpamComplaint" ||
+        (webhook.RecordType === "Bounce" && (webhook.Inactive === true || webhook.TypeCode === 1)),
       outboxId: webhook.Metadata?.outboxId ?? null,
       providerMessageId: webhook.MessageID,
       receivedAt: this.dependencies.now(),

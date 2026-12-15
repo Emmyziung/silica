@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { env } from "../../config/env.js";
+import { renderReportCardEmail } from "./report-card-email.js";
 import { EmailProviderError } from "./email-provider.errors.js";
 import type {
   EmailDeliveryReceipt,
@@ -10,6 +11,7 @@ import type {
 
 const POSTMARK_TEMPLATE_ENDPOINT =
   "https://api.postmarkapp.com/email/withTemplate";
+const POSTMARK_EMAIL_ENDPOINT = "https://api.postmarkapp.com/email";
 const MAXIMUM_PROVIDER_RESPONSE_BYTES = 65_536;
 
 const postmarkResponseSchema = z.object({
@@ -99,10 +101,13 @@ export class PostmarkEmailProvider implements EmailProvider {
   async sendTemplate(
     message: EmailTemplateMessage,
   ): Promise<EmailDeliveryReceipt> {
+    const reportCard = message.kind === "REPORT_CARD_ISSUED";
+    const content = reportCard ? renderReportCardEmail(message.templateModel) :
+      { TemplateAlias: message.templateAlias, TemplateModel: message.templateModel };
     let response: Response;
 
     try {
-      response = await this.#fetch(POSTMARK_TEMPLATE_ENDPOINT, {
+      response = await this.#fetch(reportCard ? POSTMARK_EMAIL_ENDPOINT : POSTMARK_TEMPLATE_ENDPOINT, {
         method: "POST",
         redirect: "error",
         headers: {
@@ -114,8 +119,7 @@ export class PostmarkEmailProvider implements EmailProvider {
         body: JSON.stringify({
           From: this.#fromEmail,
           To: message.recipientEmail,
-          TemplateAlias: message.templateAlias,
-          TemplateModel: message.templateModel,
+          ...content,
           TrackOpens: false,
           TrackLinks: "None",
           MessageStream: this.#messageStream,
@@ -133,6 +137,13 @@ export class PostmarkEmailProvider implements EmailProvider {
     const responseBody = await readBoundedResponse(response);
 
     if (!response.ok) {
+      if (response.status === 422) {
+        let body: unknown;
+        try { body = JSON.parse(responseBody); } catch { /* Treat malformed errors as an HTTP failure. */ }
+        if (z.object({ ErrorCode: z.literal(406) }).safeParse(body).success) {
+          throw new EmailProviderError("POSTMARK_ERROR_406", false);
+        }
+      }
       throw new EmailProviderError(
         `POSTMARK_HTTP_${response.status}`,
         isRetryableStatus(response.status),

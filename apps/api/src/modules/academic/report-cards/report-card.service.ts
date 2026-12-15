@@ -8,6 +8,7 @@ import { reviewVersion } from "../results/academic-report-state.js";
 import { AcademicResultRepository } from "../results/academic-result.repository.js";
 import type { ResultActor } from "../results/academic-result-context.js";
 import { familyStudentWhere } from "../students/family-result.service.js";
+import { queueIssuedCardNotices } from "./report-card-notification.service.js";
 import { reportLogoImage } from "./report-card-branding.js";
 import { cardOrder, cardStudentFields, loadCardCandidates, readCardSettings } from "./report-card-candidates.js";
 import { cardReferenceSchema, cardSnapshotSchema, type CardClass, type CardComments, type CardSettings, type CardStudent } from "./report-card.schema.js";
@@ -226,6 +227,7 @@ export function issueCards(actor: ResultActor, scope: CardClass, preview: string
     const newCards = cards.filter((card, index) => card.version !== selected[index]?.current?.version);
     if (newCards.length) {
       await db.academicReportCard.createMany({ data: newCards });
+      await queueIssuedCardNotices(db, schoolId, newCards);
       await auditAcademicAction(db, actor, "academic.report_cards_issued", enrollmentId ? "ENROLLMENT" : "CLASS",
         enrollmentId ?? scope.classId, { termId: scope.termId, count: newCards.length });
     }

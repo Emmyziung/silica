@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import {
+  EmailDeliveryStatus,
   EmailOutboxStatus,
   WebhookProcessingStatus,
 } from "../../generated/prisma/enums.js";
@@ -8,6 +9,7 @@ import { managementDatabase } from "../../infrastructure/database/client.js";
 export interface RecordPostmarkWebhookInput {
   eventFingerprint: Buffer;
   eventType: string;
+  recipientSuppressed?: boolean;
   outboxId: string | null;
   providerMessageId: string;
   receivedAt: Date;
@@ -25,6 +27,7 @@ interface OutboxWebhookTarget {
   userId: string | null;
   kind: string;
   status: EmailOutboxStatus;
+  deliveryStatus: EmailDeliveryStatus | null;
   providerMessageId: string | null;
 }
 
@@ -43,6 +46,7 @@ async function findAndLockOutbox(
       "user_id" AS "userId",
       "kind",
       "status",
+      "delivery_status" AS "deliveryStatus",
       "provider_message_id" AS "providerMessageId"
     FROM "email_outbox_messages"
     WHERE (
@@ -66,8 +70,8 @@ export class PrismaPostmarkWebhookRepository
     return managementDatabase.$transaction(async (transaction) => {
       const outbox = await findAndLockOutbox(transaction, input);
       const rejected = Boolean(
-        outbox?.providerMessageId &&
-          outbox.providerMessageId !== input.providerMessageId,
+        outbox && ((outbox.providerMessageId && outbox.providerMessageId !== input.providerMessageId) ||
+          (input.outboxId && outbox.id !== input.outboxId)),
       );
       const inserted = await transaction.$queryRaw<InsertedWebhookEvent[]>`
         INSERT INTO "email_webhook_events" (
@@ -95,23 +99,20 @@ export class PrismaPostmarkWebhookRepository
         return { duplicate: true, rejected: false };
       }
 
-      if (
-        outbox &&
-        !rejected &&
-        outbox.status !== EmailOutboxStatus.DEAD_LETTER &&
-        outbox.status !== EmailOutboxStatus.SENT
-      ) {
-        await transaction.emailOutboxMessage.update({
-          where: { id: outbox.id },
-          data: {
-            status: EmailOutboxStatus.SENT,
-            processingStartedAt: null,
-            providerMessageId: input.providerMessageId,
-            sentAt: input.receivedAt,
-            lastErrorCode: null,
-            updatedAt: input.receivedAt,
-          },
-        });
+      if (outbox && !rejected) {
+        const nextDelivery = input.recipientSuppressed || input.eventType === "SpamComplaint" ? EmailDeliveryStatus.SUPPRESSED :
+          input.eventType === "Bounce" ? EmailDeliveryStatus.BOUNCED : EmailDeliveryStatus.DELIVERED;
+        const priority = { DELIVERED: 1, BOUNCED: 2, SUPPRESSED: 3 };
+        const deliveryStatus = !outbox.deliveryStatus || priority[nextDelivery] > priority[outbox.deliveryStatus] ?
+          nextDelivery : outbox.deliveryStatus;
+        const reconcileSend = outbox.status !== EmailOutboxStatus.DEAD_LETTER && outbox.status !== EmailOutboxStatus.SENT;
+        if (reconcileSend || deliveryStatus !== outbox.deliveryStatus) {
+          await transaction.emailOutboxMessage.update({
+            where: { id: outbox.id },
+            data: { deliveryStatus, providerMessageId: input.providerMessageId, updatedAt: input.receivedAt,
+              ...(reconcileSend ? { status: EmailOutboxStatus.SENT, processingStartedAt: null, sentAt: input.receivedAt, lastErrorCode: null } : {}) },
+          });
+        }
       }
 
       if (outbox && !rejected && input.eventType !== "Delivery") {

@@ -8,11 +8,21 @@ Open **Results → Report cards**, then choose a term and class. The class list 
 2. Review the card and save any comments. Select **Issue report card** to create the official version, or **Issue ready cards** to issue the eligible class cards together.
 3. Select **View print layout** on an issued version and choose **Print report card** or **Download PDF**. On the class page, select **Prepare class printout** to print or download the same ordered batch. Each card begins on a new A4 page and may continue onto additional pages.
 
-Parents can open the current issued card for a linked child from their Results page. Assigned class teachers can print issued cards for their classes. These roles use the school's issued version. School administrators handle settings, comments, issuance, and data exports.
+Parents and students can open the current and earlier issued cards from their Results page. Assigned class teachers can print issued cards for their classes. These roles use the school's issued version. School administrators handle settings, comments, issuance, and data exports.
 
 After a correction, publish the corrected subject result and issue the replacement card. Earlier versions keep their own marks, student and school details, comments, layout version, and logo. A prepared class printout also keeps the same ordered versions when opened again.
 
 Reissues for a former enrollment keep the subjects already issued or published for that placement. Subjects the class adds later apply to current enrollments and do not block a ranked class reissue for former students.
+
+## Family access and report card email
+
+On **Students**, use **Set up student access** to send an invitation or link an existing student account. Activation shows the student their school username. The student signs in at `/student/sign-in` on the school’s host. Parents sign in at `/parent/sign-in` and choose a linked child. Both Results pages group official marks and report cards by session, term, and class placement.
+
+Publishing subject marks updates the portals. Issuing or reissuing a printable card queues a notice for each linked parent and student with an active account and a verified address. Class issuance queues notices for each new official card. Silica uses the configured Postmark sender and includes the school name and a sign-in link in the email. The portal keeps the terms, scores, student details, and PDFs behind sign-in.
+
+Open **Students → Report card notifications** on a student’s record to see the latest card’s delivery status for each eligible recipient. **Send notice** or **Resend notice** queues an audited attempt for the latest issued card. Resends have a five-minute cooldown, and queued notices retry through the outbox. An email accepted by Postmark shows as sent until a delivery event arrives. A suppressed address requires a different verified address for further notices.
+
+Apply the migration and run `pnpm worker:email` with the project’s existing Postmark sender and delivery, bounce, and complaint webhooks. Report card emails use Silica’s built-in wording. Earlier report cards remain visible, and a school administrator can send an individual notice for a placement’s latest issued card.
 
 ## School settings
 

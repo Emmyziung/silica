@@ -90,26 +90,16 @@ function startOfUtcHour(date: Date): Date {
   return new Date(Math.floor(date.getTime() / 3_600_000) * 3_600_000);
 }
 
-async function enqueueEmail(
-  transaction: Prisma.TransactionClient,
-  input: EnqueueEmailInput,
-): Promise<void> {
-  await transaction.emailOutboxMessage.create({
-    data: {
-      id: input.id,
-      schoolId: input.schoolId,
-      userId: input.userId,
-      kind: input.kind,
-      recipientEmail: input.recipientEmail,
-      templateAlias: input.templateAlias,
+export async function enqueueEmailBatch(transaction: Prisma.TransactionClient, inputs: EnqueueEmailInput[]) {
+  await transaction.emailOutboxMessage.createMany({
+    data: inputs.map((input) => ({
+      ...input,
       encryptedTemplateModel: Uint8Array.from(input.encryptedTemplateModel),
       encryptionNonce: Uint8Array.from(input.encryptionNonce),
       encryptionTag: Uint8Array.from(input.encryptionTag),
-      encryptionKeyVersion: input.encryptionKeyVersion,
-      createdAt: input.createdAt,
       updatedAt: input.createdAt,
       nextAttemptAt: input.createdAt,
-    },
+    })),
   });
 }
 
@@ -283,12 +273,12 @@ export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
     transaction?: Prisma.TransactionClient,
   ): Promise<void> {
     if (transaction) {
-      await enqueueEmail(transaction, input);
+      await enqueueEmailBatch(transaction, [input]);
       return;
     }
 
     await managementDatabase.$transaction((activeTransaction) =>
-      enqueueEmail(activeTransaction, input),
+      enqueueEmailBatch(activeTransaction, [input]),
     );
   }
 
@@ -318,7 +308,9 @@ export class PrismaEmailOutboxRepository implements EmailOutboxRepository {
       },
     });
 
-    if (result.count !== 1) {
+    if (result.count !== 1 && !await managementDatabase.emailOutboxMessage.findFirst({
+      where: { id: input.id, status: EmailOutboxStatus.SENT, providerMessageId: input.providerMessageId }, select: { id: true },
+    })) {
       throw new OutboxLeaseLostError();
     }
   }

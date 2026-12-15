@@ -112,6 +112,7 @@ enum EmailOutboxKind {
   SCHOOL_APPLICATION_APPROVED
   SCHOOL_APPLICATION_REJECTED
   SCHOOL_REOPENING_DECISION
+  REPORT_CARD_ISSUED
 
   @@map("email_outbox_kind")
 }
@@ -124,6 +125,14 @@ enum EmailOutboxStatus {
   DEAD_LETTER
 
   @@map("email_outbox_status")
+}
+
+enum EmailDeliveryStatus {
+  DELIVERED
+  BOUNCED
+  SUPPRESSED
+
+  @@map("email_delivery_status")
 }
 
 enum WebhookProcessingStatus {
@@ -729,9 +738,27 @@ model AcademicReportCard {
 
   enrollment AcademicEnrollment @relation(fields: [schoolId, enrollmentId], references: [schoolId, id], onDelete: Restrict)
   issuedBy User @relation(fields: [schoolId, issuedById], references: [schoolId, id], onDelete: Restrict)
+  notifications AcademicReportCardNotification[]
 
   @@id([schoolId, enrollmentId, version])
   @@map("academic_report_cards")
+}
+
+model AcademicReportCardNotification {
+  schoolId        String @map("school_id") @db.Uuid
+  enrollmentId    String @map("enrollment_id") @db.Uuid
+  cardVersion     Int    @map("card_version")
+  recipientUserId String @map("recipient_user_id") @db.Uuid
+  attempt         Int
+  outboxMessageId String @map("outbox_message_id") @db.Uuid
+
+  card AcademicReportCard @relation(fields: [schoolId, enrollmentId, cardVersion], references: [schoolId, enrollmentId, version], onDelete: Restrict, map: "academic_report_card_notification_card_fkey")
+  recipient User @relation(fields: [schoolId, recipientUserId], references: [schoolId, id], onDelete: Restrict, map: "academic_report_card_notification_recipient_fkey")
+  outbox EmailOutboxMessage @relation(fields: [schoolId, outboxMessageId], references: [schoolId, id], onDelete: Restrict, map: "academic_report_card_notification_outbox_fkey")
+
+  @@id([schoolId, enrollmentId, cardVersion, recipientUserId, attempt])
+  @@unique([schoolId, outboxMessageId], map: "academic_report_card_notification_outbox_key")
+  @@map("academic_report_card_notifications")
 }
 
 model AcademicReportCardCohort {
@@ -837,6 +864,7 @@ model User {
   academicReportsSent         AcademicReportReview[] @relation("AcademicReportSentBy")
   academicReportsDecided      AcademicReportReview[] @relation("AcademicReportDecidedBy")
   issuedReportCards           AcademicReportCard[]
+  reportCardNotifications     AcademicReportCardNotification[]
 
   @@index([schoolId, status])
   @@index([schoolId, normalizedEmail])
@@ -997,6 +1025,7 @@ model EmailOutboxMessage {
   encryptionTag          Bytes             @map("encryption_tag") @db.ByteA
   encryptionKeyVersion   String            @map("encryption_key_version") @db.VarChar(16)
   status                 EmailOutboxStatus @default(PENDING)
+  deliveryStatus         EmailDeliveryStatus? @map("delivery_status")
   attemptCount           Int               @default(0) @map("attempt_count")
   nextAttemptAt          DateTime          @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
   processingStartedAt    DateTime?         @map("processing_started_at") @db.Timestamptz(3)
@@ -1009,7 +1038,10 @@ model EmailOutboxMessage {
   school        School?             @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: Cascade)
   user          User?               @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   webhookEvents EmailWebhookEvent[]
+  reportCardNotification AcademicReportCardNotification?
 
+  @@unique([schoolId, id])
+  @@index([schoolId, recipientEmail])
   @@index([status, nextAttemptAt])
   @@index([schoolId, createdAt])
   @@map("email_outbox_messages")

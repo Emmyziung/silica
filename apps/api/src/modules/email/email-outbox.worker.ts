@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 
+import { reportCardDeliveryBlock } from "../academic/report-cards/report-card-notification.service.js";
 import { env } from "../../config/env.js";
 import { logger } from "../../infrastructure/logging/logger.js";
 import { EmailProviderError } from "./email-provider.errors.js";
@@ -11,6 +12,7 @@ import {
 } from "./email-outbox.crypto.js";
 import {
   emailOutboxRepository,
+  OutboxLeaseLostError,
   type EmailOutboxRepository,
 } from "./email-outbox.repository.js";
 
@@ -20,6 +22,7 @@ export type EmailWorkerOutcome =
   | "COST_LIMIT_REACHED"
   | "DEAD_LETTERED"
   | "EMPTY"
+  | "LEASE_LOST"
   | "RETRY_SCHEDULED"
   | "SENT";
 
@@ -86,6 +89,10 @@ export class EmailOutboxWorker {
     }
 
     try {
+      if (message.kind === "REPORT_CARD_ISSUED") {
+        const blocked = await reportCardDeliveryBlock(message);
+        if (blocked) throw new EmailProviderError(blocked, false);
+      }
       const receipt = await this.dependencies.provider.sendTemplate({
         outboxId: message.id,
         kind: message.kind,
@@ -102,6 +109,7 @@ export class EmailOutboxWorker {
 
       return "SENT";
     } catch (error: unknown) {
+      if (error instanceof OutboxLeaseLostError) return "LEASE_LOST";
       const providerError =
         error instanceof EmailProviderError
           ? error
@@ -117,7 +125,11 @@ export class EmailOutboxWorker {
           this.dependencies.randomJitter,
         ),
         permanent: !providerError.retryable,
+      }).catch((cause: unknown) => {
+        if (cause instanceof OutboxLeaseLostError) return null;
+        throw cause;
       });
+      if (!status) return "LEASE_LOST";
 
       logger.warn(
         {

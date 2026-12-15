@@ -31,6 +31,10 @@ export const protectedRatePolicies = {
     { name: "protected.invitations.actor", limit: 30, windowMs: HOUR },
     { name: "protected.invitations.school", limit: 150, windowMs: HOUR },
   ],
+  REPORT_CARD_NOTICE: [
+    { name: "protected.report_card_notices.actor", limit: 30, windowMs: HOUR },
+    { name: "protected.report_card_notices.school", limit: 150, windowMs: HOUR },
+  ],
   PLATFORM_ACTION: [
     { name: "protected.platform.actor", limit: 30, windowMs: MINUTE },
     { name: "protected.platform.total", limit: 120, windowMs: MINUTE },

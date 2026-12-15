@@ -11,6 +11,7 @@ import {
 } from "./email-outbox.crypto.js";
 import {
   emailOutboxRepository,
+  enqueueEmailBatch,
   type EmailOutboxRepository,
 } from "./email-outbox.repository.js";
 
@@ -30,49 +31,35 @@ const defaultDependencies: EmailOutboxServiceDependencies = {
   repository: emailOutboxRepository,
 };
 
+type EmailInput = {
+  schoolId: string | null;
+  userId: string | null;
+  kind: EmailOutboxKind;
+  recipientEmail: unknown;
+  templateModel: unknown;
+};
+
 export class EmailOutboxService {
-  constructor(
-    private readonly dependencies: EmailOutboxServiceDependencies =
-      defaultDependencies,
-  ) {}
+  constructor(private readonly dependencies: EmailOutboxServiceDependencies = defaultDependencies) {}
 
-  async enqueue(
-    input: {
-      schoolId: string | null;
-      userId: string | null;
-      kind: EmailOutboxKind;
-      recipientEmail: unknown;
-      templateModel: unknown;
-    },
-    transaction?: Prisma.TransactionClient,
-  ): Promise<{ id: string }> {
-    const id = this.dependencies.generateId();
-    const createdAt = this.dependencies.now();
-    const recipientEmail = recipientEmailSchema.parse(input.recipientEmail);
-    const templateAlias = EMAIL_TEMPLATE_ALIAS[input.kind];
+  private prepare(input: EmailInput) {
     const identity = {
-      id,
-      schoolId: input.schoolId,
-      userId: input.userId,
-      kind: input.kind,
-      recipientEmail,
-      templateAlias,
+      id: this.dependencies.generateId(), schoolId: input.schoolId, userId: input.userId, kind: input.kind,
+      recipientEmail: recipientEmailSchema.parse(input.recipientEmail), templateAlias: EMAIL_TEMPLATE_ALIAS[input.kind],
     };
-    const protectedModel = this.dependencies.cryptography.protect(
-      identity,
-      input.templateModel,
-    );
+    return { ...identity, ...this.dependencies.cryptography.protect(identity, input.templateModel), createdAt: this.dependencies.now() };
+  }
 
-    await this.dependencies.repository.enqueue(
-      {
-        ...identity,
-        ...protectedModel,
-        createdAt,
-      },
-      transaction,
-    );
+  async enqueue(input: EmailInput, transaction?: Prisma.TransactionClient): Promise<{ id: string }> {
+    const prepared = this.prepare(input);
+    await this.dependencies.repository.enqueue(prepared, transaction);
+    return Object.freeze({ id: prepared.id });
+  }
 
-    return Object.freeze({ id });
+  async enqueueBatch(inputs: EmailInput[], transaction: Prisma.TransactionClient) {
+    const prepared = inputs.map((input) => this.prepare(input));
+    if (prepared.length) await enqueueEmailBatch(transaction, prepared);
+    return prepared.map(({ id }) => id);
   }
 }
 

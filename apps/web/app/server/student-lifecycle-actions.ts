@@ -47,3 +47,13 @@ export async function setStudentAccount(studentId: string, fields: FormData) {
     revalidatePath("/staff/students");
   });
 }
+
+export async function resendReportNotice(studentId: string, enrollmentId: string, version: number, role: "STUDENT" | "GUARDIAN") {
+  return authorized("staff", "admin", async (api) => {
+    if (!Number.isSafeInteger(version) || version < 1 || (role !== "STUDENT" && role !== "GUARDIAN")) {
+      invalid("Select a report card and recipient.");
+    }
+    const base = `academic/students/${uuid(studentId)}/report-notifications/${uuid(enrollmentId)}`;
+    return api.write<{ queued: boolean }>(base + "/resend", "POST", { version, role });
+  });
+}

@@ -15,6 +15,7 @@ export const EMAIL_TEMPLATE_ALIAS = Object.freeze({
   [EmailOutboxKind.PASSWORD_RECOVERY]: "password-recovery",
   [EmailOutboxKind.EMAIL_CHANGE_CURRENT]: "email-change-current",
   [EmailOutboxKind.EMAIL_CHANGE_NEW]: "email-change-new",
+  [EmailOutboxKind.REPORT_CARD_ISSUED]: "report-card-issued",
   [EmailOutboxKind.SECURITY_ALERT]: "security-alert",
 } satisfies Record<EmailOutboxKind, string>);
 
