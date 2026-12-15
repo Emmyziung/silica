@@ -486,13 +486,13 @@ model SchoolApplicationRejection {
 model AcademicCreditGrant {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   schoolId         String   @map("school_id") @db.Uuid
-  termId           String   @map("term_id") @db.Uuid
+  termId           String?  @map("term_id") @db.Uuid
   paymentReference String   @unique @map("payment_reference") @db.VarChar(128)
   quantity         Int
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   school School       @relation(fields: [schoolId], references: [id], onDelete: Restrict)
-  term   AcademicTerm @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
+  term   AcademicTerm? @relation(fields: [schoolId, termId], references: [schoolId, id], onDelete: Restrict)
 
   @@index([schoolId, termId])
   @@map("academic_credit_grants")

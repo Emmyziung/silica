@@ -68,11 +68,11 @@ export async function finishOperatorStepUp(challengeId: string, response: object
   });
 }
 
-export async function recordOperatorCreditGrant(schoolId: string, termId: string, fields: FormData) {
+export async function recordOperatorCreditGrant(schoolId: string, fields: FormData) {
   return authorizedOperator(async (api) => {
     const quantity = Number(field(fields.get("quantity"), 7, "Credit quantity"));
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1_000_000) invalid("Enter a whole credit quantity from 1 to 1,000,000.");
-    await api.write(`schools/${uuid(schoolId)}/terms/${uuid(termId)}/credit-grants`, "POST", {
+    await api.write(`schools/${uuid(schoolId)}/credit-grants`, "POST", {
       quantity, paymentReference: field(fields.get("reference"), 128, "Grant reference").trim(),
     });
   });

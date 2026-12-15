@@ -14,7 +14,7 @@ import { AcademicCreditRepository } from "./academic-credit.repository.js";
 import type { AcademicCreditGrantInput } from "./academic-credit.schema.js";
 
 export async function recordAcademicCreditGrant(
-  actor: AuthenticatedRequestContext, schoolId: string, termId: string, input: AcademicCreditGrantInput, requestId?: string,
+  actor: AuthenticatedRequestContext, schoolId: string, termId: string | null, input: AcademicCreditGrantInput, requestId?: string,
 ) {
   if (actor.role !== "PLATFORM_ADMIN" || actor.schoolId !== null) throw new ForbiddenError();
   try {
@@ -25,18 +25,18 @@ export async function recordAcademicCreditGrant(
         throw new ConflictError({ message: "Credit can only be recorded for an active school." });
       }
       await db.$queryRaw`SELECT set_config('app.current_tenant_id', ${schoolId}, true)`;
-      const term = requireAcademicRecord(await db.academicTerm.findFirst({ where: { id: termId, schoolId }, select: { id: true } }));
-      const repository = new AcademicCreditRepository(db, schoolId, term.id);
+      if (termId) requireAcademicRecord(await db.academicTerm.findFirst({ where: { id: termId, schoolId }, select: { id: true } }));
+      const repository = new AcademicCreditRepository(db, schoolId, termId);
       await repository.lockBudget();
       const existing = await repository.grant(input.paymentReference);
       if (existing) {
-        if (existing.termId === term.id && existing.quantity === input.quantity) return { grant: existing, created: false };
+        if (existing.termId === termId && existing.quantity === input.quantity) return { grant: existing, created: false };
         throw new ConflictError({ message: "This payment reference is already recorded." });
       }
       const grant = await repository.recordGrant(input);
       await auditAcademicAction(db, { schoolId, userId: context.userId, sessionId: context.sessionId,
         ...(requestId ? { requestId } : {}) }, "academic.credit_granted", "CREDIT_GRANT", grant.id,
-        { termId: term.id, before: null, after: { quantity: grant.quantity } });
+        { termId, before: null, after: { quantity: grant.quantity } });
       return { grant, created: true };
     });
   } catch (error: unknown) {
@@ -47,9 +47,9 @@ export async function recordAcademicCreditGrant(
   }
 }
 
-export function academicCreditBalance(schoolId: string, termId: string) {
+export function academicCreditBalance(schoolId: string, termId: string | null = null) {
   return withTenantTransaction(schoolId, async (db) => {
-    requireAcademicRecord(await new AcademicPeriodRepository(db, schoolId).term(termId));
+    if (termId) requireAcademicRecord(await new AcademicPeriodRepository(db, schoolId).term(termId));
     return new AcademicCreditRepository(db, schoolId, termId).balance();
   });
 }
@@ -74,7 +74,7 @@ export function changeAcademicCreditActivation(actor: AcademicAuditActor, termId
       requireAcademicRecord(await credits.activeEnrollment(studentId));
       if (current) return current;
       const { available } = await credits.balance();
-      if (available <= 0) throw new ConflictError({ message: "There are no available student credits for this term." });
+      if (available <= 0) throw new ConflictError({ message: "The school has no available student credits." });
       const activation = await credits.activate(studentId);
       await auditAcademicAction(db, actor, "academic.credit_activated", "STUDENT", studentId,
         { termId, before: null, after: { activatedAt: activation.createdAt.toISOString() } });

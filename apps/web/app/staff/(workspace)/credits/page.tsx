@@ -12,7 +12,11 @@ type Balance = { purchased: number; activated: number; used: number; available: 
 export default async function CreditsPage() {
   const { identity, term } = await pageData("staff", staffContext);
   if (identity.role !== "SCHOOL_ADMIN") return <Notice>Credit management is available to school administrators.</Notice>;
-  if (!term) return <><h1>Manage credits</h1><Notice>Activate a term to manage its credits.</Notice></>;
+  if (!term) {
+    const balance = await pageData("staff", () => read<Balance>("academic/credits"));
+    return <><h1>Manage credits</h1><p>{balance.available} available school credits</p>
+      <Notice>Activate a term to allocate credits to students.</Notice></>;
+  }
   const path = termPath(term.id);
   const [classrooms, students, placements, allocations, balance] = await pageData("staff", () => Promise.all([
     all<Classroom>("academic/classes"), all<Student>("academic/students"), all<Enrollment>(path + "/enrollments"),
@@ -22,17 +26,19 @@ export default async function CreditsPage() {
   const studentNames = new Map(students.map((student) => [student.id, studentName(student)]));
   const classNames = new Map(classrooms.map(({ id, name }) => [id, name]));
   const credits = new Map(allocations.map((credit) => [credit.studentId, credit]));
+  const uncovered = enrollments.filter(({ studentId }) => !credits.has(studentId)).length;
+  const shortfall = Math.max(0, uncovered - balance.available);
 
   return <div className="staff-stack staff-page">
     <header className="staff-page-heading"><div><h1>Manage credits</h1><p>{term.name}</p></div></header>
-    <dl className="staff-metrics"><div><dt>Available</dt><dd>{balance.available}</dd></div>
-      <div><dt>Allocated</dt><dd>{balance.activated}</dd></div><div><dt>Used</dt><dd>{balance.used}</dd></div>
-      <div><dt>Granted</dt><dd>{balance.purchased}</dd></div></dl>
+    <dl className="staff-metrics"><div><dt>Available school credits</dt><dd>{balance.available}</dd></div>
+      <div><dt>Allocated this term</dt><dd>{balance.activated}</dd></div><div><dt>Used this term</dt><dd>{balance.used}</dd></div>
+      <div><dt>Students needing credits</dt><dd>{uncovered}</dd></div></dl>
     <section className="staff-panel staff-stack">
       <h2>Student credits</h2>
       {enrollments.length === 0 && <Notice>No students are enrolled this term.</Notice>}
-      {balance.available === 0 && enrollments.some(({ studentId }) => !credits.has(studentId)) &&
-        <Notice>Ask your platform operator to grant more credits for this term.</Notice>}
+      {shortfall > 0 &&
+        <Notice>You need {shortfall} more {shortfall === 1 ? "credit" : "credits"} to cover every enrolled student this term.</Notice>}
       <ul className="staff-list">{enrollments.map(({ id, studentId, classId }) => {
         const credit = credits.get(studentId);
         return <li className="staff-list-row" key={id}>

@@ -24,19 +24,20 @@ export function createPlatformAcademicCreditRouter(authenticate: RequestHandler)
     const { records, total } = await listPlatformCreditTerms(authenticatedContext(request), schoolId, page);
     response.json(listResponse(records, { ...page, total }));
   });
-  router.get("/schools/:schoolId/terms/:termId/credit-grants", authenticate, requireRoles("PLATFORM_ADMIN"), async (request, response) => {
+  const grantPaths = ["/schools/:schoolId/credit-grants", "/schools/:schoolId/terms/:termId/credit-grants"];
+  router.get(grantPaths, authenticate, requireRoles("PLATFORM_ADMIN"), async (request, response) => {
     const { reference, ...page } = pageSchema.extend({ reference: z.string().trim().min(1).max(128).optional() }).parse(request.query);
     const schoolId = academicIdSchema.parse(request.params.schoolId);
-    const termId = academicIdSchema.parse(request.params.termId);
+    const termId = academicIdSchema.optional().parse(request.params.termId) ?? null;
     await enforceProtectedRate(request, "PLATFORM_ACTION");
     const { term, balance, records, total } = await platformCreditLedger(authenticatedContext(request), schoolId, termId, page, reference);
     const ledger = listResponse(records, { ...page, total });
     response.json({ ...ledger, meta: { ...ledger.meta, term, balance } });
   });
-  router.post("/schools/:schoolId/terms/:termId/credit-grants", authenticate, requireRoles("PLATFORM_ADMIN"),
+  router.post(grantPaths, authenticate, requireRoles("PLATFORM_ADMIN"),
     createCsrfProtection(authenticatedCsrfBinding(platformCsrfOrigin)), requireJsonContentType, async (request, response) => {
       const schoolId = academicIdSchema.parse(request.params.schoolId);
-      const termId = academicIdSchema.parse(request.params.termId);
+      const termId = academicIdSchema.optional().parse(request.params.termId) ?? null;
       const input = academicCreditGrantSchema.parse(request.body);
       await enforceProtectedRate(request, "PLATFORM_ACTION");
       const { grant, created } = await recordAcademicCreditGrant(authenticatedContext(request),
@@ -48,6 +49,9 @@ export function createPlatformAcademicCreditRouter(authenticate: RequestHandler)
 
 export function createAcademicCreditRouter(): Router {
   const router = Router();
+  router.get("/credits", async (request, response) => {
+    response.json(successResponse(await academicCreditBalance(academicActor(request).schoolId)));
+  });
   router.get("/terms/:termId/credits", async (request, response) => {
     const balance = await academicCreditBalance(academicActor(request).schoolId, academicIdSchema.parse(request.params.termId));
     response.json(successResponse(balance));

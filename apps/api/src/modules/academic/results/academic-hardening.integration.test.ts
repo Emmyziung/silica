@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { env } from "../../../config/env.js";
@@ -12,6 +14,40 @@ const futureCutoff = () => new Date(Date.now() + 60 * 60_000).toISOString();
 
 describe.skipIf(process.env.SILICA_DISPOSABLE_TEST_DB !== "1")("academic boundary and consistency", () => {
   afterAll(disconnectDatabase);
+
+  it("carries the school balance across terms and reserves the last credit only once", async () => {
+    const { admin, school, platform, outsider, termPath, academicSessionId, nextYear, first } = await createLifecycleFixture();
+    const next = await admin("post", "/terms").send({
+      name: "Second Term", startsOn: `${nextYear}-01-10`, endsOn: `${nextYear}-04-05`, academicSessionId,
+    }).expect(201);
+    const nextPath = `/terms/${next.body.data.id}`;
+    const { body: { data: student } } = await admin("post", "/students")
+      .send({ admissionNumber: "NEW", firstName: "New", lastName: "Student" }).expect(201);
+
+    await admin("post", termPath + "/enrollments").send({ studentId: student.id, classId: first.classId }).expect(201);
+    await admin("post", nextPath + "/enrollments").send({ studentId: first.studentId, classId: first.classId }).expect(201);
+    const reference = randomUUID();
+    const grants = `/schools/${school.id}/credit-grants`;
+    await platform("post", grants).send({ quantity: 1, paymentReference: reference }).expect(201);
+    await platform("post", grants).send({ quantity: 1, paymentReference: reference }).expect(200);
+    const ledger = (await platform("get", grants).expect(200)).body;
+    expect(ledger.data).toEqual(expect.arrayContaining([expect.objectContaining({ termId: null, paymentReference: reference })]));
+    expect(ledger.meta.balance).toMatchObject({ purchased: 3, available: 1, activated: 2 });
+    expect((await outsider("get", "/credits").expect(200)).body.data.available).toBe(0);
+
+    const currentAllocation = termPath + "/credits/students/" + student.id;
+    const nextAllocation = nextPath + "/credits/students/" + first.studentId;
+    const [current, nextTerm] = await Promise.all([
+      admin("put", currentAllocation).send({}), admin("put", nextAllocation).send({}),
+    ]);
+    expect([current.status, nextTerm.status].sort()).toEqual([200, 409]);
+    await admin("delete", current.status === 200 ? currentAllocation : nextAllocation).expect(204);
+    await admin("post", termPath + "/close").send({}).expect(200);
+    await admin("post", nextPath + "/activate").send({}).expect(200);
+    await admin("put", nextAllocation).send({}).expect(200);
+    expect((await admin("get", nextPath + "/credits").expect(200)).body.data)
+      .toEqual({ purchased: 3, activated: 1, used: 0, available: 0 });
+  }, 40_000);
 
   it("keeps paginated results, term credits, grades, and audit reads within the authenticated school", async () => {
     expect(new URL(env.DATABASE_URL).pathname).toBe("/silica_result_entry_test");

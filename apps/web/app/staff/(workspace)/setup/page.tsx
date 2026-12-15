@@ -94,6 +94,7 @@ export default async function SchoolSetupPage({ searchParams }: { searchParams: 
   const needsTeacher = requiredOfferings.filter(({ id }) => !assignedOfferingIds.has(id)).length;
   const teachersReady = structureReady && requiredOfferings.length > 0 && needsTeacher === 0;
   const availableCredits = creditBalance?.available ?? 0;
+  const creditShortfall = Math.max(0, activeEnrollments.length - creditedCount - availableCredits);
 
   const items: SetupItem[] = [
     {
@@ -155,8 +156,9 @@ export default async function SchoolSetupPage({ searchParams }: { searchParams: 
       description: "Allocate one term credit to every student who will receive results.",
       detail: !term ? "An active term is required before credits can be managed." :
         activeEnrollments.length === 0 ? "Enroll students before allocating credits." : fullyCredited ? "Every enrolled student has a term credit." :
-          `${creditedCount} of ${activeEnrollments.length} enrolled students have a credit. ${availableCredits ?
-            `${availableCredits} unallocated credits remain.` : "Ask your platform operator to grant credits for this term."}`,
+          `${creditedCount} of ${activeEnrollments.length} enrolled students have a credit. ${creditShortfall ?
+            `${creditShortfall} more ${creditShortfall === 1 ? "credit is" : "credits are"} needed to cover everyone.` :
+            `${availableCredits} school credits are available to allocate.`}`,
       status: progressStatus(fullyCredited, activeEnrollments.length > 0 || (creditBalance?.purchased ?? 0) > 0),
       action: { href: "/staff/credits", label: fullyCredited ? "Review credits" : "Manage credits" },
     },

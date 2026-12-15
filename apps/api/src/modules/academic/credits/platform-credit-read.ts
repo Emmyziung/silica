@@ -27,11 +27,11 @@ export function listPlatformCreditTerms(actor: AuthenticatedRequestContext, scho
   });
 }
 
-export function platformCreditLedger(actor: AuthenticatedRequestContext, schoolId: string, termId: string,
+export function platformCreditLedger(actor: AuthenticatedRequestContext, schoolId: string, termId: string | null,
   page: AcademicPage, reference?: string) {
   return readPlatformCredits(actor, schoolId, async (transaction) => {
-    const term = await transaction.academicTerm.findFirst({ where: { schoolId, id: termId }, select: termFields });
-    if (!term) throw new NotFoundError();
+    const term = termId ? await transaction.academicTerm.findFirst({ where: { schoolId, id: termId }, select: termFields }) : null;
+    if (termId && !term) throw new NotFoundError();
     const credits = new AcademicCreditRepository(transaction, schoolId, termId);
     const balance = await credits.balance();
     const { records, total } = await credits.listGrants(page, reference);
