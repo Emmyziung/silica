@@ -1,34 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { FormEvent } from "react";
 import { setEmailProofPassword } from "./server/auth-actions";
 import { actionData } from "./server/portal-errors";
 import { ErrorNotice, Notice } from "./staff/staff-ui";
-
-type Proof = { flowId: string; flowToken: string; challengeId: string; challengeSecret: string };
+import { useEmailProof } from "./lib/email-proof";
+import { getPasskey } from "./lib/browser-passkeys";
+import { administratorRecoveryOptions, finishAdministratorPasswordReset } from "./server/operator-auth-actions";
 
 export function AuthEmailPassword({ mode }: { mode: "activate" | "reset" }) {
-  const once = useRef(false);
-  const [proof, setProof] = useState<Proof>();
-  const [ready, setReady] = useState(false);
+  const { proof, ready, clearProof } = useEmailProof();
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-
-  useEffect(() => {
-    if (once.current) return;
-    once.current = true;
-    const fragment = new URLSearchParams(window.location.hash.slice(1));
-    const flowId = fragment.get("flow");
-    const flowToken = fragment.get("flow_token");
-    const challengeId = fragment.get("challenge");
-    const challengeSecret = fragment.get("challenge_secret");
-    if (flowId && flowToken && challengeId && challengeSecret) setProof({ flowId, flowToken, challengeId, challengeSecret });
-    window.history.replaceState(window.history.state, "", window.location.pathname);
-    setReady(true);
-  }, []);
+  const [method, setMethod] = useState<"password" | "PASSKEY" | "TOTP" | "RECOVERY_CODE">("password");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,8 +25,16 @@ export function AuthEmailPassword({ mode }: { mode: "activate" | "reset" }) {
     if (password !== fields.get("confirm")) { setError(new Error("The passwords don’t match.")); return; }
     setBusy(true); setError(undefined);
     try {
-      actionData(await setEmailProofPassword(mode, proof, fields));
-      setSaved(true); setProof(undefined);
+      if (method === "password") actionData(await setEmailProofPassword(mode, proof, fields));
+      else {
+        let factor: Parameters<typeof finishAdministratorPasswordReset>[2];
+        if (method === "PASSKEY") {
+          const { challengeId, options } = actionData(await administratorRecoveryOptions(proof, "school"));
+          factor = { challengeId, response: await getPasskey(options) };
+        } else factor = { method, code: String(fields.get("code") ?? "") };
+        actionData(await finishAdministratorPasswordReset(proof, fields, factor, "school"));
+      }
+      setSaved(true); clearProof();
     } catch (problem) { setError(problem); } finally { setBusy(false); }
   }
 
@@ -50,8 +45,17 @@ export function AuthEmailPassword({ mode }: { mode: "activate" | "reset" }) {
       <Notice kind="success">Your password is saved. You can now sign in.</Notice>
       <Link className="staff-button" href="/parent/sign-in">Parent sign-in</Link><Link href="/staff/sign-in">School staff sign-in</Link>
     </> : proof ? <form method="post" className="staff-stack" onSubmit={(event) => void submit(event)}>
+      {mode === "reset" && <label>Account verification<select value={method}
+        disabled={busy} onChange={(event) => setMethod(event.target.value as typeof method)}>
+        <option value="password">Email link for teachers, parents, and students</option>
+        <option value="PASSKEY">School administrator passkey</option>
+        <option value="TOTP">School administrator authenticator app</option>
+        <option value="RECOVERY_CODE">School administrator recovery code</option>
+      </select></label>}
       <label>New password<input name="password" type="password" autoComplete="new-password" minLength={15} maxLength={128} required /></label>
       <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" minLength={15} maxLength={128} required /></label>
+      {(method === "TOTP" || method === "RECOVERY_CODE") && <label>{method === "TOTP" ? "Authenticator code" : "Recovery code"}
+        <input name="code" autoComplete="off" maxLength={160} required /></label>}
       <button className="staff-button" disabled={busy}>{busy ? "Saving…" : "Save password"}</button>
     </form> : <Notice>{ready ? "Open the original link from your email to continue." : "Opening your link…"}</Notice>}
   </section></main></div>;

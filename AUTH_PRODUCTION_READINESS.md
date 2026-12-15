@@ -52,8 +52,10 @@ the capacity limits before opening registration.
 
 ## TLS, proxy, and WebAuthn
 
-- Finalize the platform origin, tenant base domain, tenant origin template,
-  and WebAuthn RP ID before enrolling production passkeys. Exercise passkey
+- Finalize the public origin, separate registered operator domain, tenant base
+  domain, tenant origin template, and separate operator and school WebAuthn RP IDs
+  before enrolling production passkeys. Expose `/api/v1/platform` only on the
+  operator origin and `/api/v1/public` only on the public origin. Exercise passkey
   registration and sign-in in supported browsers on the deployed platform and
   on two test schools. Record the tested origins and RP ID.
   [WebAuthn specification](https://www.w3.org/TR/webauthn/)

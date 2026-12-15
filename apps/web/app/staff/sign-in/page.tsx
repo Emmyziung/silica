@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { portalRequest, PortalError, staffRecoveryCookie } from "../../server/express";
+import { portalRequest, PortalError, read, staffRecoveryCookie } from "../../server/express";
 import { currentIdentity, isStaff } from "../../server/session";
 import { StaffBrand } from "../staff-ui";
 import { StaffSignInForm } from "./staff-sign-in-form";
@@ -7,14 +7,19 @@ import { StaffSignInForm } from "./staff-sign-in-form";
 export default async function StaffSignIn() {
   let localSchool = "";
   let pendingRecovery = false;
+  let unavailable: "suspended" | "unknown" | undefined;
   try {
     const context = await portalRequest();
-    localSchool = context.slug;
-    pendingRecovery = context.store.get(staffRecoveryCookie(!context.local).name)?.value === "1";
+    localSchool = context.slug ?? "";
+    const recovery = context.store.get(staffRecoveryCookie(!context.local).name)?.value;
+    pendingRecovery = recovery === "1" || recovery === "setup";
+    const availability = await read<{ status: "ACTIVE" | "SUSPENDED" }>("tenant/availability");
+    if (availability.status === "SUSPENDED") unavailable = "suspended";
   } catch (error) {
-    if (!(error instanceof PortalError) || error.code !== "SCHOOL_ADDRESS_REQUIRED") throw error;
+    if (!(error instanceof PortalError) || error.status !== 404) throw error;
+    if (localSchool) unavailable = "unknown";
   }
-  if (localSchool) {
+  if (localSchool && !unavailable) {
     const identity = await currentIdentity();
     if (identity && isStaff(identity) && !pendingRecovery) redirect("/staff");
     pendingRecovery = Boolean(pendingRecovery && identity && isStaff(identity));
@@ -29,6 +34,6 @@ export default async function StaffSignIn() {
       </div>
       <span className="staff-sign-in-aside-note">LMX · Staff access</span>
     </aside>
-    <StaffSignInForm localSchool={localSchool} pendingRecovery={pendingRecovery} />
+    <StaffSignInForm localSchool={localSchool} pendingRecovery={pendingRecovery && !unavailable} unavailable={unavailable} />
   </div>;
 }

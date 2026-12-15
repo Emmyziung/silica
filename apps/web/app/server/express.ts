@@ -7,8 +7,11 @@ import type { Page } from "../staff/staff-api";
 import type { PortalFailure } from "./portal-errors";
 
 const defaultTemplate = "http://{schoolSlug}.localhost:3001";
+const publicDefault = "http://127.0.0.1:3001";
+const platformDefault = "https://silica-ops.test:3443";
 const slugPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 const authCookieNames = new Set(["silica.sid", "silica.csrf", "__Host-silica.sid", "__Host-silica.csrf"]);
+type Scope = "school" | "public" | "platform";
 
 export class PortalError extends Error {
   constructor(readonly status: number, readonly code: string, message: string,
@@ -27,35 +30,40 @@ function configurationError() {
   return new PortalError(503, "PORTAL_CONFIGURATION", "The school service is unavailable.");
 }
 
-export async function portalRequest() {
+export async function portalRequest(scope: Scope = "school") {
   const request = await headers();
   const template = process.env.TENANT_APP_ORIGIN_TEMPLATE ?? defaultTemplate;
+  const fixedOrigin = scope === "public" ? process.env.PUBLIC_APP_ORIGIN ?? publicDefault :
+    process.env.PLATFORM_APP_ORIGIN ?? platformDefault;
   const marker = "silica-tenant-placeholder";
   let site: URL;
   let upstream: URL;
   try {
-    if ((template.match(/\{schoolSlug\}/gu) ?? []).length !== 1) throw Error();
-    site = new URL(template.replace("{schoolSlug}", marker));
+    if (scope === "school" && (template.match(/\{schoolSlug\}/gu) ?? []).length !== 1) throw Error();
+    site = new URL(scope === "school" ? template.replace("{schoolSlug}", marker) : fixedOrigin);
     upstream = new URL(process.env.SILICA_API_ORIGIN ?? "http://127.0.0.1:3000");
-    if (!site.hostname.startsWith(marker + ".") || site.href !== site.origin + "/" ||
+    if ((scope === "school" && !site.hostname.startsWith(marker + ".")) || site.href !== site.origin + "/" ||
+        !["http:", "https:"].includes(site.protocol) ||
         upstream.href !== upstream.origin + "/" || !["http:", "https:"].includes(upstream.protocol)) throw Error();
   } catch {
     throw configurationError();
   }
 
-  const local = site.protocol === "http:" && site.hostname === marker + ".localhost";
-  if (!local && (site.protocol !== "https:" || !process.env.SILICA_API_ORIGIN || process.env.SILICA_TRUST_INGRESS !== "1")) {
+  const local = site.protocol === "http:" && (scope === "school" ? site.hostname === marker + ".localhost" :
+    scope === "public" && ["127.0.0.1", "localhost"].includes(site.hostname));
+  const localPlatform = scope === "platform" && site.origin === platformDefault && process.env.NODE_ENV === "development";
+  if (!local && !localPlatform && (site.protocol !== "https:" || !process.env.SILICA_API_ORIGIN || process.env.SILICA_TRUST_INGRESS !== "1")) {
     throw configurationError();
   }
   const authority = request.get("host")?.toLowerCase() ?? "";
   const suffix = site.host.slice(marker.length);
-  const slug = authority.endsWith(suffix) ? authority.slice(0, -suffix.length) : "";
-  if (!slugPattern.test(slug)) {
+  const slug = scope === "school" && authority.endsWith(suffix) ? authority.slice(0, -suffix.length) : undefined;
+  if (scope === "school" ? !slug || !slugPattern.test(slug) : authority !== site.host) {
     throw new PortalError(404, "SCHOOL_ADDRESS_REQUIRED", "Open the portal on your school’s address.");
   }
   const origin = site.protocol + "//" + authority;
-  const forwardedIp = request.get("x-forwarded-for");
-  if (!local && (!forwardedIp || !isIP(forwardedIp) || request.get("x-forwarded-proto") !== "https")) {
+  const forwardedIp = localPlatform ? "127.0.0.1" : request.get("x-forwarded-for");
+  if (!local && !localPlatform && (!forwardedIp || !isIP(forwardedIp) || request.get("x-forwarded-proto") !== "https")) {
     throw configurationError();
   }
 
@@ -78,10 +86,11 @@ export async function portalRequest() {
     }
     // During an action re-render Next's cookie store also carries that action's updates.
     for (const { name, value } of store.getAll()) {
-      if (authCookieNames.has(name) && !invalidCookies.has(name) && usable(value)) jar.set(name, value);
+      if (authCookieNames.has(name) && (scope !== "public" || name.endsWith(".csrf")) &&
+        !invalidCookies.has(name) && usable(value)) jar.set(name, value);
     }
   }
-  return { request, store, jar, upstream, origin, authority, slug, local, forwardedIp };
+  return { request, store, jar, upstream, origin, authority, slug, local, localPlatform, forwardedIp, scope };
 }
 
 type Context = Awaited<ReturnType<typeof portalRequest>>;
@@ -89,14 +98,16 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 async function requestExpress<T>(context: Context, path: string, method: Method = "GET", body?: object,
   csrfToken?: string, onCookie?: (line: string) => void): Promise<T> {
-  const url = new URL("/api/v1/" + path, context.upstream);
-  if (url.origin !== context.upstream.origin || !url.pathname.startsWith("/api/v1/")) throw configurationError();
+  const prefix = context.scope === "school" ? "/api/v1/" : `/api/v1/${context.scope}/`;
+  const url = new URL(prefix + path, context.upstream);
+  if (url.origin !== context.upstream.origin || !url.pathname.startsWith(prefix) ||
+    (context.scope === "school" && /^\/api\/v1\/(platform|public)(\/|$)/u.test(url.pathname))) throw configurationError();
   const outgoing = new Headers({ accept: "application/json" });
-  if (context.local) outgoing.set("x-school-slug", context.slug);
+  if (context.local && context.slug) outgoing.set("x-school-slug", context.slug);
   else {
     outgoing.set("x-forwarded-host", context.authority);
-    outgoing.set("x-forwarded-proto", "https");
-    outgoing.set("x-forwarded-for", context.forwardedIp!);
+    outgoing.set("x-forwarded-proto", context.local ? "http" : "https");
+    outgoing.set("x-forwarded-for", context.local ? "127.0.0.1" : context.forwardedIp!);
   }
   const cookie = [...context.jar].map(([name, value]) => name + "=" + encodeURIComponent(value)).join("; ");
   if (cookie) outgoing.set("cookie", cookie);
@@ -130,22 +141,22 @@ async function requestExpress<T>(context: Context, path: string, method: Method 
 }
 
 const readContext = cache(portalRequest);
-const readResponse = cache(async (path: string) => requestExpress(await readContext(), path));
+const readResponse = cache(async (path: string, scope: Scope = "school") => requestExpress(await readContext(scope), path));
 
-export async function read<T>(path: string) {
-  return ((await readResponse(path)) as { data: T }).data;
+export async function read<T>(path: string, scope?: Scope) {
+  return ((await readResponse(path, scope)) as { data: T }).data;
 }
 
-export function list<T>(path: string, page = 1, pageSize = 25) {
+export function list<T>(path: string, page = 1, pageSize = 25, scope?: Scope) {
   const query = path.includes("?") ? "&" : "?";
-  return readResponse(path + query + "page=" + page + "&pageSize=" + pageSize) as Promise<Page<T>>;
+  return readResponse(path + query + "page=" + page + "&pageSize=" + pageSize, scope) as Promise<Page<T>>;
 }
 
-export async function all<T>(path: string) {
-  const first = await list<T>(path, 1, 100);
+export async function all<T>(path: string, scope?: Scope) {
+  const first = await list<T>(path, 1, 100, scope);
   const data = [...first.data];
   for (let page = 2; (page - 1) * first.meta.pageSize < first.meta.total; page++) {
-    data.push(...(await list<T>(path, page, 100)).data);
+    data.push(...(await list<T>(path, page, 100, scope)).data);
   }
   return data;
 }
@@ -175,8 +186,8 @@ function authCookie(line: string) {
   return { options, expired: (maxAge !== undefined && maxAge <= 0) || (expires !== undefined && expires.getTime() <= Date.now()) };
 }
 
-export async function actionConnection() {
-  const context = await portalRequest();
+export async function actionConnection(scope: Scope = "school") {
+  const context = await portalRequest(scope);
   if (context.request.get("origin") !== context.origin || context.request.get("sec-fetch-site") !== "same-origin") {
     throw new PortalError(403, "CSRF_VALIDATION_FAILED", "The request could not be verified.");
   }
@@ -187,7 +198,7 @@ export async function actionConnection() {
     const { options, expired } = entry;
     if (expired) context.jar.delete(options.name);
     else context.jar.set(options.name, options.value);
-    pending.set(options.name, options);
+    pending.set(options.name, context.localPlatform ? { ...options, secure: true } : options);
   };
 
   return {
@@ -197,7 +208,7 @@ export async function actionConnection() {
       return (await requestExpress<{ data: T }>(context, path, "GET", undefined, undefined, record)).data;
     },
     async write<T>(path: string, method: Exclude<Method, "GET">, body: object, mode: "session" | "preauth" = "session") {
-      const pathToToken = mode === "session" ? "auth/session/csrf-token" : "auth/csrf-token";
+      const pathToToken = scope === "public" ? "csrf-token" : mode === "session" ? "auth/session/csrf-token" : "auth/csrf-token";
       const { data: { csrfToken } } = await requestExpress<{ data: { csrfToken: string } }>(context, pathToToken,
         "GET", undefined, undefined, record);
       return (await requestExpress<{ data: T }>(context, path, method, body, csrfToken, record)).data;

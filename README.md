@@ -274,6 +274,51 @@ Open `http://127.0.0.1:3001` for the landing page. Staff and parent school
 portals use school hostnames such as `http://silica-staff-demo.localhost:3001`
 and require the API and PostgreSQL.
 
+### School registration and operator portal
+
+Use `/register-school` on the public landing page. The operator portal runs at
+`https://silica-ops.test:3443/platform`. Map `silica-ops.test` to `127.0.0.1`
+in your local hosts file and use a trusted local TLS certificate for that name.
+The certificate and its private key belong outside the repository.
+
+Run migrations and start the loopback API with the same browser origins used by
+the web app. These settings can also go in the existing local environment file.
+
+```sh
+pnpm db:migrate:dev
+HOST=127.0.0.1 TRUSTED_PROXY_IPS=127.0.0.1 \
+  PUBLIC_APP_ORIGIN=http://127.0.0.1:3001 \
+  PLATFORM_APP_ORIGIN=https://silica-ops.test:3443 \
+  PLATFORM_WEBAUTHN_RP_ID=silica-ops.test WEBAUTHN_RP_ID=localhost \
+  TENANT_APP_ORIGIN_TEMPLATE='http://{schoolSlug}.localhost:3001' pnpm dev:api:watch
+```
+
+Run the ordinary web command above for the public and school ports. In a
+separate terminal, start the operator listener with its own Next build directory.
+Use the paths to your local certificate, key, and trusted certificate authority.
+Next uses the trusted authority for server-side redirects to the operator origin.
+
+```sh
+NODE_EXTRA_CA_CERTS=/path/to/local-ca.pem SILICA_NEXT_DIST_DIR=.next-e2e/operator \
+  pnpm --filter @school-saas/web exec next dev \
+  --webpack --hostname 127.0.0.1 --port 3443 --experimental-https \
+  --experimental-https-cert /path/to/silica-ops.test.pem \
+  --experimental-https-key /path/to/silica-ops.test-key.pem
+```
+
+Open `/platform/enroll` on the operator host with the bootstrap token from
+`pnpm admin:create` (or `node apps/api/dist/cli/create-platform-admin.js` after
+building the API). Register two passkeys and save the recovery codes before
+using `/platform/sign-in`. Keep `WEBAUTHN_RP_ID` at the value used by existing
+school credentials when configuring a deployed installation.
+
+Run the email worker with a configured test sender to receive registration and
+decision emails. The Postmark template aliases for the new messages are
+`school-application-approved` (`schoolName`, `signInUrl`),
+`school-application-rejected` (`schoolName`, `reason`, optional `reopenUrl`),
+and `school-reopening-decision` (`schoolName`, `reopened`). Render applicant-facing
+reasons as escaped text and show the review button only when `reopenUrl` exists.
+
 ## Run the browser workflow
 
 ```sh

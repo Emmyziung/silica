@@ -105,16 +105,16 @@ Already present: subject submission, class-teacher send, admin rejection of sele
 
 **Goal:** Schools can enter the product and platform operators can manage them without CLI/API-only workflows.
 
-- [ ] Replace the landing-page sign-up preview with the real school-registration flow.
-- [ ] Connect email verification, resend, approval state, and activation screens.
-- [ ] Build a protected platform-admin portal using the existing passkey requirements.
-- [ ] Add platform queues for pending schools and approval/rejection decisions.
-- [ ] Add school suspension/reactivation controls and security-event visibility.
-- [ ] Add manual credit-grant and reconciliation screens as the fallback before automated billing.
-- [ ] Build a first-login school setup checklist that leads into Module 1.
-- [ ] Provide clear pending, rejected, suspended, and recovery states.
+- [x] Replace the landing-page sign-up preview with the real school-registration flow.
+- [x] Connect email verification, resend, approval state, and activation screens.
+- [x] Build a protected platform-admin portal on its own HTTPS origin using the existing passkey requirements.
+- [x] Add platform queues for pending schools, approval and rejection decisions, and reopening requests.
+- [x] Add school suspension and reactivation controls and security-event visibility.
+- [x] Add manual credit-grant and reconciliation screens as the fallback before automated billing.
+- [x] Send first-time school administrators to the existing Module 1 setup checklist after MFA.
+- [x] Provide clear pending, rejected, suspended, and recovery states.
 
-**Done when:** A school can register, be reviewed, activate its administrator, and reach a guided setup flow without direct operator database/API work.
+**Complete locally.** A school can register, be reviewed, activate its administrator, and reach School setup in the browser. Operators use their separate local portal for review, access controls, and credits. See the [local setup instructions](README.md#school-registration-and-operator-portal) and [production authentication gates](AUTH_PRODUCTION_READINESS.md).
 
 ---
 

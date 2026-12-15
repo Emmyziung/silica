@@ -1,5 +1,7 @@
 import Image from "next/image";
+import { redirect } from "next/navigation";
 import schoolResultsSlate from "./assets/school-results-slate.png";
+import { isOperatorAddress } from "./server/operator-session";
 
 const arrowPaths = {
   right: "M5 12h14m-7-7 7 7-7 7",
@@ -23,7 +25,8 @@ function Arrow({ direction }: { direction: keyof typeof arrowPaths }) {
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  if (await isOperatorAddress()) redirect("/platform");
   return (
     <div className="lmx-site">
       <a className="skip-link" href="#top">Skip to content</a>
@@ -44,8 +47,8 @@ export default function HomePage() {
           <nav className="site-nav" aria-label="Main navigation">
             <a href="#platform">The platform</a>
             <a href="#pricing">Per-student pricing</a>
-            <a className="landing-cta header-cta" href="#pricing">
-              Find your fit <Arrow direction="up-right" />
+            <a className="landing-cta header-cta" href="/register-school">
+              Register your school <Arrow direction="up-right" />
             </a>
           </nav>
         </div>

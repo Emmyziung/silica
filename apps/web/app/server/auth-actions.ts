@@ -8,14 +8,17 @@ import type { ActionResult } from "./portal-errors";
 
 type Flow = { id: string; token: string; expiresAt: string };
 type Setup = { secret: string; otpauthUri: string };
-type Factors = { totp: boolean; recoveryCode: boolean };
+type Factors = { totp: boolean; passkey: boolean; recoveryCode: boolean };
 type LoginReply = { status: "AUTHENTICATED"; session: Pick<Identity, "role"> } | {
   status: "PRE_AUTHENTICATION_REQUIRED"; next: "MFA" | "MFA_ENROLLMENT"; flow: Flow; availableFactors: Factors;
 };
-type MfaReply = { status: "AUTHENTICATED"; session: Pick<Identity, "role">; recoveryCodes?: string[] } |
+type MfaReply = { status: "AUTHENTICATED"; session: Pick<Identity, "role">; recoveryCodes?: string[]; initialSchoolSetup?: true } |
   { status: "LOGIN_REQUIRED" | "ADDITIONAL_PASSKEY_REQUIRED"; recoveryCodes?: string[] };
 type MfaFlow = Flow & { enrollment: boolean; factors: Factors };
 type LoginView = { step: "authenticated" } | { step: "mfa"; setup?: Setup; factors: Factors; expiresAt: string };
+type VerifiedStaff = { recoveryCodes?: string[]; signedIn: boolean; initialSchoolSetup?: true };
+type StaffPasskeyOptions = { challengeId: string } & ({ enrollment: true; options: PublicKeyCredentialCreationOptionsJSON } |
+  { enrollment: false; options: PublicKeyCredentialRequestOptionsJSON });
 type Proof = { flowId: string; flowToken: string; challengeId: string; challengeSecret: string };
 
 function flowCookie(api: ActionConnection) {
@@ -70,9 +73,6 @@ export async function staffLogin(fields: FormData): Promise<ActionResult<LoginVi
     } else {
       const { flow, availableFactors: factors } = reply;
       const enrollment = reply.next === "MFA_ENROLLMENT";
-      if (!enrollment && !factors.totp && !factors.recoveryCode) {
-        invalid("This account needs its enrolled sign-in method. This staff preview supports authenticator apps.");
-      }
       const setup = enrollment ? await api.write<Setup>("auth/mfa/totp/enrollment", "POST",
         { flow: { id: flow.id, token: flow.token } }, "preauth") : undefined;
       api.store.set({ ...flowCookie(api), value: JSON.stringify({ ...flow, enrollment, factors }),
@@ -85,7 +85,20 @@ export async function staffLogin(fields: FormData): Promise<ActionResult<LoginVi
   return { ok: true, data: { step: "authenticated" } };
 }
 
-export async function verifyStaffMfa(code: string, recovery: boolean): Promise<ActionResult<{ recoveryCodes?: string[]; signedIn: boolean }>> {
+async function staffFactorFinished(api: ActionConnection, reply: MfaReply): Promise<ActionResult<VerifiedStaff>> {
+  clearFlow(api);
+  if (reply.status === "AUTHENTICATED") {
+    if (reply.recoveryCodes?.length) api.store.set({ ...staffRecoveryCookie(api.secure),
+      value: reply.initialSchoolSetup ? "setup" : "1", maxAge: 300 });
+    await completeSession(api, "staff", reply.session);
+    return { ok: true, data: { signedIn: true, ...(reply.recoveryCodes?.length ? { recoveryCodes: reply.recoveryCodes } : {}),
+      ...(reply.initialSchoolSetup ? { initialSchoolSetup: true } : {}) } };
+  }
+  if (reply.recoveryCodes?.length) return { ok: true, data: { recoveryCodes: reply.recoveryCodes, signedIn: false } };
+  invalid("Sign in again to finish opening your workspace.");
+}
+
+export async function verifyStaffMfa(code: string, recovery: boolean): Promise<ActionResult<VerifiedStaff>> {
   try {
     const api = await actionConnection();
     const flow = activeFlow(api);
@@ -95,19 +108,43 @@ export async function verifyStaffMfa(code: string, recovery: boolean): Promise<A
     const reply = await api.write<MfaReply>("auth/mfa/" + path, "POST", {
       flow: { id: flow.id, token: flow.token }, code: field(code, recovery ? 160 : 6, "Code").trim(),
     }, "preauth");
-    clearFlow(api);
-    if (reply.status === "AUTHENTICATED") {
-      if (reply.recoveryCodes?.length) api.store.set({ ...staffRecoveryCookie(api.secure), value: "1", maxAge: 300 });
-      await completeSession(api, "staff", reply.session);
-    }
-    if (reply.recoveryCodes?.length) {
-      return { ok: true, data: { recoveryCodes: reply.recoveryCodes, signedIn: reply.status === "AUTHENTICATED" } };
-    }
-    if (reply.status !== "AUTHENTICATED") invalid("Sign in again to finish opening your workspace.");
+    return await staffFactorFinished(api, reply);
   } catch (error) {
     return failure(error);
   }
-  return { ok: true, data: { signedIn: true } };
+}
+
+export async function staffPasskeyOptions(): Promise<ActionResult<StaffPasskeyOptions>> {
+  try {
+    const api = await actionConnection();
+    const flow = activeFlow(api);
+    if (!flow.enrollment && !flow.factors.passkey) invalid("Choose an available sign-in method.");
+    const proof = { id: flow.id, token: flow.token };
+    if (flow.enrollment) {
+      const data = await api.write<{ challengeId: string; options: PublicKeyCredentialCreationOptionsJSON }>(
+        "auth/mfa/passkeys/registration/options", "POST", { flow: proof, name: "School administrator passkey" }, "preauth");
+      return { ok: true, data: { enrollment: true as const, ...data } } as const;
+    }
+    const data = await api.write<{ challengeId: string; options: PublicKeyCredentialRequestOptionsJSON }>(
+      "auth/mfa/passkeys/authentication/options", "POST", { flow: proof }, "preauth");
+    return { ok: true, data: { enrollment: false as const, ...data } } as const;
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function verifyStaffPasskey(challengeId: string, response: object): Promise<ActionResult<VerifiedStaff>> {
+  try {
+    const api = await actionConnection();
+    const flow = activeFlow(api);
+    if (!flow.enrollment && !flow.factors.passkey) invalid("Choose an available sign-in method.");
+    const reply = await api.write<MfaReply>(flow.enrollment ? "auth/mfa/passkeys/registration/verify" : "auth/mfa/passkeys/authentication/verify",
+      "POST", { flow: { id: flow.id, token: flow.token }, challengeId: uuid(challengeId), response,
+        ...(flow.enrollment ? { name: "School administrator passkey" } : {}) }, "preauth");
+    return await staffFactorFinished(api, reply);
+  } catch (error) {
+    return failure(error);
+  }
 }
 
 export async function restartStaffLogin() {
@@ -122,7 +159,9 @@ export async function restartStaffLogin() {
 
 export async function finishStaffRecovery() {
   return authorized("staff", "portal", async (api) => {
+    const initialSchoolSetup = api.store.get(staffRecoveryCookie(api.secure).name)?.value === "setup";
     api.store.set({ ...staffRecoveryCookie(api.secure), value: "", maxAge: 0 });
+    return { initialSchoolSetup };
   });
 }
 

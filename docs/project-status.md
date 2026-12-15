@@ -1,6 +1,6 @@
 # Silica project status
 
-Last reviewed: 14 December 2026
+Last reviewed: 15 December 2026
 
 Silica now has a mature multi-tenant results backend and a working first version of the staff and parent web experience. It is no longer an API-only repository, but it is also not yet a finished SaaS product.
 
@@ -11,14 +11,14 @@ The ordered plan for the remaining work is [Silica Product Completion — Modula
 | Area | Built today | Important remaining work |
 | --- | --- | --- |
 | Foundation and tenancy | Express API, PostgreSQL, Prisma migrations, restricted runtime roles, RLS, school resolution, audit records, request IDs, validation and rate limits. | Production hosting, monitoring, backup restoration and external security verification. |
-| Authentication | Registration/activation APIs, password login, sessions, CSRF, school-admin MFA, platform-admin passkeys, recovery, invitations, role changes and suspension. Staff and parent sign-in/activation/reset screens exist. | Public school-registration UI, platform-admin UI, account/security settings UI and deployed authentication gates. |
-| Academic setup | The School setup readiness hub links to the academic calendar, assessment and grading schemes, term rules, classes, subjects, teacher assignments, and staff administration. The student workspace supports spreadsheet import, enrollment, transfer, withdrawal, and archival. New schools start without a placeholder class. | First-school onboarding and setup wizard. |
-| Credits | Manual grants in the backend and school-admin allocation/balance screens. A term credit covers a student's subjects and corrections. | Payments, invoices, subscriptions/packaging, automatic grants and platform reconciliation screens. |
+| Authentication | Public school registration and verification, school-admin MFA and recovery, and a passkey-protected operator portal on a separate HTTPS origin. | Account and security settings UI and deployed authentication gates. |
+| Academic setup | First-time administrators land in School setup. It links to the academic calendar, assessment and grading schemes, term rules, classes, subjects, teacher assignments, and staff administration. The student workspace supports spreadsheet import, enrollment, transfer, withdrawal, and archival. New schools start without a placeholder class. | — |
+| Credits | Operators can grant and reconcile term credits in the browser. School administrators allocate them in Manage credits. A term credit covers a student's subjects and corrections. | Payments, invoices, subscriptions and packaging, automatic grants, and ledger adjustments. |
 | Result entry | Subject-teacher roster, draft marks, server-calculated totals and grades, submission, cutoff and credit guidance, and stale-edit recovery. Results has term filters and counts for subject results, student reports, and corrections. | Bulk result entry and operational reporting. |
 | Review and release | Class-teacher review, direct-admin policy, rejection of selected subjects, targeted late entry, correction and resubmission, approval, publication, official version comparison, term-close blockers, and administrator audit history. | Result notifications and bulk result entry. |
 | Result access | Parent portal for linked children with published subject results and current issued report cards, including PDF downloads. | Student portal, richer term/history views, and result notifications. |
 | Reporting | Versioned report cards, single-student and class printing and PDF downloads, school branding, and CSV/XLSX results and roster exports. | Production configuration for the pinned PDF browser. |
-| Product onboarding | Landing page and a preview of the intended sign-up journey. | Real school sign-up, platform review UI and first-school setup wizard. |
+| Product onboarding | Registration, verification emails, platform review and reopening queues, approval and rejection emails, school suspension and reactivation, and guided first login. | Production domain, TLS and email delivery configuration. |
 
 ## Result workflow that is already built
 
@@ -58,7 +58,7 @@ The browser acceptance test resets only the disposable local `silica_test` datab
 
 Module 1 is complete. New schools start without a placeholder class. In **School setup**, administrators can manage academic sessions and terms, and the calendar links to Results when unresolved reports block term closure. **Grading** manages published schemes and editable drafts. **Term rules** applies school defaults and advanced overrides and previews effective rules by class and subject. **Users** manages administrator and teacher invitations, role changes, and suspension with password and MFA verification for sensitive actions. On **Students**, administrators can transfer or withdraw students and archive profiles after their current placements end.
 
-The readiness hub updates after setup changes and links to the relevant controls. The existing credit flow requires a platform operator to grant credits through the platform API. The school administrator then allocates those credits in **Manage credits**.
+The readiness hub updates after setup changes and links to the relevant controls. The operator grants term credits in the platform portal. The school administrator then allocates those credits in **Manage credits**.
 
 Module 1 verification passed web and API typechecks and builds, 177 API tests, 95 standard PostgreSQL integration tests, and 11 tests on the disposable result-entry database. Both local migration targets reported 31 applied migrations. On a fresh disposable PostgreSQL database, Chrome verified the empty-school state, calendar setup, scheme creation and publication, term defaults, and the change from the zero-credit blocker to all six areas ready after an operator grant and school-side allocation. Separate render and Chrome checks covered closed-term grading, teacher access, term closure, form focus, and mobile layout.
 

@@ -26,6 +26,7 @@ describe("authentication throttling at the HTTP boundary", () => {
     const check = vi.fn(async () => ({ retryAfterSeconds: 67 }));
     const app = createApp({
       allowDevelopmentTenantHeader: true,
+      trustedProxyIps: [],
       authRateLimiter: { check },
       schoolRepository: { findActiveBySlug: async () => tenant },
     });
